@@ -716,9 +716,18 @@
   async function pdfSep(ids){ const PP=await pdfPronto(); if(!PP) return; const xs=ids.map(deId).filter(Boolean); if(!xs.length) return;
     const r=soma(xs), cap=capCarga(xs), x0=xs[0], k=x0.carga?'Carga '+x0.carga:ehCarga(x0)?'Carga com '+pedList(x0).length+' pedidos':xs.length>1?xs.length+' pedidos sem carga':'Pedido '+pedCurto(x0);
     try{ const img=await PP.imgs(), Q=PP.novo('Separação · '+k,[x0.data?br(x0.data):'sem data',x0.diario?'diário nº '+x0.diario:'',x0.transp||'',x0.placa||'',cap.v?cap.v.nome:'',x0.hora||''].filter(Boolean).join(' · '),img); Q.capa();
-      Q.kpis([{t:'Paletes',v:r.pal>0?fP(r.pal):'—',s:fora(r).length?'+ '+foraTxt(r):'',c:'pet'},{t:'Quantidade',v:unTxt(r)},{t:'Peso',v:r.kg?fKg(r.kg):'—',s:cap.v?'veículo: '+fKg(cap.v.kg):''},{t:'Pedidos',v:String(xs.length)}],4);
+      /* 28/11/2026 ("separar sacos avulsos e paletes completos nas colunas e colocar peso líquido"): paletes completos = quantidade ÷ palete (sem arredondar para cima),
+         avulsos = o que sobra; peso líquido do Focco (tela Produtos por carga) quando a carga já apareceu lá, senão pelo peso da descrição */
+      const fo=x0.carga?focDe(x0.carga):null, foKg={}; if(fo) fo.it.forEach(i=>{ if(i.pl!=null){ const c=String(i.c).toUpperCase(); foKg[c]=(foKg[c]||0)+(+i.pl||0); } });
+      let pc=0, av={}, kgT=0, kgF=0;
+      const lin=r.it.map(i=>{ const c=String(i.cod).toUpperCase(), comp=i.pp>0?Math.floor(i.q/i.pp+1e-9):0, sob=i.pp>0?Math.round((i.q-comp*i.pp)*1000)/1000:i.q;
+        pc+=comp; if(sob>0) av[i.un]=(av[i.un]||0)+sob; const kg=foKg[c]!=null?foKg[c]:(i.kg||0); if(foKg[c]!=null) kgF++; kgT+=kg;
+        return [i.cod,i.desc||'',qtdUn(i.q,i.un),i.pp>0?(comp?String(comp)+' × '+fN(i.pp):'0'):'—',sob>0?qtdUn(sob,i.un):'—',kg?fKg(kg):'—','[   ]']; });
+      const avTxt=Object.keys(av).map(u=>qtdUn(av[u],u)).join(' · ');
+      Q.kpis([{t:'Paletes completos',v:String(pc),s:avTxt?'+ avulsos: '+avTxt:'sem avulsos',c:'pet'},{t:'Quantidade',v:unTxt(r)},{t:'Peso líquido',v:kgT?fKg(kgT):'—',s:(kgF?(kgF===r.it.length?'do Focco':'Focco em '+kgF+' de '+r.it.length+' itens'):'pelo peso da descrição')+(cap.v?' · veículo: '+fKg(cap.v.kg):'')},{t:'Pedidos',v:String(xs.length)}],4);
       Q.secao('Itens para separar');
-      Q.tabela([{t:'Item',w:16},{t:'Descrição',w:52},{t:'Quantidade',w:24,al:'r'},{t:'Paletes',w:14,al:'r'},{t:'Conferido',w:16}],r.it.map(i=>[i.cod,i.desc||'',qtdUn(i.q,i.un),i.pal!=null?fP(i.pal):'—','[   ]']));
+      Q.tabela([{t:'Item',w:14},{t:'Descrição',w:46},{t:'Quantidade',w:18,al:'r'},{t:'Paletes',w:16,al:'r'},{t:'Avulsos',w:18,al:'r'},{t:'Peso líq.',w:16,al:'r'},{t:'Conf.',w:10}],
+        lin.concat([['Total','',unTxt(r),String(pc),avTxt||'—',kgT?fKg(kgT):'—','']]));
       Q.secao('Pedidos');
       Q.tabela([{t:'Pedido(s)',w:30},{t:'Empresa',w:24},{t:'Cliente',w:44},{t:'Quantidade',w:24,al:'r'}],xs.map(x=>[pedTodos(x),empTxt(x),x.cliente||'',unTxt(soma([x]))]));
       Q.vazio('Separado por: ____________________    Conferido por: ____________________    Hora: ________');

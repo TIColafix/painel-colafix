@@ -116,6 +116,8 @@
     P.db().doc('config/agendamentos').get().then(g=>{ if(g.exists) A.cfg=Object.assign({transps:[],pp:{}},g.data()); P.rerender(); }).catch(()=>{});
     /* o tamanho do palete vem de Ajustes › Itens: quem não tem a Produção não recebe os itens; aí lê uma vez */
     setTimeout(()=>{ if((P.S.itens||[]).length) return; P.db().collection('itens').limit(1000).get().then(q=>{ if((P.S.itens||[]).length) return; P.S.itens=q.docs.map(d=>Object.assign({_id:d.id},d.data())); P.rerender(); }).catch(()=>{}); },5000);
+    /* 28/11/2026: cargas do Focco (tela "Produtos por carga" do AvisoRecebimento), gravadas pelo robo-cargas, um documento por dia */
+    P.inscrever('agend-focco',()=>P.db().collection('cargasfocco').where('dia','>=',addD(hoje(),-10)).limit(15),s=>{ A.foc=focMonta(s.docs.map(d=>d.data())); P.rerender(); });
     P.inscrever('agend-fechados',()=>P.db().collection(COL).orderBy('fechadoEm','desc').limit(80),s=>{ A.fechados=s.docs.map(d=>normaliza(Object.assign({_id:d.id},d.data()))).filter(x=>!x.aberto); A.lido.f=true; P.rerender(); }); }
   function local(id,o){ const x=deId(id); const n=Object.assign({},x||{_id:id},o); A.abertos=A.abertos.filter(y=>y._id!==id); A.fechados=A.fechados.filter(y=>y._id!==id); (n.aberto?A.abertos:A.fechados).unshift(n); return n; }
   async function grava(id,o,hist){ if(!pode()) throw new Error('Seu acesso é só para ver.'); const em=new Date().toISOString(), x=deId(id);
@@ -445,6 +447,21 @@
   function gruposDia(xs){ const g=new Map(); xs.forEach(x=>{ const k=x.carga?'c:'+x.carga:ehCarga(x)?'r:'+x._id:'sem'; (g.get(k)||g.set(k,[]).get(k)).push(x); });
     const ord=k=>{ const ys=g.get(k), m=Math.min(...ys.map(y=>+y.ordemDia>0?+y.ordemDia:99)); return m; };
     return [...g.keys()].sort((a,b)=>a==='sem'?1:b==='sem'?-1:(ord(a)-ord(b))||a.localeCompare(b,'pt-BR',{numeric:true})).map(k=>({k,ys:g.get(k)})); }
+  /* ---------- Focco: carga pelo número (o mesmo do campo Carga) ---------- */
+  const cgN=v=>String(v||'').replace(/\D/g,'');
+  function focMonta(docs){ const m={}; let lido=''; docs.forEach(D=>{ if(D.lido&&D.lido>lido) lido=D.lido; Object.entries(D.cargas||{}).forEach(([num,c])=>{ const k=cgN(num); if(!k) return;
+      const it=c.it||[], o={num:k,dia:D.dia,emp:c.emp||'',sit:c.sit||'',it,q:0,at:0,sd:0,ca:0,pl:0,semAt:0,em:D.em||''};
+      it.forEach(i=>{ o.q+=+i.q||0; if(i.at==null) o.semAt++; else o.at+=+i.at||0; o.sd+=i.sd!=null?(+i.sd||0):Math.max(0,(+i.q||0)-(+i.at||0)); o.ca+=+i.ca||0; o.pl+=+i.pl||0; });
+      if(!m[k]||String(D.dia)>String(m[k].dia)) m[k]=o; }); }); m._lido=lido; return m; }
+  const focDe=num=>{ const k=cgN(num); return k&&A.foc?A.foc[k]:null; };
+  const focFechada=o=>/fech/i.test(o.sit);
+  const focOk=o=>o.q>0&&!o.semAt&&o.sd<=0.0001;
+  function focFaixa(k,ys){ if(k[0]!=='c'||!A.foc) return ''; const o=focDe(k.slice(2));
+    if(!o) return `<div class="ag-foc nada"><b>Focco</b> · carga ainda não apareceu na tela Produtos por carga</div>`;
+    const pct=o.q?Math.min(100,Math.round(o.at/o.q*100)):0, crit=focFechada(o)&&o.at<=0&&o.q>0, ok=focOk(o), tudo=ys.every(y=>!y.aberto);
+    const falta=o.it.filter(i=>(i.sd!=null?+i.sd:(+i.q||0)-(+i.at||0))>0).map(i=>i.c+' '+fN(i.sd!=null?i.sd:(i.q-(i.at||0)))+' '+(i.um||'')).join(' · ');
+    return `<div class="ag-foc${crit?' crit':ok?' ok':''}" title="${esc(falta?'Falta atender: '+falta:'Tudo atendido')}"><b>Focco</b> · ${esc(o.sit||'?')} · ${o.semAt===o.it.length?'atendido sem informação':`atendido ${esc(fN(o.at))} de ${esc(fN(o.q))} (${pct}%)`}${o.pl?' · '+esc(fKg(o.pl)):''}
+      <i class="ag-focb"><i style="width:${pct}%"></i></i>${crit?'<span class="ag-focw">Fechada sem atendimento</span>':''}${ok&&!tudo&&pode()?`<button type="button" class="ag-et fim" data-act="ag-cgcarregou" data-v="${esc(ys.map(y=>y._id).join(','))}">Atendida no Focco · marcar Carregou</button>`:ok?'<span class="ag-foco">✓ atendida</span>':''}</div>`; }
   function cartaoCarga(k,ys,pos,n,d){ const h=hoje(), cap=capCarga(ys), r=cap.r, ids=ys.map(y=>y._id).join(','), tr=[...new Set(ys.map(y=>y.transp).filter(Boolean))].join(' / '), dr=[...new Set(ys.map(y=>y.diario).filter(Boolean))].join(' / ');
     const pl=[...new Set(ys.map(y=>y.placa).filter(Boolean))].join(' / '), hr=[...new Set(ys.map(y=>y.hora).filter(Boolean))].join(' / '), tel=tr&&(A.cfg.tels||{})[tr];
     const sep=ys.every(y=>y.sep), che=ys.every(y=>y.chegou), fat=ys.every(y=>y.fat), atr=d<h, nome=k[0]==='r'?'Carga com '+pedList(ys[0]).length+' pedidos':'Carga '+k.slice(2);
@@ -455,7 +472,7 @@
         <div class="ag-cct"><div><b>${esc(nome)}</b>${k[0]==='r'?' <span class="ag-sn">sem número ainda</span>':''}${dr?` <span class="ag-dnum">diário nº ${esc(dr)}</span>`:''}</div>
           <small>${[tr?esc(tr)+(tel?' · '+esc(tel):''):'',pl?esc(pl):'',cap.v?esc(cap.v.nome):'',hr?esc(hr):'',ys.length>1?ys.length+' pedidos':''].filter(Boolean).join(' · ')||'Sem transportadora'}</small></div>
         <div class="ag-ccs"><b class="ag-tp">${esc(totDia(r))}</b><small>${r.kg?esc(fKg(r.kg)):''}${cap.v?' de '+fN(cap.v.pal)+' pal. / '+esc(fKg(cap.v.kg)):''}</small>${cap.v?`<i class="ag-cap"><i style="width:${pct}%"></i></i>`:''}${cap.palOver||cap.kgOver?`<span class="ag-wn">${esc(capTxt(cap))}</span>`:''}</div>
-      </header>
+      </header>${focFaixa(k,ys)}
       <div class="ag-cce">${pode()?`<button type="button" class="ag-et${sep?' on':''}" data-act="ag-etapa" data-v="sep|${esc(ids)}">${sep?'✓ Separado '+hm(ys[0].sep):'Separado'}</button><button type="button" class="ag-et${che?' on':''}" data-act="ag-etapa" data-v="chegou|${esc(ids)}">${che?'✓ Chegou '+hm(ys[0].chegou):'Caminhão chegou'}</button><button type="button" class="ag-et fat${fat?' on':''}" data-act="ag-etapa" data-v="fat|${esc(ids)}" title="Nota emitida, mas ainda não carregou">${fat?'✓ Faturado '+hm(ys[0].fat):'Faturado'}</button><button type="button" class="ag-et fim" data-act="ag-cgcarregou" data-v="${esc(ids)}">Carregou</button>`:`<span class="ag-stx">${sep?'Separado '+hm(ys[0].sep):'Não separado'}${che?' · chegou '+hm(ys[0].chegou):''}${fat?' · faturado '+hm(ys[0].fat):''}</span>`}
         <span class="ag-cesp"></span>${pode()?`<button type="button" class="lnk" data-act="ag-reag" data-v="${esc(ids)}">Reagendar</button>`:''}${atr&&pode()?`<button type="button" class="lnk" data-act="ag-adiar" data-v="${esc(ids)}">Passar para ${esc(brC(diaUtil(h)?h:proxUtil(h,0)))}</button>`:''}<button type="button" class="lnk" data-act="ag-copiarids" data-v="${esc(ids)}">Copiar pedidos</button><button type="button" class="lnk" data-act="ag-pdfsep" data-v="${esc(ids)}">PDF de separação</button>${pode()?`<button type="button" class="lnk" data-act="ag-cgedit" data-v="${esc(ids)}">${k[0]==='r'?'Dar o número':'Editar carga'}</button>`:''}</div>
       ${ys.map(x=>linha(x,{semCarga:true,ck:true})).join('')}</article>`; }
@@ -853,6 +870,10 @@
     if(hj.length) out.push({nivel:'warn',rotulo:'Agendamento',titulo:hj.length+' pedido'+(hj.length>1?'s':'')+' para carregar hoje · '+palTxt(soma(hj)),texto:unTxt(soma(hj))+' · '+hj.slice(0,4).map(x=>x.pedido+(x.cliente?' ('+x.cliente+')':'')).join(', ')+(hj.length>4?'…':''),go:'agendamentos'});
     const velhos=ag.filter(x=>x.criadoEm&&(Date.now()-new Date(x.criadoEm).getTime())>3*864e5);
     if(ag.length) out.push({nivel:velhos.length?'crit':'warn',rotulo:'Agendamento',titulo:ag.length+' pedido'+(ag.length>1?'s':'')+' esperando data'+(velhos.length?' ('+velhos.length+' há mais de 3 dias)':''),texto:velhos.length?'Mais antigos: '+velhos.slice(0,4).map(x=>pedCurto(x)+(x.cliente?' ('+x.cliente+')':'')).join(', '):'Confira o estoque e escolha quando agendar.',go:'agendamentos'});
+    if(A.foc){ const ab=[...new Set(A.abertos.filter(x=>x.status==='agendado'&&x.carga).map(x=>cgN(x.carga)))].map(focDe).filter(Boolean);
+      const fsa=ab.filter(o=>focFechada(o)&&o.at<=0&&o.q>0), fok=ab.filter(focOk);
+      if(fsa.length) out.push({nivel:'crit',rotulo:'Agendamento',titulo:fsa.length+(fsa.length>1?' cargas fechadas':' carga fechada')+' no Focco sem nada atendido',texto:'Carga '+fsa.slice(0,4).map(o=>o.num+' ('+fN(o.q)+')').join(', '),go:'agendamentos'});
+      if(fok.length) out.push({nivel:'warn',rotulo:'Agendamento',titulo:fok.length+(fok.length>1?' cargas atendidas':' carga atendida')+' no Focco e ainda abertas no painel',texto:'Marque "Carregou": carga '+fok.slice(0,5).map(o=>o.num).join(', '),go:'agendamentos'}); }
     const prox=[h,proxUtil(h,1)].filter((d,k,a)=>a.indexOf(d)===k), fal=prox.map(d=>({d,f:diaFaltas(d)})).filter(o=>o.f.length);
     if(fal.length) out.push({nivel:'crit',rotulo:'Agendamento',titulo:'Falta material para carregar '+fal.map(o=>o.d===h?'hoje':brC(o.d)).join(' e '),texto:fal.map(o=>o.f.slice(0,3).map(i=>i.cod+' '+fN(i.falta)).join(', ')).join(' · '),go:'agendamentos'});
     if(novoSaldo()){ const an=analise(); out.push({nivel:an.cargas.length?'crit':'info',rotulo:'Agendamento',titulo:'Saldo novo: veja a análise dos agendamentos',texto:(an.cargas.length?an.cargas.length+' carga(s) sem material · ':'Todas as cargas com material · ')+an.pode.length+' pedido(s) já podem ser agendados',go:'agendamentos'}); }
@@ -1099,6 +1120,10 @@
     .ag-pit th:nth-child(3),.ag-pit td:nth-child(3){display:none}.ag-pit td span{display:block;font-size:12px}
     .ag-cpl>div{grid-template-columns:70px minmax(0,1fr) 90px}.ag-cpl>div>span:nth-of-type(2){display:none}}
   /* 25/11: cartão da carga, situação, capacidade */
+  .ag-foc{display:flex;align-items:center;gap:6px 10px;flex-wrap:wrap;margin:0 14px 8px;padding:7px 10px;border-radius:10px;background:var(--teal-wash,#EEF4F6);font-size:12.5px;color:var(--ink)}.ag-foc.nada{color:var(--muted);background:transparent;border:1px dashed var(--line)}
+  .ag-foc.ok{background:color-mix(in srgb,var(--ok) 14%,var(--surface))}.ag-foc.crit{background:color-mix(in srgb,var(--crit) 14%,var(--surface))}
+  .ag-focb{display:inline-block;width:90px;height:6px;border-radius:99px;background:var(--line);overflow:hidden}.ag-focb i{display:block;height:100%;background:var(--teal,#1B5C7A)}.ag-foc.ok .ag-focb i{background:var(--ok)}
+  .ag-focw{font-weight:700;color:var(--crit-ink,#A2453D)}.ag-foco{font-weight:700;color:var(--ok-ink,#3F7D5C)}
   .ag-cc{margin-top:12px;border:1px solid var(--line);border-radius:14px;background:var(--surface);overflow:hidden}
   .ag-cc.atr{border-color:color-mix(in srgb,var(--crit) 40%,transparent)}.ag-cc.over{border-color:color-mix(in srgb,var(--warn) 60%,transparent)}
   .ag-cch{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 12px;background:color-mix(in srgb,var(--teal) 5%,transparent)}

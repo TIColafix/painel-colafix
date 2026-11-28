@@ -11,7 +11,7 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!
    '4112603':{emp:'Empresa 1 - COLAFIX',sit:'Aberta',pl:2000,pb:2030,it:[{c:'ZZ0001',d:'ARGAMASSA TESTE',um:'SC',q:60,at:30,sd:30,ca:0,pl:1200,pb:1220},{c:'ZZ0001',d:'ARGAMASSA TESTE',um:'SC',q:40,at:null,sd:null,ca:0,pl:800,pb:810}]}}};
  const B=await H.abrir({viewport:{width:1440,height:950}}); const p=B.page; const erros=[]; p.on('pageerror',e=>erros.push(e.message)); p.on('dialog',g=>g.accept());
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2600);
- await p.evaluate(()=>{ window.__agend.aba='agendados'; __T.go('agendamentos'); }); await H.dorme(900);
+ await p.evaluate(()=>{ window.__agend.aba='agendado'; __T.go('agendamentos'); }); await H.dorme(900);
  const f=await p.evaluate(()=>[...document.querySelectorAll('.ag-cc')].map(c=>({t:c.querySelector('.ag-cct')?c.querySelector('.ag-cct').innerText:'',f:(c.querySelector('.ag-foc')||{}).className||'',ft:(c.querySelector('.ag-foc')||{}).innerText||''})));
  const de=n=>f.find(x=>x.t.includes(n))||{};
  ok('Cartão da carga mostra o Focco (situação e atendido)', /Fechada/.test(de('4112601').ft)&&/atendido 100 de 100/.test(de('4112601').ft), JSON.stringify(f).slice(0,300));

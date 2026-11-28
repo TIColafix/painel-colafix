@@ -31,7 +31,7 @@ const TOK='a1b2c3d4e5f60718293a4b5c6d7e8f90';
  await pa.click('[data-act="bd-f-ok"]'); await H.dorme(300);
  ok('Sem placa não registra', /placa completa/.test(await tx(pa)));
  await pa.fill('#bd-f-placa','imu7050'); await H.dorme(1400);
- const pv=await pa.evaluate(()=>({t:document.body.innerText,mot:document.getElementById('bd-f-mot').value,veic:(document.querySelector('[data-act="bd-f-veic"][aria-pressed="true"]')||{}).textContent,rep:(document.querySelector('.bd-rep[aria-checked="true"] .bd-rn')||{}).textContent,pl:document.getElementById('bd-f-placa').value}));
+ const pv=await pa.evaluate(()=>({t:document.body.innerText,mot:document.getElementById('bd-f-mot').value,veic:(document.querySelector('[data-act="bd-f-veic"][aria-pressed="true"]')||{}).textContent,rep:(document.querySelector('.bd-rep[aria-checked="true"] .bd-rn')||document.querySelector('.bd-repsel b')||{}).textContent,pl:document.getElementById('bd-f-placa').value}));
  ok('Placa que já veio: avisa "Já esteve aqui em 14/11" e preenche motorista, veículo e representante', /Já esteve aqui em 14\/11/.test(pv.t)&&pv.mot==='Jorge Nunes'&&pv.veic==='Truck'&&pv.rep==='Marina Duarte'&&pv.pl==='IMU7050', JSON.stringify(pv).slice(0,200));
  await pa.fill('#bd-f-ped','146459'); await pa.press('#bd-f-ped','Enter'); await H.dorme(900);
  const inf=await pa.evaluate(()=>({chips:[...document.querySelectorAll('#bd-f-chips .bd-chip')].map(c=>c.firstChild.textContent),i:(document.querySelector('.bd-info')||{}).textContent||''}));

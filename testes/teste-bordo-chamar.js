@@ -60,7 +60,7 @@ const SHOT=!!process.env.SHOT, shot=async(p,n)=>{ if(SHOT) await p.screenshot({p
  s=await srv(pa);
  ok('Entrou grava a entrada', !!(s['bordo/b-hj1'].entrou||{}).em);
  await shot(pa,'portaria');
- await H.preparar(pt,{users:d.users,docs:s}); await pt.reload(); await H.dorme(3000); await pt.evaluate(()=>{ if(__T.S().view!=='bordomot') __T.go('bordomot'); }); await H.dorme(1200);
+ await H.preparar(pt,{users:d.users,docs:s}); await pt.goto(H.BASE+'?tv=motoristas'); await H.entrar(pt,'tvexp','tv1234'); await H.dorme(3000); await pt.evaluate(()=>{ if(__T.S().view!=='bordomot') __T.go('bordomot'); }); await H.dorme(1200);
  ok('Depois de entrar: CARREGANDO na TV', await pt.evaluate(()=>[...document.querySelectorAll('.mt-tab tbody tr')].some(r=>/ABC1D23/.test(r.innerText)&&/CARREGANDO/.test(r.innerText))));
  ok('Sem erros de programa', !erros.length, erros.join(' | '));
  for(const x of [A,B,T]) await x.browser.close();

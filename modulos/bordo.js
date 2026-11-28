@@ -706,7 +706,7 @@
   function portCorpo(){ if(!B.lido.dia||!B.lido.cfg) return '<section class="card"><div class="empty">Carregando…</div></section>';
     const Fd=B.port.feito, larga=portLarga();
     if(Fd&&!larga) return `<section class="bd-pf" role="status"><span class="bd-pfok" aria-hidden="true">✓</span><h1>Chegada registrada</h1><p class="bd-pfn">Nº <b>${Fd.ord}</b> no diário de bordo</p>${placaMini(Fd.placa)}<dl><div><dt>Motorista</dt><dd>${esc(Fd.mot)}</dd></div><div><dt>Hora</dt><dd>${esc(hm(Fd.cheg))}</dd></div><div><dt>Agenda</dt><dd>${esc(agTxt(Fd))}</dd></div>${Fd.cli?`<div><dt>Cliente</dt><dd>${esc(Fd.cli)}</dd></div>`:''}</dl><button type="button" class="bd-b1" data-act="bd-p-ok">Voltar</button><p class="bd-hint">Volta sozinho em alguns segundos</p></section>`;
-    if(B.f&&!larga) return `<section class="bd-pcard"><div class="bd-ph"><button type="button" class="bd-lk" data-act="bd-p-x">‹ Caminhões</button><h1>${B.f.edit?'Corrigir registro':'Registrar chegada'}</h1></div>${formChegada(true)}</section>`;
+    if(B.f&&!larga) return `<section class="bd-pcard"><div class="bd-ph"><button type="button" class="bd-lk" data-act="bd-p-x">‹ Voltar</button><h1>${B.f.edit?'Corrigir registro':'Registrar chegada'}</h1></div>${formChegada(true)}</section>`;
     if(B.ov&&B.ov.des&&!larga){ const e=entDe(B.ov.des.id); if(e) return `<section class="bd-pcard">${desHtml(e)}</section>`; }
     /* 28/11/2026 (layout C aprovado): lista com um botão grande por caminhão; quem tem ação sobe (chamados, carregando, aguardando).
        No computador vira tabela; no celular cada linha vira um cartão. Busca filtra sem redesenhar. */
@@ -1053,6 +1053,10 @@
   .bd-pok{display:flex;gap:12px;align-items:center;background:#E2EEE6;color:#3F7D5C;border-radius:12px;padding:10px 14px}.bd-pok>span{font-size:22px;font-weight:800}.bd-pok small{display:block;color:#33464f;font-size:12.5px}
   .bd-psec.chm{background:#F5ECD6;border:2px solid #D2A857;border-radius:14px;padding:10px 12px;margin-bottom:12px}.bd-psec.chm h2{color:#8A6326}.bd-psec.chm .bd-pl3{margin:0}
   @media (min-width:900px){.bd-r3{grid-template-columns:48px 140px minmax(0,1fr) 230px 300px;grid-template-areas:"o p m s a";padding:12px 16px}.bd-r3a{justify-content:flex-end;flex-wrap:nowrap}.bd-r3.sai{padding:8px 16px}}
+  /* 28/11/2026 (foto "ficou ruim"): portaria numa coluna só, lista na largura toda; nada se sobrepõe */
+  .bd-ptl{grid-template-columns:minmax(0,1fr)!important;max-width:1180px;margin:0 auto}.bd-ptl>.bd-pbus{margin:0 0 12px}
+  .bd-r3>.bd-pl{justify-self:start}.bd-r3m b{overflow-wrap:anywhere}.bd-r3s .bd-st3{white-space:nowrap}
+  @media (min-width:900px){.bd-r3{grid-template-columns:48px 130px minmax(160px,1fr) minmax(200px,auto) auto!important}.bd-r3a{flex-wrap:nowrap}.bd-ab1,.bd-ab0{flex:0 0 auto;min-width:140px}.bd-ab0.sm{min-width:0}}
   @media (min-width:1100px){.bd-pwide .bd-r3{grid-template-columns:44px 120px minmax(0,1fr) 230px;grid-template-areas:"o p m a" "o p s a";padding:10px 14px}.bd-pwide .bd-r3s{flex-direction:row;flex-wrap:wrap;align-items:center;gap:4px 8px}.bd-pwide .bd-r3a{justify-content:flex-end}}
   .bd-ficou{display:inline-block;margin-left:6px;font-size:11px;font-weight:700;color:#8a4a08;background:#fdecd6;border-radius:999px;padding:1px 8px}.bd-cham.on{color:#8a5a00;font-weight:700}.bd-ent{color:#1f5f99;font-weight:700}.bd-ped.ok{color:#17694a;font-weight:700}.bd-ped.rep{color:#a35a00;font-weight:700}
   .bd-psec.chm h2{color:#8a5a00}.bd-pchm{color:#8a5a00!important;font-weight:700}

@@ -94,7 +94,7 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!
  ok('Aceite gravado: pegou, limpo, avaria com texto e foto, termo', ac.pegou&&ac.limpo===true&&ac.avaria===true&&ac.avariaTxt==='Risco na porta direita'&&ac.termo===true&&(ac.fotos||[]).length===1&&!!sm['carrosf/'+ac.fotos[0]]&&sm['carrosf/'+ac.fotos[0]].tipo==='saida', JSON.stringify(ac).slice(0,250));
  ok('Depois do aceite: "Você está com o carro" e histórico', await pm.evaluate(()=>/Você está com o carro/.test(document.body.innerText)&&/Histórico/.test(document.body.innerText)&&/Em uso/.test(document.body.innerText)));
  /* a portaria recebe o aceite */
- await pb.evaluate(x=>{ const o=JSON.parse(localStorage.getItem('__srv')); o.docs=x; localStorage.setItem('__srv',JSON.stringify(o)); },sm); await pb.reload(); await H.dorme(3500);
+ await pb.evaluate(x=>{ const o=JSON.parse(localStorage.getItem('__srv')); o.docs=x; localStorage.setItem('__srv',JSON.stringify(o)); },sm); await pb.reload(); await H.dorme(3500); await pb.evaluate(()=>{ if(__T.S().view!=='portaria') __T.go('portaria'); }); await H.dorme(800);
  const t1=await pb.evaluate(()=>document.body.innerText);
  ok('Depois da confirmação o carro aparece em "Fora agora" com o motorista', /Fora agora\s*1/i.test(t1)&&/Registrar volta/.test(t1)&&/Carlos Bento/.test(t1), t1.slice(0,300).replace(/\n/g,' | '));
  await pb.click(`[data-act="cv-abre"][data-v="${cid}"]`); await H.dorme(400);

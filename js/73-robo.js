@@ -1,4 +1,4 @@
-/* Painel Colafix · 73-robo.js (29/10) — "Lys", o robozinho do MODO TREINAMENTO.
+/* Painel Colafix · 73-robo.js (29/10) — "Fix", o robozinho (era "Lys"; a Lys saiu em 28/11/2026) do MODO TREINAMENTO.
    Só aparece com o treinamento ligado (treinoOn(), js/51). Cada login vê as lições das telas que pode abrir (viewOk),
    então o robô é personalizado por cargo/pessoa. Em cada passo o robô explica, destaca onde tocar (anel piscando) e
    ESPERA a pessoa fazer de verdade para seguir (no treino nada é gravado). Pode falar em voz alta (speechSynthesis,
@@ -17,7 +17,7 @@ const rbNome=()=>{ try{ return String((S.uid&&S.nomes&&S.nomes[S.uid])||'').spli
 /* ---------- as lições ---------- */
 const RB_LICOES=[
  {id:'painel',nome:'Conhecer o painel',sub:'Menu, busca, avisos e o seu nome',pode:()=>true,passos:[
-   {t:'Oi! Eu sou o Lys e vou te ensinar a usar o painel, passo a passo. Pode tocar à vontade: no treinamento nada é gravado de verdade.',faz:'ler'},
+   {t:'Oi! Eu sou o Fix e vou te ensinar a usar o painel, passo a passo. Pode tocar à vontade: no treinamento nada é gravado de verdade.',faz:'ler'},
    {t:'Aqui do lado fica o menu, com as telas que você usa no seu trabalho.',el:'#navlist, .side, .botnav',faz:'ler'},
    {t:'Toque na busca. Por ela você acha ordem, rancho, pessoa ou produto digitando só um pedaço do nome.',el:'#tp-busca',faz:'clique'},
    {t:'Digite pelo menos 2 letras ou números. Para fechar a busca, aperte Esc ou toque fora.',el:'#tp-pop',faz:'ler',ok:()=>{ const p=document.getElementById('tp-pop'); return !p||p.hidden; }},
@@ -93,13 +93,13 @@ const RB_SVG=`<svg viewBox="0 0 64 64" aria-hidden="true"><line x1="32" y1="4" x
 function rbIc(k){ return k==='som'?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M16 9a4 4 0 010 6M18.5 6.5a8 8 0 010 11"/></svg>'
   :k==='mudo'?'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round"><path d="M4 9v6h4l5 4V5L8 9z"/><path d="M17 9l5 6M22 9l-5 6"/></svg>'
   :'<svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="2.2" stroke-linecap="round"><path d="M6 6l12 12M18 6L6 18"/></svg>'; }
-function rbMonta(){ if(document.getElementById('rb')) return; const w=document.createElement('div'); w.id='rb'; w.innerHTML=`<div id="rb-b" hidden></div><button id="rb-bot" type="button" aria-label="Lys, o robô do treinamento" title="Lys · aprender a usar o painel">${RB_SVG}</button>`;
+function rbMonta(){ if(document.getElementById('rb')) return; const w=document.createElement('div'); w.id='rb'; w.innerHTML=`<div id="rb-b" hidden></div><button id="rb-bot" type="button" aria-label="Fix, o robô do treinamento" title="Fix · aprender a usar o painel">${RB_SVG}</button>`;
   document.body.appendChild(w); const r=document.createElement('div'); r.id='rb-ring'; r.hidden=true; r.innerHTML='<span>aqui</span>'; document.body.appendChild(r); }
-function rbBolha(h,cls){ const b=document.getElementById('rb-b'); if(!b) return; b.hidden=false; b.className=cls||''; b.innerHTML=`<div class="rb-bh"><b>Lys</b><span class="rb-sp"></span><button type="button" class="rb-ib" data-rb="som" title="${RB.som?'Desligar a voz':'Ligar a voz'}">${rbIc(RB.som?'som':'mudo')}</button><button type="button" class="rb-ib" data-rb="x" title="Fechar">${rbIc('x')}</button></div>${h}`; }
+function rbBolha(h,cls){ const b=document.getElementById('rb-b'); if(!b) return; b.hidden=false; b.className=cls||''; b.innerHTML=`<div class="rb-bh"><b>Fix</b><span class="rb-sp"></span><button type="button" class="rb-ib" data-rb="som" title="${RB.som?'Desligar a voz':'Ligar a voz'}">${rbIc(RB.som?'som':'mudo')}</button><button type="button" class="rb-ib" data-rb="x" title="Fechar">${rbIc('x')}</button></div>${h}`; }
 function rbFechaBolha(){ const b=document.getElementById('rb-b'); if(b){ b.hidden=true; b.innerHTML=''; } }
 /* ---------- menu de lições ---------- */
 function rbMenu(saud){ RB.menu=true; RB.l=null; rbAnel(null); const ls=rbLicoes(), f=rbFeitas(), n=rbNome(), feitas=ls.filter(l=>f[l.id]).length;
-  const tx=saud?`Oi${n?', '+n:''}! Eu sou o Lys. Vou te ensinar o painel fazendo junto com você. O que você quer aprender?`:'Escolha o que você quer aprender:';
+  const tx=saud?`Oi${n?', '+n:''}! Eu sou o Fix. Vou te ensinar o painel fazendo junto com você. O que você quer aprender?`:'Escolha o que você quer aprender:';
   rbBolha(`<p>${esc(tx)}</p>${ls.length?`<div class="rb-ls">${ls.map((l,i)=>`<button type="button" data-rb="lic" data-v="${l.id}" class="${f[l.id]?'ok':''}"><span class="rb-n">${f[l.id]?'✓':i+1}</span><span><b>${esc(l.nome)}</b><small>${esc(l.sub)} · ${l.passos.length} passos</small></span></button>`).join('')}</div>
     <div class="rb-pg"><i style="width:${ls.length?Math.round(feitas/ls.length*100):0}%"></i></div><small class="rb-ft">${feitas} de ${ls.length} lições feitas</small>`:'<p class="rb-ft">Ainda não tenho lições para as telas do seu acesso.</p>'}`,'rb-menu');
   if(saud) rbFala(tx); }
@@ -137,7 +137,7 @@ function rbTique(){ if(!treinoOn()||document.body.classList.contains('tv')||!S.u
   if(p.faz==='digitar'&&el){ const tem=String(el.value||'').trim()!==''; if(tem!==RB.pronto){ RB.pronto=tem; } }
   rbDesenha(); }
 setInterval(rbTique,300);
-/* primeira vez no treinamento (por sessão): o Lys se apresenta */
+/* primeira vez no treinamento (por sessão): o Fix se apresenta */
 setTimeout(function rbOi(){ try{ if(!treinoOn()) return; if(!S.uid||!document.getElementById('navlist')&&!document.getElementById('view')) return setTimeout(rbOi,1500);
   if(sessionStorage.getItem('colafix.robo.oi')) return; sessionStorage.setItem('colafix.robo.oi','1'); rbMonta(); rbMenu(true); }catch(e){} },2500);
 /* ---------- toques ---------- */

@@ -146,4 +146,42 @@
     if(info.toast!==false) toast(modo==='csv'?'Sem internet para o Excel: baixei em .csv ('+nome+').':'Excel baixado: '+nome);
     return nome; }
   window.PainelXls={gerar,preparaAba,tipoCol,filtrosTxt,_valor:valorDe};
+
+  /* ===== 29/11/2026 ("as planilhas ainda estão básicas"): TODO .csv que o painel baixa vira Excel bonito =====
+     Os módulos continuam montando o .csv como sempre (nenhuma função muda). Na hora do download, se o gerador de Excel
+     carrega, o arquivo é lido (separador ;) e sai como .xlsx no padrão do painel (topo com logo, cabeçalho azul, filtro,
+     totais, pronto para imprimir). Sem internet para o gerador, ou se algo falhar, sai o .csv de sempre. */
+  const TITULOS=[[/^diario-de-bordo/i,'Diário de bordo da expedição'],[/^agendamentos/i,'Agendamentos de carregamento'],[/^viagens|^carros/i,'Carros · viagens'],
+    [/^almoco|^almo/i,'Almoço e café'],[/^pagamento|^pj/i,'Pagamento dos PJ'],[/^uniforme/i,'Uniformes'],[/^programa/i,'Programação da produção'],[/^frota/i,'Frota'],
+    [/^ordens/i,'Ordens de produção'],[/^estoque|^necessidade/i,'Estoque e necessidades'],[/^funcion/i,'Funcionários'],[/^ponto|^pontual/i,'Pontualidade']];
+  function tituloDe(arq){ const b=String(arq).replace(/\.csv$/i,''); const t=TITULOS.find(([re])=>re.test(b));
+    const datas=(b.match(/\d{4}-\d{2}(-\d{2})?/g)||[]).map(d=>d.length===10?d.slice(8)+'/'+d.slice(5,7)+'/'+d.slice(0,4):d.slice(5)+'/'+d.slice(0,4));
+    const base=t?t[1]:b.replace(/\d{4}-\d{2}(-\d{2})?/g,'').replace(/[-_]+/g,' ').trim().replace(/^./,c=>c.toUpperCase());
+    return {tit:base||'Planilha',sub:datas.length?(datas.length>1?datas[0]+' a '+datas[datas.length-1]:datas[0]):''}; }
+  function lerCsv(txt){ txt=String(txt||'').replace(/^﻿/,''); const sep=(txt.split(/\r?\n/)[0]||'').split(';').length>=(txt.split(/\r?\n/)[0]||'').split(',').length?';':',';
+    const L=[]; let row=[], cel='', q=false;
+    for(let i=0;i<txt.length;i++){ const c=txt[i];
+      if(q){ if(c==='"'){ if(txt[i+1]==='"'){ cel+='"'; i++; } else q=false; } else cel+=c; continue; }
+      if(c==='"') q=true; else if(c===sep){ row.push(cel); cel=''; } else if(c==='\n'||c==='\r'){ if(c==='\r'&&txt[i+1]==='\n') i++; row.push(cel); L.push(row); row=[]; cel=''; } else cel+=c; }
+    if(cel!==''||row.length){ row.push(cel); L.push(row); }
+    return L.filter(r=>r.some(c=>String(c).trim()!=='')); }
+  let pronto=null;
+  function libPronta(){ if(window.ExcelJS) return Promise.resolve(true); if(!pronto) pronto=carrega(EXJ).then(()=>!!window.ExcelJS).catch(()=>false); return pronto; }
+  let gerando=false;
+  const clickOrig=HTMLAnchorElement.prototype.click;
+  HTMLAnchorElement.prototype.click=function(){ const a=this, nome=a.download||'';
+    if(gerando||a.__csvPassa||!/\.csv$/i.test(nome)||!/^blob:/.test(a.href||'')||window.__semXlsDeCsv) return clickOrig.call(a);
+    const href=a.href;
+    fetch(href).then(r=>r.text()).then(async txt=>{
+      const passa=()=>{ const b=document.createElement('a'); b.href=URL.createObjectURL(new Blob([txt],{type:'text/csv;charset=utf-8'})); b.download=nome; b.__csvPassa=true; document.body.appendChild(b); clickOrig.call(b); setTimeout(()=>{ URL.revokeObjectURL(b.href); b.remove(); },1500); };
+      try{ if(!(window.__xlsForcaPronto||await libPronta())) return passa();
+        const L=lerCsv(txt); if(L.length<2) return passa();
+        let ini=0; while(ini<L.length-1&&L[ini].length<2) ini++; /* linhas de título antes da tabela */
+        const topo=L.slice(0,ini).map(r=>r.join(' ')).filter(Boolean), cab=L[ini], linhas=L.slice(ini+1).map(r=>cab.map((_,j)=>r[j]==null?'':r[j]));
+        const T=tituloDe(nome); gerando=true;
+        await window.PainelXls.gerar(nome.replace(/\.csv$/i,''),[{nome:T.tit.slice(0,31),titulo:T.tit,sub:T.sub,cab,linhas}],{tit:T.tit,sub:(T.sub?T.sub+' · ':'')+linhas.length+(linhas.length===1?' linha':' linhas'),nota:topo.length?topo:undefined});
+      }catch(e){ console.warn('[planilha] csv→xlsx',e); passa(); }
+      finally{ gerando=false; } })
+    .catch(()=>clickOrig.call(a)); };
+  window.PainelXls.lerCsv=lerCsv; window.PainelXls.tituloDe=tituloDe;
 })();

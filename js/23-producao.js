@@ -6,7 +6,7 @@ S.pi=S.pi||{cp:hojeStr().slice(0,7)};
 const pdMin=(a,b)=>{ const x=new Date(a).getTime(), y=new Date(b||new Date().toISOString()).getTime(); return isFinite(x)&&isFinite(y)&&y>x?(y-x)/6e4:0; };
 const pdHrs=m=>m<60?Math.round(m)+' min':(Math.round(m/6)/10).toLocaleString('pt-BR',{maximumFractionDigits:1})+' h';
 const pdMes=cp=>{ const [y,m]=cp.split('-'); return ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][+m-1]+' de '+y; };
-const pdK=(v,r,c,s)=>`<div class="mo-k"><b class="${c||''}">${v}</b><span>${r}</span>${s?`<small>${s}</small>`:''}</div>`;
+const pdK=(v,r,c,s)=>`<div class="mo-k mo-ki${c?' k-'+c:''}">${moKic(r)}<b class="${c||''}">${v}</b><span>${r}</span>${s?`<small>${s}</small>`:''}</div>`;
 function pdBarras(t,xs,cor,fmt,nota){ const mx=Math.max(1,...xs.map(x=>x[1])); return `<section class="card mo-c"><h2>${t}</h2>${xs.length?xs.map(([n,v,mk])=>`<div class="mo-b"><span>${esc(n)}</span><div style="position:relative"><i style="width:${Math.min(100,v/mx*100).toFixed(0)}%;background:${cor}"></i>${mk!=null?`<em class="pd-mk" style="left:${Math.min(100,mk/mx*100).toFixed(0)}%"></em>`:''}</div><b>${fmt?fmt(v):v}</b></div>`).join(''):'<div class="empty">Sem dados.</div>'}${nota?`<div class="sub" style="margin:6px 0 0">${nota}</div>`:''}</section>`; }
 function pdParadasMes(cp){ const xs=(S.paradas||[]).filter(p=>p.inicio&&String(hojeStr(new Date(p.inicio))).slice(0,7)===cp), porM={}, porL={}; let tot=0;
   xs.forEach(p=>{ const m=pdMin(p.inicio,p.fim); tot+=m; porM[p.motivo||'Sem motivo']=(porM[p.motivo||'Sem motivo']||0)+m; porL[p.linha||'—']=(porL[p.linha||'—']||0)+m; });

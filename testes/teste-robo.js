@@ -8,7 +8,7 @@ const H=require('./harness'); const {seedManut}=require('./manut-seed'); const r
  ok('Sem treinamento, o robô não aparece', !(await p.evaluate(()=>{ const r=document.getElementById('rb'); return r&&!r.hidden; })));
  await p.goto(H.BASE+'?treino=1'); await H.dorme(1500); if(await p.$('#lg-e')) await H.entrar(p,'iasmyn','senha123'); await H.dorme(4500);
  const bolha=()=>p.evaluate(()=>{ const b=document.getElementById('rb-b'); return b&&!b.hidden?b.innerText.replace(/\s+/g,' '):''; });
- let t=await bolha(); ok('No treinamento o Lys se apresenta e oferece as lições do login', /Eu sou o Lys/.test(t)&&/Lançar apontamento/.test(t)&&/Receber areia ou cimento/.test(t), t);
+ let t=await bolha(); ok('No treinamento o Fix se apresenta e oferece as lições do login', /Eu sou o Fix/.test(t)&&/Lançar apontamento/.test(t)&&/Receber areia ou cimento/.test(t), t);
  const ls=await p.evaluate(()=>Painel.robo.licoes()); ok('Administradora vê as lições de todas as telas', ls.includes('apont')&&ls.includes('silorec')&&ls.includes('unif'), ls.join(','));
  // lição: receber no silo
  await p.click('[data-rb="lic"][data-v="silorec"]'); await H.dorme(1200);

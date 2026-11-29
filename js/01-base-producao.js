@@ -28,6 +28,10 @@ const P = {
   fabrica:'<path d="M3.5 20.5V10l5 3V10l5 3V6.5h7v14z"/><path d="M7 17h2M12 17h2M17 17h1"/>'
 };
 const ic = (n,s=20,w=1.75) => `<svg width="${s}" height="${s}" viewBox="0 0 24 24" aria-hidden="true" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round">${P[n]}</svg>`;
+/* cartões de número com ícone (Silos · Visão geral, Cargas, Paradas por cimento — 29/11/2026) */
+const SK_ALERTA='<svg width="19" height="19" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.9" stroke-linecap="round" stroke-linejoin="round"><path d="M10.3 3.9 1.8 18a2 2 0 0 0 1.7 3h17a2 2 0 0 0 1.7-3L13.7 3.9a2 2 0 0 0-3.4 0zM12 9v4M12 17h.01"/></svg>';
+const skIc=(n,t)=>`<i class="sk-ic sk-${t||'n'}" aria-hidden="true">${n==='alerta'?SK_ALERTA:ic(n,19,1.9)}</i>`;
+const skCard=(n,t,k,v,cls)=>`<div>${skIc(n,t)}<div class="k">${k}</div><div class="v num ${cls||''}">${v}</div></div>`;
 
 // ---------------- configuração padrão (do documento do projeto) ----------------
 const CFG_PADRAO = {
@@ -268,11 +272,12 @@ function vGeral(){
   const capCim=cimSilos.reduce((a,s)=>a+s.cap,0), nvCim=nivel(capCim?cim/capCim:0);
   const criticos=S.cfg.silos.filter(s=>ult[s.id]&&nivel(ult[s.id].q/s.cap).c==='crit').map(s=>s.nome+(ult[s.id].q===0?' vazio':''));
   const carTxt=aCaminho.length?`${aCaminho.length===1?'NF '+esc(aCaminho[0].nota)+' a caminho':aCaminho.length+' a caminho'}`:(naFab.length?'':'Nenhuma a caminho');
-  const resumo=`<div class="resumo" aria-label="Resumo">
-    <div><div class="k">Cimento</div><div class="v num ${um?nvCim.c:''}">${um?f1(cim)+' t':'—'} <small>de ${capCim} t</small></div></div>
-    <div><div class="k">Silos críticos</div><div class="v ${criticos.length?'crit':'ok'}">${!um?'—':criticos.length?esc(criticos.join(' · ')):'Nenhum'}</div></div>
-    <div><div class="k">Cargas de cimento</div><div class="v">${carTxt}${naFab.length?`${carTxt?' · ':''}${naFab.length} na fábrica`:''}</div></div>
-    <div><div class="k">Linhas</div><div class="v ${ativas.length?'crit':'ok'}">${ativas.length?ativas.map(p=>esc(p.linha)).join(', ')+(ativas.length===1?' parada':' paradas'):'Todas produzindo'}</div></div>
+  const skI=skIc;
+  const resumo=`<div class="resumo sil-k" aria-label="Resumo">
+    <div>${skI('silo',um?nvCim.c:'')}<div class="k">Cimento</div><div class="v num ${um?nvCim.c:''}">${um?f1(cim)+' t':'—'} <small>de ${capCim} t</small></div></div>
+    <div>${skI('alerta',!um?'':criticos.length?'crit':'ok')}<div class="k">Silos críticos</div><div class="v ${criticos.length?'crit':'ok'}">${!um?'—':criticos.length?esc(criticos.join(' · ')):'Nenhum'}</div></div>
+    <div>${skI('rota',aCaminho.length?'info':'')}<div class="k">Cargas de cimento</div><div class="v">${carTxt}${naFab.length?`${carTxt?' · ':''}${naFab.length} na fábrica`:''}</div></div>
+    <div>${skI('fabrica',ativas.length?'crit':'ok')}<div class="k">Linhas</div><div class="v ${ativas.length?'crit':'ok'}">${ativas.length?ativas.map(p=>esc(p.linha)).join(', ')+(ativas.length===1?' parada':' paradas'):'Todas produzindo'}</div></div>
   </div>`;
   return `${banner()}
   ${resumo}
@@ -567,7 +572,7 @@ function vSilos(){
   const zeros=serie.filter(r=>r.q===0).length;
   return `${banner()}
   <div class="head"><div><div class="eyebrow">SILOS</div><h1>${esc(s.nome)}</h1><div class="sub">${s.grupo} · capacidade ${s.cap} t</div></div>
-  <div style="display:flex;gap:10px;flex-wrap:wrap">${siloPodeMedir()?`<button class="btn" data-act="sm-abrir" data-silo="${s.id}">📏 Registrar medição</button>`:''}<button class="btn sec" data-act="export" data-kind="silo">${ic('baixar',18,2)}Exportar medições</button></div></div>
+  <div style="display:flex;gap:10px;flex-wrap:wrap">${siloPodeMedir()?`<button class="btn" data-act="sm-abrir" data-silo="${s.id}">${ic('mais',18,2.2)}Registrar medição</button>`:''}<button class="btn sec" data-act="export" data-kind="silo">${ic('baixar',18,2)}Exportar medições</button></div></div>
   ${siloFormHtml(s)}
   <div style="display:flex;gap:8px;flex-wrap:wrap" role="group" aria-label="Escolher silo">${chips}</div>
   <section class="card">
@@ -594,8 +599,7 @@ function vCargas(){
   <div class="head"><div><div class="eyebrow">CARGAS</div><h1>Cargas de cimento</h1><div class="sub">Número da nota e um toque em cada etapa. A hora é registrada automaticamente.</div></div>
   <button class="btn big" data-act="abrir-carga">${ic('mais',22,2.2)}Nova carga</button></div>
   ${S.abrirCarga?novaCargaPainel():''}
-  <div class="num" style="display:flex;gap:26px;flex-wrap:wrap;padding:14px 20px;border-radius:10px;background:var(--sunken);font-size:14px;color:var(--ink-2)">
-    <span><b style="font-size:18px;color:var(--ink)">${andamento.length}</b> em andamento</span><span><b style="font-size:18px;color:var(--ink)">${aCam}</b> a caminho</span><span><b style="font-size:18px;color:var(--ink)">${naFab}</b> na fábrica</span><span><b style="font-size:18px;color:var(--ink)">${desc.length}</b> descarregada${desc.length===1?'':'s'} hoje</span></div>
+  <div class="resumo sil-k" aria-label="Resumo das cargas">${skCard('rota',andamento.length?'info':'','Em andamento',andamento.length)}${skCard('rota',aCam?'info':'','A caminho',aCam)}${skCard('fabrica',naFab?'warn':'','Na fábrica',naFab)}${skCard('check',desc.length?'ok':'','Descarregada'+(desc.length===1?'':'s')+' hoje',desc.length)}</div>
   <div class="label" style="letter-spacing:.14em">EM ANDAMENTO</div>
   ${andamento.length?andamento.map(cargaCard).join(''):'<div class="card empty">Nenhuma carga em andamento. Toque em “Nova carga” quando receber a nota.</div>'}
   <section class="card"><div class="head" style="align-items:baseline"><div class="label">DESCARREGADAS HOJE</div><button class="lnk" data-act="ch-ir">Ver histórico completo ↓</button></div>
@@ -616,7 +620,7 @@ function cargasHist(){ const H=S.chist, xs=cargasFiltro(); const tot=xs.reduce((
   const tf=xs.map(c=>{ const e=c.etapas||{}; return e.chegou&&e.descarregado?new Date(e.descarregado)-new Date(e.chegou):null; }).filter(x=>x!=null&&x>=0); const med=tf.length?tf.reduce((a,b)=>a+b,0)/tf.length:null;
   const per=[['hoje','Hoje'],['7','7 dias'],['30','30 dias'],['mes','Este mês'],['tudo','Tudo'],['datas','Escolher datas']];
   const vis=xs.slice(0,H.n);
-  return `<section class="card" id="ch-sec"><div class="head" style="align-items:baseline"><h2>Histórico de cargas</h2><button class="btn sec" data-act="ch-csv" style="height:38px" ${xs.length?'':'disabled'}>${ic('baixar',16,2)}Baixar planilha (CSV)</button></div>
+  return `<section class="card" id="ch-sec"><div class="head" style="align-items:baseline"><h2>Histórico de cargas</h2><button class="btn sec" data-act="ch-csv" style="height:38px" ${xs.length?'':'disabled'}>${ic('baixar',16,2)}Baixar planilha (Excel)</button></div>
    <div class="chf"><input class="txt" id="ch-q" type="search" placeholder="Pesquisar NF, data (dd/mm), quantidade ou pessoa" value="${esc(H.q)}" aria-label="Pesquisar cargas">
     <div class="seg" role="group" aria-label="Período">${per.map(([k,l])=>`<button data-act="ch-per" data-v="${k}" aria-pressed="${H.per===k}">${l}</button>`).join('')}</div>
     ${H.per==='datas'?`<span class="chd"><input type="date" class="txt" id="ch-de" value="${esc(H.de)}" aria-label="De"> até <input type="date" class="txt" id="ch-ate" value="${esc(H.ate)}" aria-label="Até"></span>`:''}</div>
@@ -746,7 +750,7 @@ function vHistorico(){
   const perLbl={hoje:'Hoje',ontem:'Ontem','7':'Últimos 7 dias','30':'Últimos 30 dias'}[S.hist.per];
   return `${banner()}
   <div class="head"><div><div class="eyebrow">HISTÓRICO</div><h1>Linha do tempo</h1><div class="sub">Tudo o que foi registrado, em ordem. Nada é apagado: correções ficam ao lado do original.</div></div>
-  <button class="btn sec" data-act="export" data-kind="hist">${ic('baixar',18,2)}Exportar período (CSV)</button></div>
+  <button class="btn sec" data-act="export" data-kind="hist">${ic('baixar',18,2)}Exportar período (Excel)</button></div>
   <div class="card" style="padding:14px 18px"><div class="chips"><span class="label">PERÍODO</span>${[['hoje','Hoje'],['ontem','Ontem'],['7','7 dias'],['30','30 dias']].map(([k,l])=>`<button class="chip" data-act="h-per" data-k="${k}" aria-pressed="${S.hist.per===k}">${l}</button>`).join('')}
   <span style="width:12px"></span><span class="label">MOSTRAR</span>${[['medicao','Medições'],['premix','Premix'],['carga','Cargas'],['parada','Paradas']].map(([k,l])=>`<button class="chip" data-act="h-tipo" data-k="${k}" aria-pressed="${!!S.hist.tipos[k]}">${l}</button>`).join('')}</div></div>
   <div style="display:grid;grid-template-columns:minmax(0,1fr) minmax(0,340px);gap:20px;align-items:start" class="hist-grid">
@@ -828,11 +832,7 @@ function vCimento(){
   const per=[['7','7 dias'],['30','30 dias'],['90','90 dias']].map(([k,l])=>`<button class="btn sec" data-cimper="${k}" style="height:38px;${S.cim.per===k?'border-color:var(--teal);color:var(--teal)':''}" aria-pressed="${S.cim.per===k}">${l}</button>`).join('');
   return `${banner()}
   <div class="head"><div><div class="eyebrow">SILOS</div><h1>Paradas por falta de cimento</h1><div class="sub">Paradas registradas na Produção com motivo de cimento, e como estavam os silos e as cargas naquela hora.</div></div><div style="display:flex;gap:8px">${per}</div></div>
-  <section class="card"><div style="display:flex;gap:32px;flex-wrap:wrap;align-items:baseline">
-    <div><div class="label">TEMPO PARADO</div><div class="num" style="font-size:28px;font-weight:700">${dur(total)}</div></div>
-    <div><div class="label">PARADAS</div><div class="num" style="font-size:28px;font-weight:700">${lista.length}</div></div>
-    ${Object.keys(porLinha).map(l=>`<div><div class="label">${esc(l).toUpperCase()}</div><div class="num" style="font-size:20px;font-weight:700">${dur(porLinha[l])}</div></div>`).join('')}
-  </div></section>
+  <div class="resumo sil-k sk-n${2+Math.min(2,Object.keys(porLinha).length)}" aria-label="Resumo das paradas">${skCard('relogio',total?'crit':'ok','Tempo parado',dur(total))}${skCard('pausa',lista.length?'crit':'ok','Paradas',lista.length)}${Object.keys(porLinha).map(l=>skCard('fabrica','warn',esc(l),dur(porLinha[l]))).join('')}</div>
   ${lista.length?itens:`<section class="card"><div class="sub" style="margin:0">Nenhuma parada por falta de cimento nos últimos ${dias} dias.</div></section>`}`;
 }
 
@@ -978,7 +978,7 @@ function vProgramacao(){
   ${S.imp.aberto?impPainel():''}
   ${O.nova?novaPainel():''}
   ${S.pv.f?prevForm():''}
-  <div class="rsm num"><span>Abertas <b>${abertas.length}</b></span><span title="Programadas até hoje">Para hoje <b>${paraHoje}</b></span><span title="Sacos/unidades pendentes nas ordens abertas">Pendente <b>${f0(pend)}</b></span><span class="${fila?'warn':''}">Sem linha ${fila?`<button class="lnk" data-go="aprogramar">${fila} ›</button>`:'<b>0</b>'}</span></div>
+  <div class="rsm num prog-k"><span>Abertas <b>${abertas.length}</b></span><span title="Programadas até hoje">Para hoje <b>${paraHoje}</b></span><span title="Sacos/unidades pendentes nas ordens abertas">Pendente <b>${f0(pend)}</b></span><span class="${fila?'warn':''}">Sem linha ${fila?`<button class="lnk" data-go="aprogramar">${fila} ›</button>`:'<b>0</b>'}</span></div>
   ${divPainel()}
   ${(fila||(O.filaAb=false))?`<details class="card pfila" ${O.filaAb?'open':''}><summary><b>Ordens sem linha (${fila})</b> <span class="sub" style="margin:0;display:inline">vieram da importação e ainda não foram programadas</span></summary>${filaImport(true)}</details>`:''}
   <section class="card ofil pfil">

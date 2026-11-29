@@ -1,0 +1,116 @@
+/* Moldura nova (28/11/2026, protótipo "visual novo" aprovado, inspirado no Conectwork).
+   Só aparência: nenhuma função, botão ou tela muda. Carregado por último (depois de toque.css).
+   Para desfazer: tirar o <link> do index.html. As TVs (body.tv) e as telas de tela inteira não são afetadas. */
+
+:root{--md-line:var(--line,#E1E7EC);--md-sh:0 1px 2px rgba(15,47,64,.05),0 8px 24px -14px rgba(15,47,64,.18)}
+:root[data-theme="dark"]{--md-sh:0 1px 2px rgba(0,0,0,.3),0 12px 30px -14px rgba(0,0,0,.55)}
+
+/* ---------- lateral ---------- */
+body:not(.tv) .side{background:var(--nav);overflow:hidden;isolation:isolate}
+body:not(.tv) .side::after{content:"";position:absolute;right:-130px;bottom:-150px;width:330px;height:330px;border-radius:50%;
+  border:58px solid rgba(255,255,255,.025);pointer-events:none;z-index:-1}
+/* logo direto no azul, sem a faixa branca */
+body:not(.tv) .side .brand{background:transparent!important;box-shadow:none!important;border-bottom:1px solid rgba(255,255,255,.08);margin:0 -14px 4px;flex-shrink:0;min-height:64px}
+body:not(.tv) .side .brand>img:not(.assin){content:url(../icons/logo-colafix-escuro.png);height:30px!important;background:none!important;padding:0!important}
+body:not(.tv) .side .brand .sep{background:rgba(255,255,255,.16)}
+body:not(.tv) .side .brand .nome{color:#9DB6C4}
+body:not(.tv) .side .modulo{font-size:10.5px;letter-spacing:.12em;color:#6F8D9E;margin-top:16px}
+/* item aberto: faixa suave e o tracinho do "V" */
+body:not(.tv) .side .navbtn{border-radius:10px}
+body:not(.tv) .side .navbtn[aria-current="page"]{background:linear-gradient(90deg,rgba(155,203,59,.20),rgba(155,203,59,.03))!important;color:#fff}
+
+/* ---------- barra de cima ---------- */
+body:not(.tv) .top{background:var(--surface)!important;box-shadow:none!important;border-bottom:1px solid var(--md-line);
+  -webkit-backdrop-filter:none;backdrop-filter:none}
+body:not(.tv) .crumb{font-size:12.5px}
+
+/* ---------- título da tela ---------- */
+body:not(.tv) #view h1{font-size:26px!important;line-height:32px!important;font-weight:600!important;letter-spacing:-.02em!important}
+body:not(.tv) #view .eyebrow{font-size:11px;letter-spacing:.12em;color:var(--faint,#93A1AD);font-weight:600}
+body:not(.tv) #view .head .sub,body:not(.tv) #view .head p{color:var(--muted)}
+
+/* ---------- cartões: borda fina, cantos de 16px, sombra leve ---------- */
+body:not(.tv) #view .card{border-radius:16px!important;border:1px solid var(--md-line)!important;box-shadow:var(--md-sh)!important}
+:root[data-theme="dark"] body:not(.tv) #view .card{box-shadow:var(--md-sh)!important}
+
+/* ---------- botões ---------- */
+body:not(.tv) #view .btn:not(.sec):not(.txt):not(.lnk){box-shadow:0 6px 16px -8px rgba(20,63,84,.55)}
+body:not(.tv) #view .btn.sec{box-shadow:none}
+
+/* ---------- abas ---------- */
+body:not(.tv) #view .tab[aria-current="page"]{border-bottom-color:var(--red,#D32F2F)}
+
+/* ---------- tabelas ---------- */
+body:not(.tv) #view table th{background:var(--surface-2,#F6F8FA)}
+body:not(.tv) #view table tbody tr:hover>td{background:color-mix(in srgb,var(--surface-2,#F6F8FA) 70%,transparent)}
+
+/* ---------- aviso rápido ---------- */
+body:not(.tv) .toast{background:var(--nav)!important;border-radius:12px;box-shadow:0 14px 40px -12px rgba(6,20,28,.6)}
+
+/* ---------- janelas: fundo desfocado ---------- */
+dialog::backdrop{background:rgba(6,20,28,.45);-webkit-backdrop-filter:blur(3px);backdrop-filter:blur(3px)}
+
+/* ---------- números com ícone (Produção e Manutenção: .mo-k.mo-ki, 29/11/2026) ---------- */
+body:not(.tv) #view .mo-k.mo-ki{display:grid;grid-template-columns:auto minmax(0,1fr);column-gap:14px;align-items:center;border:1px solid var(--md-line);border-radius:16px;box-shadow:var(--md-sh);padding:14px 16px}
+#view .mo-ki .mo-kic{grid-row:1/span 3;align-self:start;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;background:color-mix(in srgb,var(--teal) 13%,transparent);color:var(--teal)}
+#view .mo-ki.k-warn .mo-kic{background:color-mix(in srgb,var(--warn) 16%,transparent);color:var(--warn)}
+#view .mo-ki.k-crit .mo-kic{background:color-mix(in srgb,var(--crit) 14%,transparent);color:var(--crit)}
+#view .mo-ki.k-ok .mo-kic{background:color-mix(in srgb,var(--ok) 15%,transparent);color:var(--ok)}
+#view .mo-ki>span:not(.mo-kic){grid-column:2;grid-row:1;font-size:12.5px;color:var(--muted);font-weight:400}
+#view .mo-ki>b{grid-column:2;grid-row:2;font-size:28px!important;line-height:1.15!important}
+#view .mo-ki>small{grid-column:2;grid-row:3;font-size:12px;color:var(--muted);white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#view .mo-ki{text-align:left;container-type:inline-size}
+#view .mo-ki>b{justify-self:start}
+@container (max-width:175px){
+  #view .mo-ki .mo-kic{grid-row:auto;grid-column:1/-1;width:32px;height:32px;margin-bottom:8px}
+  #view .mo-ki>span:not(.mo-kic),#view .mo-ki>b,#view .mo-ki>small{grid-column:1/-1;grid-row:auto}
+}
+@container (max-width:175px){ #view .mo-ki .mo-kic{order:0} #view .mo-ki>span:not(.mo-kic){order:1} #view .mo-ki>b{order:2} #view .mo-ki>small{order:3} }
+
+/* ---------- Programação: os 4 números com ícone (29/11/2026) ---------- */
+body:not(.tv) #view .rsm.prog-k{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px}
+body:not(.tv) #view .rsm.prog-k>span{display:grid!important;grid-template-columns:40px minmax(0,1fr);grid-template-rows:auto auto;column-gap:14px;align-items:center;justify-items:start;text-align:left;padding:14px 16px!important;border:1px solid var(--md-line);border-radius:16px;box-shadow:var(--md-sh);background:var(--surface);font-size:12.5px;color:var(--muted);flex-direction:initial!important}
+body:not(.tv) #view .rsm.prog-k>span::before{content:"";grid-row:1/span 2;width:40px;height:40px;border-radius:12px;background:color-mix(in srgb,var(--teal) 13%,transparent);
+  -webkit-mask:none;position:relative}
+body:not(.tv) #view .rsm.prog-k>span::after{content:"";position:absolute;width:18px;height:18px;margin:11px 0 0 11px;background:var(--teal);-webkit-mask:var(--ic) center/contain no-repeat;mask:var(--ic) center/contain no-repeat;pointer-events:none}
+body:not(.tv) #view .rsm.prog-k>span{position:relative}
+body:not(.tv) #view .rsm.prog-k>span::after{left:16px;top:50%;margin:-9px 0 0 11px}
+body:not(.tv) #view .rsm.prog-k>span>b,body:not(.tv) #view .rsm.prog-k>span>.lnk{grid-column:2;font-size:28px!important;font-weight:300!important;color:var(--ink);line-height:1.15;order:2}
+body:not(.tv) #view .rsm.prog-k>span.warn::before{background:color-mix(in srgb,var(--warn) 16%,transparent)}body:not(.tv) #view .rsm.prog-k>span.warn::after{background:var(--warn)}
+@media (max-width:760px){body:not(.tv) #view .rsm.prog-k{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body:not(.tv) #view .rsm.prog-k>span:nth-child(1){--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M8%206h13M8%2012h13M8%2018h13M3%206h.01M3%2012h.01M3%2018h.01%22/%3E%3C/svg%3E")}
+body:not(.tv) #view .rsm.prog-k>span:nth-child(2){--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Crect%20x%3D%223%22%20y%3D%225%22%20width%3D%2218%22%20height%3D%2216%22%20rx%3D%222%22/%3E%3Cpath%20d%3D%22M3%2010h18M8%203v4M16%203v4%22/%3E%3C/svg%3E")}
+body:not(.tv) #view .rsm.prog-k>span:nth-child(3){--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M3%207l9-4%209%204v10l-9%204-9-4z%22/%3E%3Cpath%20d%3D%22M3%207l9%204%209-4M12%2011v10%22/%3E%3C/svg%3E")}
+body:not(.tv) #view .rsm.prog-k>span:nth-child(4){--ic:url("data:image/svg+xml,%3Csvg%20xmlns%3D%22http%3A//www.w3.org/2000/svg%22%20viewBox%3D%220%200%2024%2024%22%20fill%3D%22none%22%20stroke%3D%22black%22%20stroke-width%3D%221.8%22%20stroke-linecap%3D%22round%22%20stroke-linejoin%3D%22round%22%3E%3Cpath%20d%3D%22M12%203l10%2018H2z%22/%3E%3Cpath%20d%3D%22M12%2010v4M12%2017.5v.5%22/%3E%3C/svg%3E")}
+/* Silos · Visão geral: os 4 números em cartões com ícone (29/11/2026) */
+body:not(.tv) #view .resumo.sil-k{background:none;box-shadow:none;border-radius:0;overflow:visible;gap:14px}
+body:not(.tv) #view .resumo.sil-k>div{display:grid;grid-template-columns:40px minmax(0,1fr);column-gap:14px;align-items:center;border:1px solid var(--md-line,var(--line));border-left:1px solid var(--md-line,var(--line))!important;border-top:1px solid var(--md-line,var(--line))!important;border-radius:16px;background:var(--surface);box-shadow:var(--md-sh,var(--shadow));padding:14px 16px}
+body:not(.tv) #view .resumo.sil-k .sk-ic{grid-row:1/span 2;width:40px;height:40px;border-radius:12px;display:grid;place-items:center;font-style:normal;color:var(--teal);background:color-mix(in srgb,var(--teal) 13%,transparent)}
+body:not(.tv) #view .resumo.sil-k .sk-ok{color:var(--ok);background:color-mix(in srgb,var(--ok) 14%,transparent)}
+body:not(.tv) #view .resumo.sil-k .sk-warn{color:var(--warn);background:color-mix(in srgb,var(--warn) 16%,transparent)}
+body:not(.tv) #view .resumo.sil-k .sk-crit{color:var(--crit);background:color-mix(in srgb,var(--crit) 14%,transparent)}
+body:not(.tv) #view .resumo.sil-k .k{grid-column:2;letter-spacing:.06em}
+body:not(.tv) #view .resumo.sil-k .v{grid-column:2;font-size:18px;min-width:0}
+@media (max-width:860px){body:not(.tv) #view .resumo.sil-k{gap:10px}body:not(.tv) #view .resumo.sil-k>div{padding:12px}}
+body:not(.tv) #view .resumo.sil-k .sk-info{color:var(--teal);background:color-mix(in srgb,var(--teal) 16%,transparent)}
+body:not(.tv) #view .resumo.sil-k.sk-n2{grid-template-columns:repeat(2,minmax(0,1fr));max-width:720px}
+body:not(.tv) #view .resumo.sil-k.sk-n3{grid-template-columns:repeat(3,minmax(0,1fr))}
+body:not(.tv) #view .resumo.sil-k .v.num{font-size:24px;font-weight:400;line-height:1.2}
+/* Almoxarifado (29/11/2026): números da fila em cartões e as etapas do diário em quadrinhos */
+body:not(.tv) #view .resumo.db-fk{margin-bottom:2px}
+body:not(.tv) #view .rsm.db-k{display:grid;grid-template-columns:repeat(7,minmax(0,1fr));gap:8px;margin:6px 0 4px}
+body:not(.tv) #view .rsm.db-k>span{display:flex;flex-direction:column-reverse;justify-content:flex-end;gap:2px;padding:10px 12px;border:1px solid var(--md-line,var(--line));border-radius:14px;background:var(--surface);box-shadow:var(--md-sh,var(--shadow));font-size:11.5px;line-height:1.25;color:var(--muted);min-width:0}
+body:not(.tv) #view .rsm.db-k>span>b{margin:0;font-size:22px;font-weight:400;line-height:1.1;color:var(--ink)}
+body:not(.tv) #view .rsm.db-k>span.warn{border-color:color-mix(in srgb,var(--warn) 45%,var(--md-line,var(--line)));background:color-mix(in srgb,var(--warn) 7%,var(--surface))}
+body:not(.tv) #view .rsm.db-k>span.warn>b{color:var(--warn-ink,var(--warn))}
+@media (max-width:1100px){body:not(.tv) #view .rsm.db-k{grid-template-columns:repeat(4,minmax(0,1fr))}}
+@media (max-width:640px){body:not(.tv) #view .rsm.db-k{grid-template-columns:repeat(2,minmax(0,1fr))}}
+body:not(.tv) #view .rsm.db-k>span{flex-direction:column;justify-content:flex-start}
+body:not(.tv) #view .rsm.db-k>span>b{order:-1}
+body:not(.tv) #view .resumo.db-fk{margin:12px 0 12px}
+body:not(.tv) #view .rsm.db-k{align-items:stretch}
+/* Avisos (.av) no jeito do Conectwork (29/11/2026): fundo claro, faixa da cor à esquerda */
+body:not(.tv) #view .av{background:color-mix(in srgb,var(--surface) 92%,var(--surface-2));border:1px solid var(--md-line,var(--line));border-left-width:4px;border-radius:12px;padding:10px 14px}
+body:not(.tv) #view .av.crit{background:color-mix(in srgb,var(--crit) 6%,var(--surface));border-color:color-mix(in srgb,var(--crit) 22%,var(--md-line,var(--line)));border-left-color:var(--crit)}
+body:not(.tv) #view .av.warn{background:color-mix(in srgb,var(--warn) 7%,var(--surface));border-color:color-mix(in srgb,var(--warn) 25%,var(--md-line,var(--line)));border-left-color:var(--warn)}
+body:not(.tv) #view .av.ok{background:color-mix(in srgb,var(--ok) 6%,var(--surface));border-color:color-mix(in srgb,var(--ok) 22%,var(--md-line,var(--line)));border-left-color:var(--ok)}

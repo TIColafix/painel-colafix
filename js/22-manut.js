@@ -17,7 +17,13 @@ function mzDados(cp){ const xs=(S.chamados||[]).filter(c=>!manIgnorar(c)&&!c.exc
   return {n:doMes.length,esp:med(esp),rep:med(rep),parado,porL:top(porL),porM:top(porM),porC:top(porC),sem}; }
 const mzMesAnt=cp=>{ const [y,m]=cp.split('-').map(Number); return m===1?(y-1)+'-12':y+'-'+String(m-1).padStart(2,'0'); };
 const mzMesNome=cp=>{ const [y,m]=cp.split('-'); return ['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro'][+m-1]+' de '+y; };
-function mzKpi(v,r,c,sub){ return `<div class="mo-k"><b class="${c||''}">${v}</b><span>${r}</span>${sub?`<small>${sub}</small>`:''}</div>`; }
+/* 29/11/2026 · visual novo (padrão do Conectwork): cada número com um ícone escolhido pelo nome; a ordem do HTML continua (número, nome, detalhe) e o CSS põe o nome em cima */
+const MO_KIC=[[/parad|parou|parad/i,'<path d="M12 3l10 18H2z"/><path d="M12 10v4M12 17.5v.5"/>'],[/atras|espera|tempo|hora|conserto|minut/i,'<circle cx="12" cy="12" r="9"/><path d="M12 7v5l3 2"/>'],
+  [/meta|produzid|% |m[eé]dia/i,'<path d="M4 20V10M10 20V4M16 20v-7M22 20H2"/>'],[/rancho|material|pe[cç]a/i,'<path d="M3 7l9-4 9 4v10l-9 4-9-4z"/><path d="M3 7l9 4 9-4M12 11v10"/>'],
+  [/conclu|feito|fechad|liberad/i,'<path d="M5 12l5 5 9-10"/>'],[/preventiva|calend|dia/i,'<rect x="3" y="5" width="18" height="16" rx="2"/><path d="M3 10h18M8 3v4M16 3v4"/>'],
+  [/chamado|ordens|ordem|abert/i,'<path d="M8 6h13M8 12h13M8 18h13M3 6h.01M3 12h.01M3 18h.01"/>'],[/./,'<circle cx="12" cy="12" r="9"/><path d="M12 8v4M12 16h.01"/>']];
+function moKic(r){ const t=String(r||'').replace(/<[^>]+>/g,''); const d=(MO_KIC.find(([re])=>re.test(t))||MO_KIC[MO_KIC.length-1])[1]; return `<span class="mo-kic" aria-hidden="true"><svg viewBox="0 0 24 24" width="18" height="18" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round">${d}</svg></span>`; }
+function mzKpi(v,r,c,sub){ return `<div class="mo-k mo-ki${c?' k-'+c:''}">${moKic(r)}<b class="${c||''}">${v}</b><span>${r}</span>${sub?`<small>${sub}</small>`:''}</div>`; }
 function mzBarras(t,xs,cor,fmt){ const mx=Math.max(1,...xs.map(x=>x[1])); return `<section class="card mo-c"><h2>${t}</h2>${xs.length?xs.map(([n,v])=>`<div class="mo-b"><span>${esc(n)}</span><div><i style="width:${(v/mx*100).toFixed(0)}%;background:${cor}"></i></div><b>${fmt?fmt(v):v}</b></div>`).join(''):'<div class="empty">Sem dados no mês.</div>'}</section>`; }
 
 /* ---------- Painel do dia ---------- */

@@ -17,7 +17,12 @@ function smTitulos(){ document.querySelectorAll('.side .navbtn').forEach(b=>{ co
 (function(){ const nl=document.getElementById('navlist'); if(!nl||nl.firstElementChild) return; let c=null; try{ c=JSON.parse(smLer(NC_KEY)||'null'); }catch(e){}
   if(c&&c.h){ nl.innerHTML=c.h; nl.classList.add('nav-cache'); if(c.adm) document.body.classList.add('sbg-adm'); } })();
 { const _rn=renderNav; renderNav=function(){ let adm=false; try{ adm=sbPerfil()==='adm'; }catch(e){}
-    S._navSkip=adm; try{ _rn.apply(this,arguments); } finally{ S._navSkip=false; }
+    /* 30/11 (vídeo "viu o jeito que a lateral pisca?"): fora da administradora, a lista de módulos era refeita a cada desenho e as telas
+       de baixo (Agendamentos, Diário de bordo) eram tiradas e postas de novo em seguida. Se a lista de módulos não mudou, não refaz. */
+    let pula=adm; if(!adm){ try{ const p=sbPerfil(); const nl=document.getElementById('navlist');
+      if(p!=='rh'&&p!=='gx'&&nl){ const base=modsVis().map(x=>x.id+(S.mod===x.id&&S.view!=='ajustes'&&S.view!=='itens'&&S.view!=='acessos'?'*':'')+x.nome).join('|');
+        if(base===S._navBase&&nl.firstElementChild&&!nl.classList.contains('nav-cache')&&nl.querySelector('[data-mod]')) pula=true; S._navBase=base; } }catch(e){} }
+    S._navSkip=pula; try{ _rn.apply(this,arguments); } finally{ S._navSkip=false; }
     try{ const nl=document.getElementById('navlist'); if(nl){ nl.classList.remove('nav-cache'); if(nl.firstElementChild){ const h=nl.innerHTML; if(h!==renderNav._ult){ renderNav._ult=h; smGrava(NC_KEY,JSON.stringify({h:h.replace(/\s*aria-current="page"/g,''),adm})); } } }
       smBotao(); smTitulos(); }catch(e){ console.warn('[menu lateral]',e); } }; }
 smBotao(); smAplica();

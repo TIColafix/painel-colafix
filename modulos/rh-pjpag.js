@@ -462,7 +462,7 @@
   .pjp-gh{display:flex;gap:14px;align-items:center;padding:18px 22px 12px;position:sticky;top:0;background:var(--surface);z-index:2}
   .pjp-av2{width:46px;height:46px;border-radius:50%;background:var(--teal-tint,#E2ECF1);color:var(--teal-strong);display:grid;place-items:center;font-weight:700;font-size:16px;flex:none}
   .pjp-gh h2{margin:0;font-size:20px}.pjp-gh small{display:block;color:var(--muted);font-size:13px}
-  .pjp-gh .pjp-gcad{margin-left:auto;flex:none;white-space:nowrap}.pjp-gcad+.pjp-gx{margin-left:8px}
+  .pjp-gh .pjp-grel{margin-left:auto;flex:none;white-space:nowrap}.pjp-gh .pjp-grel+.pjp-gcad{margin-left:8px}.pjp-gh .pjp-gcad{margin-left:auto;flex:none;white-space:nowrap}.pjp-gcad+.pjp-gx{margin-left:8px}
   .pjp-gx{margin-left:auto;border:0;background:var(--ground);width:36px;height:36px;border-radius:50%;cursor:pointer;font-size:18px;color:inherit;flex:none}
   .pjp-gs{display:flex;gap:10px;align-items:center;flex-wrap:wrap;padding:0 22px 10px}.pjp-gs .lnk{display:inline;margin:0}
   .pjp-tabs{display:flex;gap:4px;padding:0 22px;border-bottom:1px solid var(--line,#E1E7EB);position:sticky;top:76px;background:var(--surface);z-index:2}
@@ -609,7 +609,7 @@
         <div class="pjp-hl">${hs.length?hs.map(h=>`<div><span>${esc(br(h.em.slice(0,10)).slice(0,5))} ${esc(h.em.slice(11,16))}</span><span style="color:inherit">${esc(h.t)}${h.por?` <small style="color:var(--muted)">· ${esc(h.por)}</small>`:''}</span></div>`).join(''):'<div><span></span><span>Nada ainda nesta quinzena.</span></div>'}</div>`; }
     const [stT,stC]=ST[x.st||'']||ST[''];
     return css2+`<div class="pjp-gf" data-pjp-gf><aside class="pjp-g" role="dialog" aria-label="${esc(c.titulo(f.nome))}">
-      <div class="pjp-gh"><div class="pjp-av2">${esc(ini2(f.nome))}</div><div><h2>${esc(c.titulo(f.nome))}</h2><small>${esc([emp,f.setor,f.funcao?c.cargo(f.funcao):''].filter(Boolean).join(' · '))}${f.cnpj?' · CNPJ '+esc(fCNPJ(f.cnpj)):''}</small></div><button class="btn sec pjp-sm pjp-gcad" data-act="rh-ed" data-id="${esc(f._id)}" data-go-func="1" title="Abre o cadastro desta pessoa em Funcionários">Abrir o cadastro</button><button class="pjp-gx" data-act="pjp-gx" aria-label="Fechar">✕</button></div>
+      <div class="pjp-gh"><div class="pjp-av2">${esc(ini2(f.nome))}</div><div><h2>${esc(c.titulo(f.nome))}</h2><small>${esc([emp,f.setor,f.funcao?c.cargo(f.funcao):''].filter(Boolean).join(' · '))}${f.cnpj?' · CNPJ '+esc(fCNPJ(f.cnpj)):''}</small></div><button class="btn sec pjp-sm pjp-grel" data-act="pjp-relpj" data-f="${esc(f._id)}" type="button" title="PDF com os horários de cada dia (sem valores), para o PJ conferir">Relatório para o PJ</button><button class="btn sec pjp-sm pjp-gcad" data-act="rh-ed" data-id="${esc(f._id)}" data-go-func="1" title="Abre o cadastro desta pessoa em Funcionários">Abrir o cadastro</button><button class="pjp-gx" data-act="pjp-gx" aria-label="Fechar">✕</button></div>
       <div class="pjp-gs"><span class="pjp-pill ${stC}">${stT}</span><small style="color:var(--muted)">${esc(h.ini)} às ${esc(h.fim)} · intervalo ${h.intv} min · ${h.dias.map(i=>DN[i]).join(', ')}</small></div>
       <div class="pjp-tabs" role="tablist">${[['horas','Horas'],['desc','Descontos e acréscimos'+(r.uPend?' ('+r.uPend+')':'')],['regras','Regras desta pessoa'],['hist','Histórico']].map(([k,t])=>`<button role="tab" class="${tab===k?'on':''}" aria-selected="${tab===k}" data-act="pjp-tab" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="pjp-gb">${corpo}</div>
@@ -1045,7 +1045,7 @@
         ${FI?`<div class="pjp-fid ${FI.tom}" role="status" title="${esc(fidT)}"><span class="pjp-fdot" aria-hidden="true"></span><b>${esc(FI.tit)}</b>${FI.curto?`<small>${esc(FI.curto)}</small>`:''}<button class="lnk" data-act="pjp-fidir" type="button">ver</button></div>`:''}
         ${ptoPil(c,p)}
         </div>`;
-    const topoAc=`<div class="pjp-tbt">${btn('pjp-xls','Excel')}${btn('pjp-pdf','PDF')}<button class="btn sec" data-act="pjp-cfg" type="button">${U?U.ic('ajuste',15):''} Parâmetros</button></div>${quin}`;
+    const topoAc=`<div class="pjp-tbt">${btn('pjp-xls','Excel')}${btn('pjp-pdf','PDF')}<button class="btn sec" data-act="pjp-relpjs" type="button" title="Um PDF com as horas de cada PJ da lista, para mostrar a eles">Horas para os PJ</button><button class="btn sec" data-act="pjp-cfg" type="button">${U?U.ic('ajuste',15):''} Parâmetros</button></div>${quin}`;
     return css+css3+c.topo('Pagamento dos PJ','Horas de cada PJ pelo Face ID, o valor a pagar e a nota fiscal.',topoAc,'RH · PAGAMENTO DOS PJ')+
       `<div class="pjp">${barra}${avFid}
       <div class="pjp-abas" role="tablist" aria-label="Partes da tela">${[['pv','Precisa de você',pv.length,'alerta'],['kb','Onde cada PJ está',null,'grid'],['lista','Todos os PJ',rsF.length,'lista']].map(([k,t,n,ic])=>`<button type="button" role="tab" class="pjp-aba" data-act="pjp-aba" data-v="${k}" aria-selected="${aba===k}">${icn(ic,18)}<span>${t}</span>${n!=null?`<b class="${k==='pv'&&n?'al':''}">${n}</b>`:''}</button>`).join('')}</div>
@@ -1527,6 +1527,42 @@
     await window.RHRel.pdf({tit:'Pagamento dos PJ',sub:p.txt,filtros:J.emp?['Empresa: '+J.emp]:[],kpis:[{t:'PJ',v:String(L.length)},{t:'Horas',v:hTxt(tm)},{t:'Total a pagar',v:R$(tot)},{t:'Notas conferidas',v:String(L.filter(o=>['conferida','pago'].includes(o.x.st)).length)}],
       partes:[{secao:'Por pessoa',cols:[{t:'PJ',w:46},{t:'Empresa',w:18},{t:'Horas',w:14,al:'r'},{t:'R$/hora',w:16,al:'r'},{t:'Desconto',w:16,al:'r'},{t:'Total',w:20,al:'r'},{t:'Situação',w:26}],
         rows:L.map(o=>[c.titulo(o.f.nome),String(o.f.empresa||'').toUpperCase(),o.r.fixo?'fixo':hTxt(o.min),o.r.fixo?'—':n2(o.vh),o.desc?n2(o.desc):'—',n2(o.valor),(ST[o.x.st||'']||ST[''])[0]]).concat([Object.assign(['Total','',hTxt(tm),'','',n2(tot),''],{_tot:true})])}],arq:'Pagamento-PJ-'+J.per}); }
+
+  /* ---------- 30/11/2026: relatório para o PJ ("um relatório para mostrar ao PJ de que horas a que horas ele trabalhou") ----------
+     PDF A4, uma página (ou mais) por PJ: horário combinado, dia a dia (entrada, saída, conta como, horas, observação), as horas
+     e linhas para o PJ e o RH assinarem. Só horas, sem valores (30/11: "sem valor, só para conferência de horas"). */
+  async function relPJ(c,fids){ const P=c.P, pid=J.per, p=perDe(pid), D=docP(pid);
+    if(!window.jspdf) await carregaJs('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js');
+    if(!P.pdf) throw new Error('O painel ainda está carregando, tente de novo.');
+    const fs=fids.map(id=>(c.R.func||[]).find(f=>f._id===id)).filter(Boolean); if(!fs.length){ const e=new Error('Nenhum PJ para o relatório.'); e.aviso=true; throw e; }
+    const img=await P.pdf.imgs(), um=fs.length===1, nm=f=>c.titulo(f.nome);
+    const R=P.pdf.novo(um?'Relatório de horas · '+nm(fs[0]):'Relatório de horas dos PJ','Período '+p.txt+(um?' · '+(empDe(c,fs[0]).nome||String(fs[0].empresa||'')):' · '+fs.length+' PJ'),img), doc=R.doc;
+    const n2s=v=>(+v||0).toLocaleString('pt-BR',{minimumFractionDigits:2,maximumFractionDigits:2}), rs=v=>'R$ '+n2s(v), dmy=d=>d.slice(8,10)+'/'+d.slice(5,7);
+    const DS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'];
+    fs.forEach((f,i)=>{ const x=(D.pes||{})[f._id]||{}, r=calcPessoa(c,f,p,x), fe=x.st&&x.fech, h=r.h, emp=empDe(c,f);
+      if(i===0) R.capa(); else R.nova();
+      if(!um){ R.secao(nm(f),[emp.nome||f.empresa,f.setor].filter(Boolean).join(' · ')); }
+      const mins=fe?fe.min:r.min, val=fe?fe.valor:r.valor, vh=fe?fe.vh:r.vh, bruto=fe?fe.bruto:r.bruto, desc=fe?(fe.desc||0):r.desc, acr=fe?(fe.acr||0):r.acr;
+      const dias=r.dias.filter(d=>d.esc||d.hs.length||d.aj||d.m>0||d.fer), trab=dias.filter(d=>d.m>0).length;
+      const semM=dias.filter(d=>!d.m&&d.esc&&!d.fer&&!d.hs.length&&d.d<=hojeS()).length, cor=dias.filter(d=>d.aj).length, he=dias.filter(d=>d.mR!=null).length;
+      R.kpis([{t:'Dias trabalhados',v:String(trab),s:'no período',c:'pet'},{t:'Horas',v:hTxt(mins),s:n2s(hDec(mins))+' em decimal',c:'pet'},
+        {t:'Sem marcação',v:String(semM),s:semM?'dia(s) da escala sem passagem':'nenhum',c:semM?'warn':'cinza'},{t:'Corrigidos pelo RH',v:String(cor),s:he?he+' dia(s) com hora extra':'dias ajustados à mão',c:'cinza'}],4);
+      R.texto('Horário combinado: '+h.ini+' às '+h.fim+(h.intv?' · intervalo de '+h.intv+' min (descontado)':'')+' · tolerância de '+h.tol+' min: chegar ou sair até '+h.tol+' min do horário conta como o horário.'+(fdsF(c)!==1?' Sábado, domingo e feriado trabalhados valem × '+String(fdsF(c)).replace('.',',')+'.':''));
+      R.secao('Dia a dia','Entrada e saída pelo Face ID');
+      const obs=d=>{ const o=[]; if(d.zero) o.push('Não trabalhou'+(d.mot?': '+d.mot:'')); else if(d.aj) o.push('Corrigido pelo RH'+(d.mot?': '+d.mot:''));
+        if(d.fer) o.push('Feriado ('+d.fer.nome+')'+(d.fer.pago&&!d.hs.length?' · pago':''));
+        if(d.fech) o.push('Dia do fechamento: pago o dia cheio'); if(d.fil) o.push('Fixcol: dia cheio da escala');
+        if(d.mR!=null) o.push(hTxt(d.mR)+' × '+String(d.fF).replace('.',',')+' (hora extra)'); if(d.semHe) o.push('sem hora extra');
+        if(d.descF) o.push('descontado '+hTxt(d.descF)+' (saiu no meio do dia)');
+        if(!o.length&&d.info&&!/confira|conferir/i.test(d.info)) o.push(d.info.replace(/ · .*$/,'')); if(!o.length&&d.fl) o.push(d.fl);
+        if(!o.length&&!d.hs.length&&!d.m&&d.esc&&!d.aj) o.push('Sem marcação'); return o.join(' · '); };
+      const rows=dias.map(d=>{ const ent=d.zero?'':(d.e||''), sai=d.zero?'':(d.s||''), cE=typeof d.E==='number'?hhmm(d.E):(d.E||''), cS=typeof d.S==='number'?hhmm(d.S):(d.S||''), conta=!d.zero&&cE&&cS&&(cE!==ent||cS!==sai)?cE+' – '+cS:'';
+        const rw=[DS[d.dw]+' '+dmy(d.d),ent||'—',sai||'—',conta,d.m>0?hTxt(d.m):'—',obs(d)]; if(!d.m&&d.esc&&!d.fer) rw._cor=[null,null,null,null,'mut','mut']; return rw; });
+      rows.push(Object.assign(['Total','','','',hTxt(mins),trab+' dia'+(trab===1?'':'s')+' com horas'],{_tot:true}));
+      R.tabela([{t:'Dia',w:16},{t:'Entrada',w:13},{t:'Saída',w:13},{t:'Conta como',w:20},{t:'Horas',w:12,al:'r'},{t:'Observação',w:56}],rows);
+      R.cabe(30); R.y+=8; const W=R.W, M=R.M, cw=(R.cw-10)/2; R.dc([150,160,168]); doc.setLineWidth(.3); doc.line(M,R.y+10,M+cw,R.y+10); doc.line(M+cw+10,R.y+10,W-M,R.y+10);
+      doc.setFont('helvetica','normal'); doc.setFontSize(8); R.tc([110,120,128]); doc.text('Conferido por '+nm(f)+' (PJ) · data',M,R.y+14); doc.text('RH · '+(emp.nome||'Colafix'),M+cw+10,R.y+14); R.y+=20; });
+    const arq='Horas-'+(um?nm(fs[0]).split(' ').slice(0,2).join('-'):'PJ')+'-'+pid+'.pdf'; window.__pjpRelArq=arq; R.fim(arq); P.toast('Relatório baixado: '+arq); }
   /* ---------- avisos (Meu dia e Início do RH) ---------- */
   function avisos(c){ C=C||c; try{ cwAuto(c); }catch(e){} try{ const pid=J.per||perAtual(c); assina(c,pid); const D=docP(pid), p=perDe(pid), xs=Object.entries(D.pes||{}); const out=[];
       const ch=xs.filter(([,x])=>x.st==='chegou').length; if(ch) out.push({nivel:'warn',rotulo:'PJ',titulo:ch+(ch>1?' notas de PJ chegaram':' nota de PJ chegou')+' para conferir',texto:p.txt,go:'rhpjpag'});
@@ -1791,6 +1827,7 @@
       if(a==='pjp-pago'){ const f=fDe(b.dataset.f), x=pesDe(J.per,f._id); if(!x.st||!x.fech) return P.toast('Feche o valor antes de marcar pago.'); await grava(c,J.per,f._id,{st:'pago',pago:{em:agora(),por:c.eu(),data:P.hojeStr(),de:x.st}},'Marcado como pago'+(x.st!=='conferida'?' (antes da nota conferida)':'')); P.render(); return; }
       if(a==='pjp-pagox'){ const f=fDe(b.dataset.f), x=pesDe(J.per,f._id); await grava(c,J.per,f._id,{st:(x.pago&&x.pago.de)||'conferida',pago:null},'Pago desfeito'); P.render(); return; }
       if(a==='pjp-xls'){ await excel(c); return; } if(a==='pjp-pdf'){ await pdf(c); return; }
+      if(a==='pjp-relpj'){ await relPJ(c,[b.dataset.f]); return; } if(a==='pjp-relpjs'){ await relPJ(c,(J._rsT||[]).map(o=>o.f._id)); return; }
     }catch(e){ if(e&&e.aviso) P.toast(e.message); else P.erro(e); } });
   document.addEventListener('keydown',ev=>{ if(ev.key!=='Escape'||!C) return; if(J.mod){ J.mod=null; C.P.render(); } else if(J.edDia){ J.edDia=null; C.P.render(); } else if(J.ab){ J.ab=''; C.P.render(); } });
   document.addEventListener('keydown',ev=>{ if(ev.key==='Enter'&&C&&J.edDia&&ev.target&&['pjp-ce','pjp-cs','pjp-cm'].includes(ev.target.id)){ ev.preventDefault(); const b=document.querySelector('[data-act="pjp-dsalva"]'); if(b) b.click(); } });

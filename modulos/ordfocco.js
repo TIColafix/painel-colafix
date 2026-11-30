@@ -103,7 +103,13 @@
   function marca(r,emp){ if(r){ const D=O.d[emp]; r._lido=D&&D.lido; } return r; }
   P.materialOrdem=num=>{ liga(); for(const e of ['1','9']){ const r=resumo(e,num); if(r) return marca(r,e); } return null; };
   if(P.envolverOrdem) P.envolverOrdem(
-    (h,o)=>{ if(!o||o.status!=='aberta') return h; liga(); const r=P.materialOrdem(o.num); if(!r) return h;
+    (h,o)=>{ if(!o) return h; liga();
+      /* a etiqueta da conferência vem do Focco de agora (não da última importação do arquivo) */
+      const d=O.lista&&O.lista.ordens?diff():null;
+      if(d){ h=h.replace(/<span class="pill warn" title="Aberta no painel, mas não veio na última importação do sistema">fora do sistema<\/span>/,'').replace(/<span class="pill crit" title="Encerrada no painel, mas ainda aberta no sistema">aberta no sistema<\/span>/,'');
+        const tag=d.fora.includes(o)?'<span class="pill warn" title="Aberta no painel, mas não está aberta no Focco (leitura do robô)">fechada no Focco</span>':d.reab.includes(o)?'<span class="pill crit" title="Encerrada no painel, mas aberta no Focco (leitura do robô)">aberta no Focco</span>':'';
+        if(tag){ const k='<span class="ofp">', i=h.indexOf(k), j=i<0?-1:h.lastIndexOf('</span>',i); if(j>=0) h=h.slice(0,j)+tag+h.slice(j); } }
+      if(o.status!=='aberta') return h; const r=P.materialOrdem(o.num); if(!r) return h;
       const k='<span class="ofp">', i=h.indexOf(k); if(i<0) return h; const j=h.lastIndexOf('</span>',i); if(j<0) return h;
       return h.slice(0,j)+seloLinha(r,String(o.num))+h.slice(j); },
     (h,o)=>{ if(!o) return h; liga(); const r=P.materialOrdem(o.num); if(!r) return h; const k='✕</button></div>', i=h.indexOf(k); if(i<0) return h;
@@ -128,23 +134,39 @@
       const br=v=>v===''||v==null?'':String(v).replace('.',',');
       lin.push([x.n,x.c,String(x.d||'').replace(/\t/g,' '),dt,br(tot),br(x.q),(r&&r.r)||''].join('\t')); }
     return lin.join('\n'); }
-  function diff(){ const L=O.lista; if(!L||!L.ordens) return null; const set=new Set(L.ordens.map(x=>String(x.n)));
+  function diff(){ const L=O.lista; if(!L||!L.ordens) return null; const os0=P.S.ordens||[]; if(O._df&&O._df.L===L&&O._df.os===os0&&O._df.n===os0.length&&Date.now()-O._df.t<1500) return O._df.r; const r=diff0(L); O._df={L,os:os0,n:os0.length,t:Date.now(),r}; return r; }
+  function diff0(L){ const set=new Set(L.ordens.map(x=>String(x.n)));
     const os=P.S.ordens||[], tem=new Set(os.map(o=>String(o.num))), ens=new Set(os.filter(o=>o.ensaca).map(o=>String(o.ensaca)));
     const novas=L.ordens.filter(x=>!tem.has(String(x.n))&&!ens.has(String(x.n)));
     const fora=os.filter(o=>o.status==='aberta'&&!set.has(String(o.num))&&(o.criadaEm||'')<=L.lido);
-    return {novas,fora,n:L.ordens.length,lido:L.lido}; }
+    const abN=new Set(os.filter(o=>o.status==='aberta').map(o=>String(o.num)));
+    const reab=os.filter(o=>(o.status==='encerrada'||o.status==='cancelada')&&set.has(String(o.num))&&!abN.has(String(o.num))&&(!o.fimEm||o.fimEm<L.lido));
+    return {novas,fora,reab,n:L.ordens.length,lido:L.lido}; }
   function usaRobo(){ const t=textoRobo(); if(!t){ P.toast('O robô ainda não leu a lista de ordens abertas.'); return; } const pv=P.importarTexto(t,'Robô do Focco · lido '+hm(O.lista.lido));
     setTimeout(()=>{ const s=document.querySelector('[aria-label="Importar ordens"]'); if(s) s.scrollIntoView({block:'start',behavior:'smooth'}); },60); return pv; }
   P.ordensRobo={texto:textoRobo,diff,usar:usaRobo};
   if(P.envolver){
-    P.envolver('divPainel',h=>{ liga(); if(!podeImp()) return h; const d=diff(); if(!d) return h; const velho=(Date.now()-new Date(d.lido).getTime())/60000>45;
-      const nada=!d.novas.length&&!d.fora.length;
-      return `<div class="of-rob ${nada?'ok':''}"><span class="of-dot${velho?' w':''}"></span><span class="of-rt"><b>Focco</b> · lido ${hm(d.lido)} · ${d.n} ordens abertas${nada?' · <span class="of-okt">tudo igual ao painel</span>':''}${d.novas.length?` · <b class="of-nv">${d.novas.length} nova${d.novas.length>1?'s':''}</b>`:''}${d.fora.length?` · <b class="of-fr2">${d.fora.length} aberta${d.fora.length>1?'s':''} no painel e fechada${d.fora.length>1?'s':''} no Focco</b>`:''}${velho?' · <span class="of-fr2">leitura antiga, confira o robô</span>':''}</span>${nada?'':'<button class="btn" data-act="of-imp-robo">Conferir e trazer</button>'}</div>`+h; });
+    /* 30/11 (4): "um diz uma coisa e outro outra" → com a leitura do robô, a faixa da conferência é UMA só, no mesmo layout de antes
+       (.divbar), comparando com o Focco de agora; a da "última importação" do arquivo só aparece quando o robô não leu. */
+    P.envolver('divPainel',h=>{ liga(); if(!podeImp()) return h; const d=diff(); if(!d) return h;
+      const min=(Date.now()-new Date(d.lido).getTime())/60000, velho=min>45, idade=min<1?'agora':min<60?'há '+Math.round(min)+' min':'há '+Math.floor(min/60)+' h';
+      const tot=d.novas.length+d.fora.length+d.reab.length, bt=`<button class="lnk" data-act="of-imp-robo">${P.ic('baixar',14,2)} Conferir e trazer</button>`, arq=`<button class="lnk" data-act="o-imp-abrir" title="Importar o arquivo CSV do sistema">Arquivo</button>`;
+      const quando=`<span class="divd">(robô, lido ${hm(d.lido)} · ${idade})</span>`;
+      if(!tot) return `<div class="divbar ok"><div class="divh"><span class="divic">${P.ic('check',11,3)}</span><span class="num"><span class="divd">Painel igual ao Focco</span> ${quando}${velho?' <span class="divd">· leitura antiga, confira se o robô está ligado</span>':''}</span>${arq}</div></div>`;
+      const pt=[d.novas.length?`<b>${d.novas.length}</b> nova${d.novas.length>1?'s':''} no Focco`:'',d.fora.length?`<b>${d.fora.length}</b> aberta${d.fora.length>1?'s':''} aqui e fechada${d.fora.length>1?'s':''} no Focco`:'',d.reab.length?`<b>${d.reab.length}</b> encerrada${d.reab.length>1?'s':''} aqui e aberta${d.reab.length>1?'s':''} no Focco`:''].filter(Boolean).join(' · ');
+      const ab=!!O.verDiv, row=(n,a,b,id)=>`<div class="impl num"${id?` data-act="o-div-ir" data-id="${esc(id)}" role="button" tabindex="0" style="cursor:pointer"`:''}><span><b>${esc(n)}</b> · ${esc(a)}</span><span>${b}</span></div>`;
+      const lista=ab?`<div class="impgr divlist">
+        ${d.novas.length?`<div><b style="color:var(--teal-strong)">${d.novas.length} nova${d.novas.length>1?'s':''} no Focco, ainda não estão no painel</b> <span class="sub" style="font-size:12px">· "Conferir e trazer" coloca em A programar</span>${d.novas.map(x=>row(x.n,x.c+' · '+String(x.d||'').slice(0,40),'pendente '+fN(x.q))).join('')}</div>`:''}
+        ${d.fora.length?`<div><b style="color:var(--crit-ink)">${d.fora.length} aberta${d.fora.length>1?'s':''} no painel, fechada${d.fora.length>1?'s':''} no Focco</b> <span class="sub" style="font-size:12px">· clique para abrir e encerrar</span>${d.fora.map(o=>row(o.num,(P.S.ordens&&o.produto?String(o.produto).split(' - ')[0]:'')+' · '+(o.linha||'fila'),'',o._id)).join('')}</div>`:''}
+        ${d.reab.length?`<div><b style="color:var(--crit-ink)">${d.reab.length} encerrada${d.reab.length>1?'s':''} no painel, aberta${d.reab.length>1?'s':''} no Focco</b> <span class="sub" style="font-size:12px">· encerre no Focco ou reabra aqui</span>${d.reab.map(o=>row(o.num,String(o.produto||'').split(' - ')[0]+' · '+(o.linha||'fila'),'',o._id)).join('')}</div>`:''}
+      </div>`:'';
+      return `<div class="divbar ${velho?'velha':''} ${ab?'on':''}"><div class="divh"><span class="divic">!</span><span class="num"><span class="divt">Conferência com o Focco</span> ${quando}: ${pt}${velho?' <span class="divd">· leitura antiga, confira se o robô está ligado</span>':''}</span>${bt}${arq}<button class="lnk" data-act="of-div">${ab?'Fechar':'Ver'}</button></div>${lista}</div>`; });
     P.envolver('impPainel',h=>{ liga(); const L=O.lista; const k='data-act="o-imp-fechar">Fechar</button></div>', i=h.indexOf(k); if(i<0) return h;
       const blo=L&&L.ordens?`<div class="of-impr"><div><b>Sem arquivo: usar a leitura do robô</b><small>Lista de ordens abertas do Focco lida às ${hm(L.lido)} (${L.ordens.length} ordens). Mostra a mesma conferência do CSV; nada é gravado até você tocar em “Importar e conferir”.</small></div><button class="btn" data-act="of-imp-robo">Usar a leitura do robô</button></div>`
         :`<div class="of-impr"><div><b>Robô ainda sem a lista de ordens</b><small>Quando o robô ler a tela "Ordens abertas" (parte "inventario" do config.json), não vai precisar mais do arquivo.</small></div></div>`;
       return h.slice(0,i+k.length)+blo+h.slice(i+k.length); });
   }
+  document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="of-div"]'); if(!b) return; ev.stopPropagation(); O.verDiv=!O.verDiv; P.render(); },true);
   document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="of-imp-robo"]'); if(!b) return; ev.stopPropagation(); usaRobo(); },true);
   if(P.registrarAviso) P.registrarAviso(()=>{ if(!podeImp()) return []; liga(); const d=diff(); if(!d) return []; const out=[];
     if(d.novas.length) out.push({nivel:'warn',rotulo:'Focco',titulo:d.novas.length+' ordem'+(d.novas.length>1?'s':'')+' nova'+(d.novas.length>1?'s':'')+' no Focco',texto:'Ainda não estão no painel. Na Programação, toque em "Conferir e trazer".',go:'programacao'});

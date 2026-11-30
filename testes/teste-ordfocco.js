@@ -47,11 +47,18 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!
  ok('Janela da ordem tem o quadro Material no Focco', /MATERIAL NO FOCCO/.test(md)&&/Sobra 3,5/.test(md), md.replace(/\n/g,' | ').slice(0,200));
  if(process.env.SHOT){ await p.screenshot({path:'/tmp/ordfocco-modal.png'}); await p.evaluate(()=>{ const b=document.querySelector('[data-act="o-fechar-modal"][data-x]'); b&&b.click(); }); await H.dorme(500); await p.screenshot({path:'/tmp/ordfocco-prog.png'}); }
  await p.evaluate(()=>document.querySelectorAll('dialog[open]').forEach(d=>d.close())); await p.evaluate(()=>{ const b=document.querySelector('[data-act="o-fechar-modal"][data-x]'); b&&b.click(); }); await H.dorme(500);
- const rb=await p.evaluate(()=>(document.querySelector('.of-rob')||{}).innerText||'');
- ok('Programação: faixa do Focco com as novas e as fechadas no Focco', /4 ordens abertas/.test(rb)&&/2 novas/.test(rb)&&/fechada/.test(rb)&&/Conferir e trazer/.test(rb), rb.replace(/\n/g,' | '));
+ const rb=await p.evaluate(()=>[...document.querySelectorAll('.divbar')].map(x=>x.innerText).join(' || '));
+ const nb=await p.evaluate(()=>document.querySelectorAll('.divbar').length);
+ ok('Programação: UMA faixa só, a conferência com o Focco (sem a da última importação)', nb===1&&/Conferência com o Focco/.test(rb)&&/2 novas no Focco/.test(rb)&&/fechadas? no Focco/.test(rb)&&/Conferir e trazer/.test(rb)&&!/última importação/.test(rb), nb+' · '+rb.replace(/\n/g,' | '));
+ await p.click('[data-act="of-div"]'); await H.dorme(500);
+ const vl=await p.evaluate(()=>(document.querySelector('.divbar .divlist')||{}).innerText||'');
+ ok('Ver mostra as novas e as fechadas no Focco', /900005/.test(vl)&&/900003/.test(vl)&&/5001/.test(vl), vl.replace(/\n/g,' | ').slice(0,300));
+ if(process.env.SHOT){ const bx=await p.evaluate(()=>{ const r=document.querySelector('.divbar').getBoundingClientRect(); return {x:r.x-10,y:r.y-10+window.scrollY,width:r.width+20,height:Math.min(500,r.height+20)}; }); await p.screenshot({path:'/tmp/ordfocco-barra.png',clip:bx,fullPage:true}); }
+ const tg=await p.evaluate(()=>[...document.querySelectorAll('.orow')].filter(r=>/fechada no Focco/.test(r.innerText)).length);
+ ok('Etiqueta da ordem também vem do Focco', tg>=1, tg);
  const tx=await p.evaluate(()=>window.Painel.ordensRobo.texto());
  ok('Texto no formato do CSV: total da Ordens por rancho, nova sem rancho entra com o pendente', /900001\tZZ0001\t.*\t28\/11\/2026\t100\t100\t1301200001/.test(tx)&&/900005\tZZ0005\tPREMIX TESTE E\t30\/11\/2026\t72\t72\t$/m.test(tx), tx.slice(0,400));
- await p.click('.of-rob [data-act="of-imp-robo"]'); await H.dorme(1200);
+ await p.click('.divbar [data-act="of-imp-robo"]'); await H.dorme(1200);
  const pv=await p.evaluate(()=>{ const I=__T.S().imp; return I&&I.prev?{t:I.prev.total,nv:I.prev.novas.map(x=>x.num+':'+x.total),fora:I.prev.fora.length,nome:I.nome}:null; });
  ok('"Conferir e trazer" abre a conferência do Importar ordens com a leitura do robô', pv&&pv.t===4&&pv.nv.includes('900005:72')&&pv.fora>0&&/Robô/.test(pv.nome), JSON.stringify(pv));
  const bl=await p.evaluate(()=>(document.querySelector('.of-impr')||{}).innerText||'');

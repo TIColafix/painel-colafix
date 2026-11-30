@@ -193,9 +193,11 @@ const ITENS=[['ZZ0001','ARGAMASSA TESTE AC3 20 KG','SC','1.200,000','300,000','1
   let dmais2=await p.evaluate(d=>{ const x=document.getElementById('ag-d-'+d); return x?x.innerText:''; },mais2);
   ok('Estoque somado entre os pedidos: saldo total 2.000, antes vão 1.200 (amanhã), então no dia +2 faltam 200 de ZZ0001', /Falta material: ZZ0001 200/.test(dmais2), dmais2.replace(/\n/g,' | ').slice(0,200));
   /* só as cargas do diário: o plano conta só esses pedidos (os 1.000 de ZZ0001 do diário cabem nos 2.000) */
+  /* 30/11/2026: "Só do diário" vem do Diário de bordo do painel (caminhões de hoje), não do nº digitado */
+  await p.evaluate(()=>{ const d=new Date(), h=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); return Painel.db().collection('bordo').doc('bt1').set({dia:h,ord:1,placa:'ABC1D23',mot:'MOTORISTA TESTE',peds:['900010','900011'],et:{}}); }); await H.dorme(600);
   await p.click('[data-act="ag-sodiario"]'); await H.dorme(400);
   const sd=await p.evaluate(()=>({ids:[...document.querySelectorAll('#ag-corpo .ag-ln')].map(l=>l.dataset.v).sort(),fx:(document.querySelector('.ag-fdx')||{}).innerText||'',limpa:!!document.querySelector('[data-act="ag-limpar"]'),txt:document.getElementById('ag-corpo').innerText}));
-  ok('Filtro "Só do diário de bordo": só as cargas com nº do diário e se tem material para elas', sd.ids.join()==='p900010,p900011'&&/Cargas do diário de bordo/.test(sd.fx)&&/Tem material para todos os pedidos do diário/.test(sd.fx)&&!/Falta material/.test(sd.txt)&&sd.limpa, JSON.stringify(sd).slice(0,300));
+  ok('Filtro "Só do diário de bordo": só as cargas com nº do diário e se tem material para elas', sd.ids.join()==='p900010,p900011'&&/Cargas do diário de bordo/.test(sd.fx)&&/nº 1/.test(sd.fx)&&!/Falta material/.test(sd.txt)&&sd.limpa, JSON.stringify(sd).slice(0,300));
   await p.fill('#ag-q','zzz'); await p.dispatchEvent('#ag-q','input'); await p.click('[data-act="ag-limpar"]'); await H.dorme(400);
   const lp=await p.evaluate(()=>({sd:window.__agend.soDiario,q:window.__agend.q,input:document.getElementById('ag-q').value,limpa:!!document.querySelector('[data-act="ag-limpar"]'),n:document.querySelectorAll('#ag-corpo .ag-ln').length}));
   ok('"Limpar filtros" desliga o diário, a busca e a empresa e some quando não há filtro', !lp.sd&&!lp.q&&!lp.input&&!lp.limpa&&lp.n>2, JSON.stringify(lp));

@@ -212,6 +212,11 @@
     try{ await P.db().collection('bordo').doc(id).update({removido:true,removidoEm:new Date().toISOString(),removidoPor:eu()}); e.removido=true; B.ov=null; B.f=null; P.toast('Registro apagado.'); }catch(er){ P.erro(er); } P.render(); }
 
   /* ---------- sincronização (computadores do escritório): solicitações ↔ caminhões, alertas de demora, não compareceu ---------- */
+  /* 30/11/2026 · "as opções tendo que rolar ficou muito ruim": o menu ⋯ abre por cima da tela (fixo), não dentro da tabela que rola */
+  function mnPos(){ const m=document.querySelector('.bd-mnl'); if(!m) return; const b=m.parentElement.querySelector('.bd-mnb'); if(!b) return; const r=b.getBoundingClientRect();
+    m.style.position='fixed'; m.style.right=Math.max(8,innerWidth-r.right)+'px'; m.style.left='auto'; const h=m.offsetHeight||200;
+    if(r.bottom+4+h>innerHeight-8&&r.top-4-h>8){ m.style.top=(r.top-4-h)+'px'; } else m.style.top=Math.min(r.bottom+4,innerHeight-8-h)+'px'; m.style.visibility='visible'; }
+  if(!window.__bdMnPos){ window.__bdMnPos=1; addEventListener('scroll',()=>mnPos(),true); addEventListener('resize',()=>mnPos()); }
   let _sinc=false; B._pdq=B._pdq||{};
   async function sincroniza(){ if(_sinc||!escritorio()||!B.lido.dia) return; _sinc=true;
     try{ const h=hoje(), vs=vivos(B.ent);
@@ -297,6 +302,7 @@
     const pd=st.k==='des'?'':w?`<div class="bd-seg2" role="group" aria-label="Situação do pedido"><button type="button" class="ok" aria-pressed="${e.pedSt==='ok'}" data-act="bd-ped" data-v="${id}|ok">${e.pedSt==='ok'?'✓ ':''}Pedido OK</button><button type="button" class="rep" aria-pressed="${e.pedSt==='rep'}" data-act="bd-ped" data-v="${id}|rep">Aguard. rep.</button></div>`
       :`<span class="bd-pxf">${esc(e.pedSt==='ok'?'Pedido OK':e.pedSt==='rep'?'Aguardando representante':'—')}</span>`;
     const alerta=st.k==='pend'&&st.atr&&!e.dem, aberto=B.menu===e._id;
+    if(aberto) setTimeout(mnPos,0);
     const mn=w?`<div class="bd-mn"><button type="button" class="bd-mnb${alerta?' crit':''}" data-act="bd-mais" data-v="${id}" aria-expanded="${aberto}" aria-label="Mais ações${alerta?': falta o motivo da demora':''}">⋯</button>${aberto?`<div class="bd-mnl" role="menu">
         ${st.k!=='des'?`<button type="button" role="menuitem" class="${alerta?'crit':''}" data-act="bd-dem" data-v="${id}">${e.dem?'Motivo da demora ✓ (mudar)':alerta?'⚠ Motivo da demora':'Motivo da demora'}</button>`:''}
         ${st.k==='pend'?`<button type="button" role="menuitem" data-act="bd-des" data-v="${id}">Desistiu</button>`:''}
@@ -1095,7 +1101,13 @@
   .mt-bd{display:inline-block;padding:.08em .5em;border-radius:.3em;font-size:.82em!important;color:#fff}
   .mt-bd.m-ag{background:#5a6b75}.mt-bd.m-cham{background:#d4a000;color:#1d2b33;animation:mtnv 1s steps(2,end) infinite}.mt-bd.m-carr{background:#1f5f99}.mt-tab tr.chm{background:#fff6cc}
   .mt-pd{font-size:.75em;font-weight:800;white-space:normal!important;line-height:1.1}.mt-pd.ok{color:#17694a}.mt-pd.rep{color:#a35a00}.mt-cham.ent{background:#d4a000;color:#1d2b33;animation:mtchent 1s steps(2,end) infinite}@keyframes mtchent{50%{background:#ffd84d}}
-  .bd-pxc,.bd-pdc{min-width:190px}.bd-etn{display:block;font-weight:700;line-height:1.1}.bd-ett{display:block;font-size:11.5px;line-height:1.1;opacity:.9}.bd-mnc{width:1%}
+  .bd-pxc,.bd-pdc{min-width:190px}
+  /* 30/11/2026 · "tem que fazer parte da tela": a fila do dia cabe na largura do computador, sem rolar para o lado (Pedido e ⋯ à vista) */
+  @media (min-width:1100px){ #view .bd-tab{min-width:0;font-size:13.5px} #view .bd-tab th{padding:8px 5px;white-space:normal;line-height:1.15} #view .bd-tab td{padding:8px 5px}
+    #view .bd-pxc,#view .bd-pdc{min-width:0} #view .bd-px{min-height:36px;padding:0 10px;font-size:12.5px;white-space:normal;text-align:center;line-height:1.15}
+    #view .bd-seg2{min-width:0;flex-direction:column}#view .bd-seg2 button{min-height:30px;padding:0 10px;font-size:12px;white-space:nowrap}#view .bd-seg2 button+button{border-left:0;border-top:1.5px solid var(--line)}
+    #view .bd-et button{min-width:52px;padding:0 6px;font-size:12.5px}
+    #view .bd-mnb{min-width:38px;min-height:38px} }.bd-etn{display:block;font-weight:700;line-height:1.1}.bd-ett{display:block;font-size:11.5px;line-height:1.1;opacity:.9}.bd-mnc{width:1%}
   .bd-px{font:inherit;display:inline-flex;align-items:center;justify-content:center;gap:6px;min-height:40px;border:1.5px solid var(--line);border-radius:999px;background:var(--surface);color:var(--teal-strong,#143F54);font-size:13px;font-weight:600;padding:0 14px;cursor:pointer;white-space:nowrap}.bd-px:hover{border-color:var(--teal,#1B5C7A);background:var(--teal-wash,#EEF4F6)}.bd-px.ent{color:#1F5F99;border-color:#9DBCDC}
   .bd-pxu{display:block;font:inherit;font-size:11.5px;font-weight:600;color:#8A6326;background:none;border:0;padding:3px 0 0;cursor:pointer;text-decoration:underline;text-underline-offset:2px}
   .bd-pxs{display:flex;align-items:center;justify-content:center;min-height:44px;border-radius:10px;background:var(--teal-tint,#E3ECF0);color:#143F54;font-size:13px;font-weight:700;padding:0 10px;white-space:nowrap}
@@ -1103,7 +1115,7 @@
   .bd-seg2{display:flex;border:1.5px solid var(--line);border-radius:10px;overflow:hidden;min-width:190px}.bd-seg2 button{font:inherit;flex:1;min-height:42px;border:0;background:var(--surface);color:inherit;font-size:12.5px;font-weight:600;cursor:pointer;white-space:nowrap;padding:0 8px}
   .bd-seg2 button+button{border-left:1.5px solid var(--line)}.bd-seg2 .ok[aria-pressed=true]{background:#E2EEE6;color:#3F7D5C;font-weight:800}.bd-seg2 .rep[aria-pressed=true]{background:#F5ECD6;color:#8A6326;font-weight:800}
   .bd-mn{position:relative}.bd-mnb{font:inherit;min-width:44px;min-height:44px;border:1.5px solid var(--line);border-radius:10px;background:var(--surface);color:inherit;font-size:20px;line-height:1;cursor:pointer}.bd-mnb.crit{background:#A2453D;border-color:#A2453D;color:#fff}
-  .bd-mnl{position:absolute;right:0;top:calc(100% + 4px);z-index:30;min-width:220px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(20,63,84,.18);padding:6px;display:flex;flex-direction:column}
+  .bd-mnl{position:fixed;visibility:hidden;right:0;top:calc(100% + 4px);z-index:400;min-width:220px;background:var(--surface);border:1px solid var(--line);border-radius:12px;box-shadow:0 8px 24px rgba(20,63,84,.18);padding:6px;display:flex;flex-direction:column}
   .bd-mnl button{font:inherit;text-align:left;min-height:42px;border:0;border-radius:8px;background:none;color:inherit;font-size:14px;padding:0 12px;cursor:pointer}.bd-mnl button:hover{background:var(--teal-wash,#EEF4F6)}.bd-mnl button.crit{color:#A2453D;font-weight:700}
   .bd-pbus{display:flex;margin:0 0 12px}.bd-pbus input{font:inherit;width:100%;min-height:46px;border:1.5px solid var(--line);border-radius:12px;padding:0 14px;font-size:15px;background:var(--surface);color:inherit}
   .bd-pgr{margin:0 0 6px;font-size:13px;font-weight:700;color:#8A6326}

@@ -1,0 +1,25 @@
+/* Agendamentos (30/11): "Só do diário" vem do Diário de bordo do painel. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!!c}); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), AM=ymd(new Date(Date.now()+864e5)), t=new Date().toISOString();
+ const it=c=>({cod:c,desc:'PRODUTO '+c+' 20 KG',un:'SC',qtd:96,pend:96});
+ D['agendamentos/p800001']={pedido:'800001',pedidos:['800001'],cliente:'CLIENTE NO DIARIO',carga:'111',status:'agendado',aberto:true,data:HJ,itens:[it('AA0001')],hist:[],criadoEm:t};
+ D['agendamentos/p800002']={pedido:'800002',pedidos:['800002'],cliente:'CLIENTE FORA',carga:'222',status:'agendado',aberto:true,data:HJ,diario:'7',itens:[it('AA0002')],hist:[],criadoEm:t};
+ D['agendamentos/p800003']={pedido:'800003',pedidos:['800003'],cliente:'CLIENTE ESPERANDO',status:'aguardando',aberto:true,itens:[it('AA0003')],hist:[],criadoEm:t};
+ D['bordo/b1']={dia:HJ,ord:1,placa:'ABC1D23',mot:'MOTORISTA UM',peds:['800001'],et:{}};
+ D['bordo/b2']={dia:HJ,ord:2,placa:'DEF4G56',mot:'MOTORISTA DOIS',peds:['800003'],et:{fim:t}};
+ D['bordo/b3']={dia:HJ,ord:3,placa:'GHI7J89',mot:'MOTORISTA TRES',peds:['800004'],et:{}};
+ D['cargasfocco/gerenciar']={lido:t,em:t,cargas:{'3011202699':{dia:HJ,emp:'Empresa 9',sit:'Aberta',peds:[{n:'800004',cli:'CLIENTE SO NO FOCCO',it:[{c:'AA0004',d:'PRODUTO',um:'SC',q:96,at:0,sd:96,ca:0}]}]}}};
+ const B=await H.abrir({viewport:{width:1440,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2600);
+ await p.evaluate(()=>{ window.__agend.aba='agendado'; __T.go('agendamentos'); }); await H.dorme(1200);
+ await p.click('[data-act="ag-sodiario"]'); await H.dorme(600);
+ const r=await p.evaluate(()=>({ids:[...document.querySelectorAll('#ag-corpo .ag-ln')].map(l=>l.dataset.v),fx:(document.querySelector('.ag-fdx')||{}).innerText||''}));
+ ok('Só do diário: entra o pedido do caminhão de hoje; o nº digitado à mão (sem caminhão) não conta', r.ids.join()==='p800001', JSON.stringify(r.ids));
+ ok('Faixa lista os caminhões de hoje com a situação de cada um', /nº 1/.test(r.fx)&&/nº 2/.test(r.fx)&&/nº 3/.test(r.fx)&&/finalizado/.test(r.fx)&&/esperando data/.test(r.fx), r.fx.replace(/\n/g,' | '));
+ ok('Caminhão com pedido só no Focco: mostra a carga do Do Focco', /carga 3011202699 no Do Focco/.test(r.fx), r.fx.replace(/\n/g,' | '));
+ await p.evaluate(()=>{ const b=document.querySelector('[data-act="ag-diafoc"]'); b&&b.click(); }); await H.dorme(800);
+ const f=await p.evaluate(()=>({aba:window.__agend.aba,vis:[...document.querySelectorAll('.ag-fl')].filter(e=>e.style.display!=='none').map(e=>e.innerText.slice(0,30))}));
+ ok('Tocar na carga abre o Do Focco nela', f.aba==='focco'&&f.vis.length===1&&/3011202699/.test(f.vis[0]), JSON.stringify(f));
+ ok('Sem erros', !er.length, er.join(' | '));
+ const fl=res.filter(x=>!x.ok).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); await B.browser.close(); process.exit(fl?1:0); })();

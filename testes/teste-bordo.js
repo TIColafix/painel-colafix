@@ -95,8 +95,9 @@ const TOK='a1b2c3d4e5f60718293a4b5c6d7e8f90';
  s=await srv(pb); let sols=Object.entries(s).filter(([k])=>k.startsWith('bordosol/')).map(([k,v])=>Object.assign({_id:k.slice(9)},v)); const s1=sols.find(x=>x.peds.join()==='146700,146701');
  ok('Solicitação gravada em Recebido com os prazos', s1&&s1.st==='recebido'&&s1.repNome==='Marina Duarte'&&s1.prazoCarr===SEG&&new Date(s1.prazoConf).getHours()===12&&s1.prazoConf.slice(0,10)<=HJ+'T', JSON.stringify(s1).slice(0,250));
  ok('Cartão vence hoje: "Confirmar em 1h30"', /Confirmar em 1h(29|30)/.test(await pb.evaluate(id=>document.getElementById('bd-cd-'+id).innerText,s1._id)));
- await pb.click(`[data-act="bd-s-av"][data-v="${s1._id}"]`); await H.dorme(500); await pb.click(`[data-act="bd-s-lib"][data-v="${s1._id}"]`); await H.dorme(300);
- await pb.fill('#bd-l-dia-'+s1._id,AM); await pb.fill('#bd-l-hora-'+s1._id,'09:00'); await pb.selectOption('#bd-l-veic-'+s1._id,'TRUCK'); await pb.click(`[data-act="bd-s-libok"][data-v="${s1._id}"]`); await H.dorme(900);
+ await pb.click(`[data-act="bd-s-av"][data-v="${s1._id}"]`); await H.dorme(500);
+ /* 29/11/2026: o dia não é mais marcado na solicitação ("não pode misturar"): é marcado no Agendamentos, que chama a mesma liberação */
+ await pb.evaluate(([id,d])=>Painel.bordoLibera(id,{dia:d,hora:'09:00',veic:'TRUCK'}),[s1._id,AM]); await H.dorme(900);
  s=await srv(pb); const agN=s['agendamentos/p146700_146701'], s1b=s['bordosol/'+s1._id];
  ok('Liberar cria o agendamento (data, horário, veículo, representante) e muda a solicitação para Liberado', agN&&agN.data===AM&&agN.hora==='09:00'&&agN.veiculo==='TRUCK'&&agN.status==='agendado'&&agN.aberto&&agN.pedidos.join()==='146700,146701'&&agN.rep==='Marina Duarte'&&s1b.st==='liberado'&&s1b.lib.agId==='p146700_146701'&&s1b.lib.noPrazo===true, JSON.stringify({agN,lib:s1b.lib}).slice(0,300));
  ok('Representante recebe o aviso de liberado', (await pb.evaluate(()=>window.__bdNtfy)).some(n=>n.topic==='colafix-rep-teste'&&/27\/11 às 09:00/.test(n.message)));

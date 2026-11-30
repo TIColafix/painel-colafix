@@ -179,6 +179,9 @@ Colafix: fabricante de materiais de construção em Cachoeirinha/RS (argamassas,
     let best=null;
     docs.forEach(([f,txt])=>{ if(!txt) return; trechos(txt,f).forEach(sec=>{ if(!podeT(sec)) return; const tt=N(sec.tit+' '+(sec.pai||'')), corpo=N(sec.linhas.join(' '));
       let sc=0; qr.forEach(w=>{ if(tt.includes(w)) sc+=3; else if(corpo.includes(w)) sc+=1; });
+      /* 30/11/2026 · "Como funciona Agendamentos?" (a sugestão da própria EVA) caía em "Cargas de hoje": o nome exato da seção vale muito mais */
+      const alvo=N(String(q).replace(/^\s*(como\s+(funciona|funcionam|uso|usar)|o\s+que\s+e|para\s+que\s+serve|me\s+explica|explica)\s+(?:(?:o|a|os|as)\s+)?/i,'').replace(/[?!.]+$/,'')), ti=N(sec.tit.replace(/^RH · /,''));
+      if(alvo&&ti&&(alvo===ti||alvo===N(sec.tit))) sc+=20; else if(alvo&&ti&&alvo.length>3&&(ti.startsWith(alvo)||alvo.startsWith(ti))) sc+=8;
       const linhaBoa=sec.linhas.map(l=>{ const n=N(l); return {l,sc:qr.filter(w=>n.includes(w)).length}; }).sort((a,b)=>b.sc-a.sc)[0];
       if(linhaBoa&&linhaBoa.sc>=2) sc+=linhaBoa.sc;
       if(f==='painel') sc+=USO.test(N(q))?2:-1; /* pergunta de processo da empresa: o texto da equipe vem antes do guia do painel */

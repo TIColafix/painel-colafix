@@ -1,0 +1,58 @@
+/* Agendamentos repaginado (28/11/2026, "a A com as opções do dia do B"). Dados inventados.
+   Abre no Quadro (Para decidir · Agendados · Na expedição · Carregados hoje), números no alto, semana com a capacidade;
+   tocar no dia da semana abre os agendados daquele dia; a janela do pedido mostra as opções do dia (antes → depois, material). */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!!c}); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), it=(c,q)=>({cod:c,desc:'PRODUTO '+c,un:'SC',qtd:q,pend:q,pp:96,saldo:5000});
+ const ag=(p,o)=>Object.assign({pedido:p,pedidos:[p],cliente:'CLIENTE '+p,status:'agendado',aberto:true,itens:[it('ZZ0001',192)],hist:[],criadoEm:new Date().toISOString()},o);
+ D['agendamentos/p800001']=ag('800001',{data:HJ,carga:'7001',diario:'2'});
+ D['agendamentos/p800002']=ag('800002',{data:HJ,carga:'7002',sep:new Date().toISOString(),chegou:new Date().toISOString()});
+ D['agendamentos/p800003']=ag('800003',{data:'',status:'aguardando'});
+ D['agendamentos/p800004']=Object.assign(ag('800004',{data:HJ,carga:'7004'}),{status:'carregado',aberto:false,carregadoEm:new Date().toISOString(),carregadoDia:HJ,fechadoEm:new Date().toISOString()});
+ D['config/robocargas']={ultima:new Date(Date.now()-40*60000).toISOString(),ok:true};
+ D['bordosol/s1']={peds:['800003'],cli:'CLIENTE 800003',repNome:'REP TESTE',repId:'',st:'recebido',aberto:true,origem:'faturamento',recebido:new Date().toISOString(),prazoConf:HJ+'T12:00:00',hist:[]};
+ D['bordo/b1']={dia:HJ,ord:1,placa:'ABC1D23',mot:'MOTORISTA TESTE',tipo:'carrega',peds:['800001'],cli:'CLIENTE 800001',agIds:['p800001'],agKind:'agendado',carga:'7001',cheg:new Date(Date.now()-3600e3).toISOString(),et:{},etPor:{},al:{}};
+ D['cargasfocco/'+HJ]={dia:HJ,em:new Date().toISOString(),lido:new Date(Date.now()-40*60000).toISOString(),cargas:{'7001':{emp:'Empresa 1 - COLAFIX',sit:'Fechada',iniEm:new Date(Date.now()-1800e3).toISOString(),okEm:new Date(Date.now()-600e3).toISOString(),it:[{c:'ZZ0001',d:'',um:'SC',q:192,at:192,sd:0,ca:0}]}}};
+ const B=await H.abrir({viewport:{width:1440,height:950}}); const p=B.page; const erros=[]; p.on('pageerror',e=>erros.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2600);
+ await p.evaluate(()=>__T.go('agendamentos')); await H.dorme(900);
+ const cols=await p.evaluate(()=>[...document.querySelectorAll('.agq-col')].map(c=>c.innerText.replace(/\s+/g,' ')));
+ ok('Abre no Quadro com as 4 colunas', cols.length===4&&/PARA DECIDIR/i.test(cols[0])&&/AGENDADOS/i.test(cols[1])&&/NA EXPEDIÇÃO/i.test(cols[2])&&/CARREGADOS HOJE/i.test(cols[3]), cols.join(' | '));
+ ok('Cada coluna com o pedido certo', /800003/.test(cols[0])&&/Carga 7001/.test(cols[1])&&!/Carga 7002/.test(cols[1])&&/Carga 7002/.test(cols[2])&&/Carregou/.test(cols[2])&&/Carga 7004/.test(cols[3]), cols.join(' | '));
+ const nums=await p.evaluate(()=>(document.querySelector('.pc-nums')||document.querySelector('[class*=nums]')||{}).innerText||'');
+ ok('Números no alto (para decidir, carregados hoje)', /Para decidir\s*1/.test(nums)&&/Carregados hoje\s*1/.test(nums), nums.replace(/\s+/g,' '));
+ const sem=await p.evaluate(()=>[...document.querySelectorAll('.agq-d')].map(b=>b.innerText.replace(/\s+/g,' ')));
+ ok('Semana com 6 dias e o de hoje com os paletes', sem.length===6&&/HOJE/.test(sem[0])&&/4,00/.test(sem[0]), sem.join(' | '));
+ const rb=await p.evaluate(()=>(document.querySelector('.ag-robo')||{}).innerText||'');
+ ok('Aviso pequeno do robô: Focco não é lido há 40 min', /não é lido há 40 min/.test(rb), rb);
+ let ti=await p.evaluate(()=>(document.querySelector('.agq-ti')||{}).innerText||'');
+ ok('Total por item do dia (paletes completos e avulsos)', /Total por item/.test(ti)&&/ZZ0001/.test(ti)&&/4 × 96/.test(ti), ti.replace(/\s+/g,' '));
+ await p.click('.agq-d:nth-child(2)'); await H.dorme(500); const st=await p.evaluate(()=>({aba:window.__agend.aba,qd:window.__agend.qd}));
+ ti=await p.evaluate(()=>(document.querySelector('.agq-ti')||{}).innerText||'');
+ ok('Tocar no dia da semana troca o total por item (fica no Quadro)', st.aba==='quadro'&&!!st.qd&&/Nada agendado neste dia/.test(ti), JSON.stringify(st));
+ await p.click('.agq-d:nth-child(1)'); await H.dorme(400);
+ await p.evaluate(()=>{ const J=window.jspdf&&window.jspdf.jsPDF; if(J&&!J.prototype.__sv){ const s=J.prototype.save; J.prototype.save=function(n){ window.__doc=this; window.__docN=n; return s.call(this,n); }; J.prototype.__sv=1; } });
+ await p.click('[data-act="ag-sepdia"]'); await H.dorme(2500);
+ await p.evaluate(()=>{ const J=window.jspdf&&window.jspdf.jsPDF; if(J&&!J.prototype.__sv){ const s=J.prototype.save; J.prototype.save=function(n){ window.__doc=this; window.__docN=n; return s.call(this,n); }; J.prototype.__sv=1; } });
+ if(!(await p.evaluate(()=>!!window.__doc))){ await p.click('[data-act="ag-sepdia"]'); await H.dorme(2500); }
+ const pn=await p.evaluate(()=>window.__docN||'');
+ ok('Separação do dia em PDF', /separacao-dia-/.test(pn), pn);
+ await p.evaluate(()=>{ window.__agend.aba='quadro'; __T.go('agendamentos'); }); await H.dorme(500);
+ await p.click('[data-act="ag-abrir"][data-v="p800003"]'); await H.dorme(900);
+ const op=await p.evaluate(()=>[...document.querySelectorAll('.ag-atb.op')].map(b=>b.innerText.replace(/\s+/g,' ')));
+ ok('Janela mostra as opções do dia (antes → depois e material)', op.length===5&&op.some(t=>/→/.test(t))&&op.some(t=>/melhor dia/.test(t)), op.join(' | '));
+ const sj=await p.evaluate(()=>({t:(document.querySelector('.ag-solj')||{}).innerText||'',b:[...document.querySelectorAll('dialog [data-act="ag-salvar"]')].map(b=>b.innerText).join()}));
+ ok('Janela mostra a solicitação do representante e o botão avisa', /Solicitação do representante/.test(sj.t)&&/REP TESTE/.test(sj.t)&&/avisar o representante/.test(sj.b), JSON.stringify(sj));
+ await p.click('.ag-atb.op'); await H.dorme(300); await p.click('dialog [data-act="ag-salvar"]'); await H.dorme(1500);
+ const so=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordosol/s1']);
+ ok('Salvar com a data libera a solicitação', so&&so.st==='liberado'&&so.lib&&!!so.lib.dia, JSON.stringify(so&&{st:so.st,lib:so.lib}));
+ await p.evaluate(()=>__T.go('bordo')); await H.dorme(1200);
+ const bd=await p.evaluate(()=>({f:[...document.querySelectorAll('.bd-foc')].map(x=>x.innerText).join(),b:!!document.querySelector('[data-act="bd-foccar"]'),r:(document.querySelector('.bd-robo')||{}).innerText||''}));
+ ok('Diário de bordo: Focco atendido com a hora e o botão Carregou', /Focco: atendida às/.test(bd.f)&&bd.b&&/40 min/.test(bd.r), JSON.stringify(bd));
+ await p.click('[data-act="bd-foccar"]'); await H.dorme(900);
+ const be=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordo/b1']);
+ ok('"Carregou às" marca o Carregado com a hora do Focco', be&&be.et&&be.et.carr&&Math.abs(new Date(be.et.carr).getTime()-(Date.now()-600e3))<120e3, JSON.stringify(be&&be.et));
+ ok('Sem erros de programa', !erros.length, erros.join(' | '));
+ if(process.env.SHOT){ await p.keyboard.press('Escape'); await p.setViewportSize({width:390,height:844}); await p.evaluate(()=>{ window.__agend.aba='quadro'; __T.go('agendamentos'); }); await H.dorme(700); await p.screenshot({path:'/tmp/agq-cel.png',fullPage:true}); }
+ await B.browser.close(); const fa=res.filter(r=>!r.ok).length; console.log(fa?`\n${fa} FALHOU de ${res.length}`:`\nTODOS PASSARAM (${res.length})`); process.exit(fa?1:0);
+})().catch(e=>{ console.error(e); process.exit(1); });

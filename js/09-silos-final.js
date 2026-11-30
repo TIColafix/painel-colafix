@@ -357,5 +357,14 @@ function registrarPerfil(k,o){ if(!k||!o||ACS_PERFIS[k]) return false; const _o=
   if(typeof EQ_PRONTO_ORD!=='undefined'&&!EQ_PRONTO_ORD.includes(k)) EQ_PRONTO_ORD.splice(Math.min(EQ_PRONTO_ORD.length,o.pos!=null?o.pos:3),0,k);
   if(typeof EQ_PRONTO_DESC!=='undefined'&&o.desc) EQ_PRONTO_DESC[k]=o.desc; if(o.soVer&&!ACS_SO_VER.includes(k)) ACS_SO_VER.push(k); try{ render(); }catch(e){} return true; }
 /* ===FIM API MÓDULOS=== */
+/* 30/11/2026: módulos acrescentam um pedaço em telas que ficam dentro do bloco do painel — usado pelo modulos/ordfocco.js.
+   envolverOrdem(fr,fm): fr(html,o) na linha da ordem (Programação), fm(html,o) na janela da ordem.
+   envolver(nome,fn): nome = 'impPainel' (quadro Importar ordens) ou 'divPainel' (faixa da conferência com o sistema); fn(html) devolve o html.
+   importarTexto(texto,nome): abre o Importar ordens já com o texto (mesmo formato do CSV) e mostra a conferência; gravar continua no botão. */
+window.Painel.envolverOrdem=(fr,fm)=>{ if(typeof fr==='function'){ const a=ordRow; ordRow=function(o){ const h=a.apply(this,arguments); try{ return fr(h,o); }catch(e){ return h; } }; }
+  if(typeof fm==='function'){ const b=ordModal; ordModal=function(o){ const h=b.apply(this,arguments); try{ return fm(h,o); }catch(e){ return h; } }; } };
+window.Painel.envolver=(nome,fn)=>{ if(typeof fn!=='function') return false; const emb=f=>function(){ const h=f.apply(this,arguments); try{ return fn(h); }catch(e){ return h; } };
+  if(nome==='impPainel'){ impPainel=emb(impPainel); return true; } if(nome==='divPainel'){ divPainel=emb(divPainel); return true; } return false; };
+window.Painel.importarTexto=(texto,nome)=>{ S.imp={aberto:true,texto:String(texto||''),nome:nome||'',prev:null}; previaImp(); render(); return S.imp.prev; };
 
 iniciar();

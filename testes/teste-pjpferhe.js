@@ -1,0 +1,21 @@
+/* Pagamento dos PJ (30/11): feriado trabalhado vale × 1,5 como o fim de semana, com "Não considerar hora extra". Dados inventados. */
+const H=require('./harness'); const {seedManut}=require('./manut-seed');
+const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+(async()=>{ const {d}=seedManut(); const D=d.docs;
+  d.users['rh@painel-colafix.app']={uid:'uRH',pass:'rh1234',nome:'Stefani RH'}; D['perfis/uRH']={nome:'Stefani RH',usuario:'rh'}; D['acessos/uRH']={perfil:'rh',mods:['rh'],locais:[],ativo:true};
+  D['rh/config']={setores:['Manutenção'],pjPag:{ini:'08:00',fim:'17:00',intv:60,tol:5,fds:1.5}};
+  D['config/feriados']={lista:[{data:'2026-11-20',nome:'Dia da Consciência Negra',tipo:'nacional'}]};
+  D['rh/dados/funcionarios/f1']={nome:'PESSOA TESTE',tipo:'PJ',empresa:'NEXUS',cpf:'11122233344',cnpj:'12345678000190',setor:'Manutenção',funcao:'Ajudante',status:'Ativo',admissao:'2025-01-10',pjPag:{vh:20}};
+  D['rh/dados/almoco/2026-11']={mes:'2026-11',dias:{'2026-11-20':{'11122233344':{p:1,t:['08:00:00 PORTARIA','17:00:00 PORTARIA']}},'2026-11-19':{'11122233344':{p:1,t:['08:00:00 PORTARIA','17:00:00 PORTARIA']}}},pessoas:{'11122233344':{n:'PESSOA TESTE',e:'NEXUS'}},imp:[]};
+  const B=await H.abrir({viewport:{width:1440,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'rh','rh1234'); await H.dorme(3000);
+  await p.evaluate(()=>{ const J=window.RHPJPag._J; J.per='2026-11-2'; J.aba='lista'; __T.go('rhpjpag'); window.Painel.render(); }); await H.dorme(2500);
+  await p.evaluate(()=>{ const J=window.RHPJPag._J; J.ab='f1'; J.tab='horas'; window.Painel.render(); }); await H.dorme(1200);
+  const dia=async n=>{ const g=await p.evaluate(()=>(document.querySelector('.pjp-g')||{}).innerText||''); return (g.match(new RegExp(n+'[\\s\\S]{0,260}'))||[''])[0].replace(/\n/g,' | '); };
+  let f=await dia('Sex 20/11'), q=await dia('Qui 19/11');
+  ok('Feriado trabalhado: 8h00 × 1,5 = 12h00', /12h00/.test(f)&&/8h00 × 1,5/.test(f), f);
+  ok('Dia comum continua 8h00', /8h00/.test(q)&&!/× 1,5/.test(q), q);
+  await p.evaluate(()=>{ const b=[...document.querySelectorAll('[data-act="pjp-dshe"]')].find(x=>x.dataset.d==='2026-11-20'); b&&b.click(); }); await H.dorme(1200);
+  f=await dia('Sex 20/11'); ok('"Não considerar hora extra" no feriado volta para 8h00', /8h00/.test(f)&&!/12h00/.test(f)&&/sem hora extra/.test(f), f);
+  ok('Sem erros', !er.length, er.join(' | '));
+  const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); await B.browser.close(); process.exit(fl?1:0); })();

@@ -130,9 +130,62 @@
           <div class="rat-ria">${Array.from({length:Math.max(1,+r.n||1)},(_,i)=>`<button class="btn sec rh-sm" data-act="rat-rver" data-id="${e(r._id)}" data-i="${i}">${A.abrindo===r._id+'-'+i?'Abrindo…':(+r.n>1?'Ver '+(i+1):'Ver documento')}</button>`).join('')}<button class="btn rh-sm" data-act="rat-rreg" data-id="${e(r._id)}">Registrar</button><button class="lnk rat-del" data-act="rat-rrec" data-id="${e(r._id)}">Recusar</button></div></div>`; }).join('')}</div>`; }
   function qrSvg(txt){ if(typeof window.qrcode!=='function') return ''; const q=window.qrcode(0,'M'); q.addData(txt); q.make(); const n=q.getModuleCount(); let d='';
     for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(q.isDark(y,x)) d+='M'+x+' '+y+'h1v1h-1z'; return `<svg viewBox="-2 -2 ${n+4} ${n+4}" width="150" height="150" role="img" aria-label="QR code do link"><rect x="-2" y="-2" width="${n+4}" height="${n+4}" fill="#fff"/><path d="${d}" fill="#000"/></svg>`; }
+  /* 30/11/2026 · "o link e o cartaz para o mural e para enviar no WhatsApp estão muito básicos": mensagem com passo a passo,
+     cartaz A4 com a logo e os passos, e uma imagem pronta para mandar no WhatsApp (1080×1350). */
+  const linkWa=()=>linkAt()+'?v=2';
+  function waTxt(){ return ['*📄 Atestado e declarações · RH Colafix*','','Agora você manda o atestado direto pelo celular, sem precisar levar o papel até o RH.','',
+    '*Como mandar:*','1️⃣ Abra o link abaixo','2️⃣ Coloque seu CPF e seu nome','3️⃣ Escolha o tipo e as datas','4️⃣ Tire a foto do documento (ou anexe o PDF)','',
+    '👉 '+linkWa(),'','✅ No fim aparece um número de protocolo: guarde.','🔒 O documento vai só para o RH. Não precisa escrever a doença (CID).','','Dúvidas? Fale com o RH.'].join('\n'); }
+  const logoClara=()=>(document.querySelector('.brand img')||{}).src||'';
+  const qrMat=txt=>{ const q=window.qrcode(0,'M'); q.addData(txt); q.make(); return q; };
+  function cartazHtml(){ const L=linkAt(), qr=qrSvg(L).replace('width="150" height="150"','width="100%" height="100%"'), lg=logoClara();
+    const passo=(n,t,s)=>`<div class="ps"><b>${n}</b><div><strong>${t}</strong><span>${s}</span></div></div>`;
+    return `<!doctype html><html lang="pt-BR"><head><meta charset="utf-8"><title>Cartaz · Atestado pelo celular</title><style>
+@page{size:A4;margin:0}*{box-sizing:border-box;margin:0;padding:0}html,body{width:210mm;height:297mm}
+body{font-family:Archivo,"Segoe UI",Arial,sans-serif;color:#143F54;-webkit-print-color-adjust:exact;print-color-adjust:exact;display:flex;flex-direction:column}
+.top{display:flex;align-items:center;justify-content:space-between;padding:14mm 16mm 8mm}.top img{height:16mm}.top span{font-size:11pt;font-weight:700;letter-spacing:.12em;text-transform:uppercase;color:#5d7383}
+.tl{padding:0 16mm}.tl small{display:inline-block;background:#E30613;color:#fff;font-weight:700;font-size:11pt;letter-spacing:.08em;text-transform:uppercase;padding:2mm 4mm;border-radius:2mm}
+.tl h1{font-size:40pt;line-height:1.02;margin:5mm 0 3mm;letter-spacing:-.02em}.tl p{font-size:15pt;color:#3d5868;max-width:160mm}
+.mid{display:flex;gap:12mm;align-items:center;padding:10mm 16mm 6mm}
+.qr{width:82mm;height:82mm;padding:5mm;border:1.2mm solid #143F54;border-radius:6mm;position:relative;flex:none;background:#fff}
+.qr i{position:absolute;left:50%;bottom:-5mm;transform:translateX(-50%);background:#143F54;color:#fff;font-style:normal;font-weight:700;font-size:11pt;padding:1.5mm 5mm;border-radius:10mm;white-space:nowrap}
+.pss{display:flex;flex-direction:column;gap:6mm;flex:1}.ps{display:flex;gap:4mm;align-items:flex-start}
+.ps b{flex:none;width:11mm;height:11mm;border-radius:50%;background:#143F54;color:#fff;display:flex;align-items:center;justify-content:center;font-size:16pt}
+.ps strong{display:block;font-size:15pt}.ps span{display:block;font-size:11.5pt;color:#4d6575;margin-top:1mm}
+.tp{padding:6mm 16mm 0}.tp h2{font-size:12pt;letter-spacing:.1em;text-transform:uppercase;color:#5d7383;margin-bottom:3mm}
+.tps{display:flex;gap:3mm;flex-wrap:wrap}.tps span{border:.4mm solid #c8d4dc;border-radius:3mm;padding:2.5mm 4mm;font-size:12pt;font-weight:600;background:#F2F5F7}
+.ok{margin:7mm 16mm 0;padding:4mm 5mm;border-radius:3mm;background:#EAF6EF;color:#1d6b3f;font-size:12pt;font-weight:600}
+.ft{margin-top:auto;background:#143F54;color:#fff;padding:8mm 16mm;display:flex;justify-content:space-between;align-items:flex-end;gap:8mm}
+.ft b{display:block;font-size:13pt}.ft span{display:block;font-size:10pt;opacity:.8;margin-top:1mm;word-break:break-all}.ft em{font-style:normal;font-size:12pt;font-weight:700;text-align:right;white-space:nowrap}
+</style></head><body>
+<div class="top">${lg?`<img src="${lg}" alt="Colafix">`:'<strong style="font-size:28pt;color:#E30613">Colafix</strong>'}<span>RH · Gestão de Pessoas</span></div>
+<div class="tl"><small>Novo · sem papel</small><h1>Atestado?<br>Mande pelo celular.</h1><p>Sem fila e sem levar o papel até o RH: em 2 minutos o documento chega direto para a gente.</p></div>
+<div class="mid"><div class="qr">${qr}<i>Aponte a câmera aqui</i></div><div class="pss">
+${passo(1,'Aponte a câmera do celular','No QR ao lado. Abre a página do RH.')}${passo(2,'Coloque seu CPF e seu nome','Não precisa de senha.')}${passo(3,'Escolha o tipo e as datas','Do dia que começou e quantos dias.')}${passo(4,'Tire a foto do documento','Pode ser até 3 fotos ou um PDF.')}</div></div>
+<div class="tp"><h2>O que dá para mandar</h2><div class="tps"><span>Atestado médico</span><span>Declaração de comparecimento (com horário)</span><span>Acompanhamento de familiar</span></div></div>
+<div class="ok">✓ No fim aparece um número de protocolo: guarde. O documento vai só para o RH e não precisa escrever a doença (CID).</div>
+<div class="ft"><div><b>Não conseguiu pelo celular? Fale com o RH.</b><span>${L}</span></div><em>Colafix · RH</em></div>
+<script>window.onload=()=>setTimeout(()=>print(),350)<\/script></body></html>`; }
+  function cartazImg(){ return new Promise(res=>{ const W=1080,H=1350,cv=document.createElement('canvas'); cv.width=W; cv.height=H; const g=cv.getContext('2d'), L=linkAt(), F='Archivo, "Segoe UI", Arial, sans-serif';
+    const fim=()=>{ g.fillStyle='#F2F5F7'; g.fillRect(0,0,W,H); g.fillStyle='#143F54'; g.fillRect(0,0,W,300);
+      g.fillStyle='#fff'; g.font='700 26px '+F; g.fillText('RH · GESTÃO DE PESSOAS',70,250);
+      g.font='800 76px '+F; g.fillStyle='#143F54'; g.fillText('Atestado?',70,410); g.fillText('Mande pelo celular.',70,495);
+      g.font='400 32px '+F; g.fillStyle='#3d5868'; g.fillText('Sem fila e sem papel: chega direto no RH.',70,555);
+      const q=qrMat(L), n=q.getModuleCount(), S=430, x0=70, y0=610, m=S/(n+4);
+      g.fillStyle='#fff'; g.beginPath(); g.roundRect?g.roundRect(x0-14,y0-14,S+28,S+28,28):g.rect(x0-14,y0-14,S+28,S+28); g.fill(); g.lineWidth=8; g.strokeStyle='#143F54'; g.stroke();
+      g.fillStyle='#000'; for(let y=0;y<n;y++) for(let x=0;x<n;x++) if(q.isDark(y,x)) g.fillRect(Math.floor(x0+(x+2)*m),Math.floor(y0+(y+2)*m),Math.ceil(m),Math.ceil(m));
+      const ps=[['Abra o link','ou aponte a câmera no QR'],['Coloque seu CPF e nome','não precisa de senha'],['Escolha o tipo e as datas','atestado ou declaração'],['Tire a foto do documento','ou anexe o PDF']];
+      ps.forEach((p,i)=>{ const y=650+i*105; g.fillStyle='#143F54'; g.beginPath(); g.arc(578,y,30,0,7); g.fill(); g.fillStyle='#fff'; g.font='800 30px '+F; g.textAlign='center'; g.fillText(String(i+1),578,y+11); g.textAlign='left';
+        g.fillStyle='#143F54'; g.font='700 30px '+F; g.fillText(p[0],626,y-2); g.font='400 24px '+F; g.fillStyle='#4d6575'; g.fillText(p[1],626,y+32); });
+      g.fillStyle='#EAF6EF'; g.fillRect(70,1100,W-140,90); g.fillStyle='#1d6b3f'; g.font='700 27px '+F; g.fillText('✓ No fim você recebe um protocolo. Vai só para o RH.',96,1155);
+      g.fillStyle='#143F54'; g.fillRect(0,H-110,W,110); g.fillStyle='#fff'; g.font='600 24px '+F; g.fillText(L.replace(/^https?:\/\//,''),70,H-48); g.textAlign='right'; g.font='800 28px '+F; g.fillText('Colafix · RH',W-70,H-48); g.textAlign='left'; };
+    const im=new Image(); im.onload=()=>{ fim(); const h=92, w=im.width*h/im.height; g.fillStyle='#fff'; g.beginPath(); g.roundRect?g.roundRect(70,62,w+56,h+40,24):g.rect(70,62,w+56,h+40); g.fill(); g.drawImage(im,98,82,w,h); cv.toBlob(b=>res(b),'image/png'); };
+    im.onerror=()=>{ fim(); g.fillStyle='#fff'; g.font='800 64px '+F; g.fillText('Colafix',70,150); cv.toBlob(b=>res(b),'image/png'); };
+    const lg=logoClara(); if(lg) im.src=lg; else im.onerror(); }); }
+  window.RHAtestLink={cartazHtml:()=>cartazHtml(),cartazImg:()=>cartazImg(),waTxt:()=>waTxt()};
   function linkHtml(c){ const e=c.esc, L=linkAt();
     return `<div class="rat-lk"><div class="rat-lkq">${qrSvg(L)}</div><div class="rat-lkt"><b>Link para o funcionário mandar o atestado</b><small>Sem senha: ele põe o CPF e o nome, o tipo, as datas e tira a foto. Chega aqui em "Recebidos pelo link". Cole o QR no mural ou mande o link no grupo.</small>
-      <code>${e(L)}</code><div class="rat-ria"><button class="btn sec rh-sm" data-act="rat-rcopia">Copiar link</button><a class="btn sec rh-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent('Para mandar atestado ou declaração para o RH da Colafix, use este link: '+L)}">Mandar no WhatsApp</a><button class="btn sec rh-sm" data-act="rat-rqr">Imprimir cartaz</button></div></div></div>`; }
+      <code>${e(L)}</code><div class="rat-ria"><button class="btn sec rh-sm" data-act="rat-rcopia">Copiar link</button><a class="btn sec rh-sm" target="_blank" rel="noopener" href="https://wa.me/?text=${encodeURIComponent(waTxt())}">Mandar no WhatsApp</a><button class="btn sec rh-sm" data-act="rat-rimg">Imagem para o WhatsApp</button><button class="btn sec rh-sm" data-act="rat-rqr">Imprimir cartaz (A4)</button></div></div></div>`; }
   async function arqsDe(P,r){ const out=[]; for(let i=0;i<Math.max(1,+r.n||1);i++){ const g=await P.db().doc('rhatestarq/'+r._id+'-'+i).get(); if(g.exists) out.push(g.data()); } return out; }
   async function apagaArqs(P,r){ for(let i=0;i<Math.max(1,+r.n||1);i++){ try{ await P.db().doc('rhatestarq/'+(r.id||r._id)+'-'+i).delete(); }catch(e){} } }
   const blobDe=d=>{ const [h,b]=String(d).split(','), mime=(h.match(/data:([^;]+)/)||[])[1]||'application/octet-stream', bin=atob(b), u=new Uint8Array(bin.length); for(let i=0;i<bin.length;i++) u[i]=bin.charCodeAt(i); return new Blob([u],{type:mime}); };
@@ -172,7 +225,10 @@
     const b=ev.target.closest&&ev.target.closest('[data-act^="rat-"]'); if(!b||!C) return; const a=b.dataset.act, P=C.P; le();
     if(a==='rat-novo'){ novo(C,b.dataset.id||''); return; }
     if(a==='rat-rlink'){ A.lk=!A.lk; P.render(); return; } if(a==='rat-rcopia'){ const L=linkAt(); try{ await navigator.clipboard.writeText(L); }catch(e){} window.__ratLink=L; P.toast('Link copiado.'); return; }
-    if(a==='rat-rqr'){ const w=window.open('','_blank'); if(w){ w.document.write('<!doctype html><title>Atestado pelo celular</title><body style="font-family:sans-serif;text-align:center;padding:40px"><h1 style="font-size:40px;margin:0 0 10px">Atestado pelo celular</h1><p style="font-size:22px;margin:0 0 30px">Aponte a câmera, preencha e tire a foto do atestado.<br>Vai direto para o RH.</p><div style="width:360px;margin:0 auto">'+qrSvg(linkAt()).replace('width="150" height="150"','width="360" height="360"')+'</div><p style="font-size:16px;color:#555;margin-top:24px">'+linkAt()+'</p><p style="font-size:18px">Colafix · RH</p><script>setTimeout(()=>print(),400)<\/script></body>'); w.document.close(); } return; }
+    if(a==='rat-rqr'){ const w=window.open('','_blank'); if(w){ w.document.write(cartazHtml()); w.document.close(); window.__ratCartaz=true; } return; }
+    if(a==='rat-rimg'){ const b0=await cartazImg(); if(!b0){ P.toast('Não consegui gerar a imagem.'); return; } const f=new File([b0],'atestado-pelo-celular.png',{type:'image/png'}); window.__ratImg=b0.size;
+      try{ if(navigator.canShare&&navigator.canShare({files:[f]})){ await navigator.share({files:[f],text:waTxt()}); return; } }catch(e){ if(e&&e.name==='AbortError') return; }
+      const u=URL.createObjectURL(b0), l=document.createElement('a'); l.href=u; l.download=f.name; document.body.appendChild(l); l.click(); l.remove(); setTimeout(()=>URL.revokeObjectURL(u),4000); P.toast('Imagem baixada: mande no WhatsApp junto com a mensagem.'); return; }
     if(a==='rat-rver'){ recAcao(C,'ver',b.dataset.id,+b.dataset.i||0); return; } if(a==='rat-rreg'){ recAcao(C,'reg',b.dataset.id); return; } if(a==='rat-rrec'){ recAcao(C,'rec',b.dataset.id); return; } if(a==='rat-fx'){ A.f=null; P.render(); return; }
     if(a==='rat-pdf'){ pdf(C); return; } if(a==='rat-xls'){ xls(C); return; }
     if(a==='rat-limpa'){ Object.assign(A.fil,{tipo:'',setor:'',q:''}); P.render(); return; }

@@ -75,6 +75,8 @@
   const ficou=e=>{ const f=e.ficouDe||[]; return f.length?f[0]:(e.dia&&e.dia<B.diaLive?e.dia:''); };
   function iniciar(){ iniciarBase(); if(iniEsc||!P.db()) return; iniEsc=true;
     ouvir('ag',()=>P.db().collection('agendamentos').where('aberto','==',true).limit(600),s=>{ B.ag=docs(s); B.lido.ag=true; P.rerender(); });
+    /* 30/11/2026 · "não reconheceu que a carga veio do sistema": a carga montada no Focco (lida pelo robô, ainda sem agendamento) também conta */
+    ouvir('ger',()=>P.db().doc('cargasfocco/gerenciar'),g=>{ B.ger=g&&g.exists?g.data():null; P.rerender(); });
     ouvir('sol',()=>P.db().collection('bordosol').where('aberto','==',true).limit(300),s=>{ B.sol=docs(s); B.lido.sol=true; P.rerender(); });
     ouvir('falta',()=>P.db().collection('bordofalta').where('dia','>=',addD(hoje(),-40)).limit(400),s=>{ B.falta=docs(s); B.lido.falta=true; P.rerender(); });
     setTimeout(()=>sincroniza(),3500); }
@@ -505,14 +507,22 @@
   /* 27/11/2026 (faturamento): a solicitação fica dentro do módulo Agendamentos. Avaliar leva ao Agendamentos para importar o PDF
      do pedido e escolher o dia lá; com o dia escolhido, volta aqui (ou na faixa do Agendamentos) para Confirmar ao representante. */
   const agsLocal=peds=>{ const ps=(peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean); return (B.ag||[]).filter(x=>x.status!=='cancelado'&&pedsDe(x).some(p=>ps.includes(p))); };
+  const nPed=p=>String(p).replace(/\D/g,'');
+  /* cargas do Focco (robô, tela Gerenciar cargas) com algum pedido da solicitação */
+  function focCargas(peds){ const ps=(peds||[]).map(nPed).filter(Boolean), C=(B.ger&&B.ger.cargas)||{}; if(!ps.length) return [];
+    return Object.keys(C).map(k=>({num:k.replace(/\D/g,''),c:C[k]})).filter(o=>(o.c.peds||[]).some(p=>ps.includes(nPed(p.n))))
+      .map(o=>({num:o.num,peds:(o.c.peds||[]).map(p=>nPed(p.n)),naoEnc:!!o.c.naoEnc,sit:o.c.sit||'',fat:o.c.fat||''})); }
+  const hmB=iso=>{ try{ const d=new Date(iso); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }catch(e){ return ''; } };
   function avalInfo(s){ const ags=agsLocal(s.peds), comItens=ags.filter(x=>(x.itens||[]).length), comDia=ags.find(x=>x.data&&x.status==='agendado');
+    if(!ags.length){ const fc=focCargas(s.peds).filter(o=>!o.naoEnc); if(fc.length){ const ps=(s.peds||[]).map(nPed), noFoc=new Set(fc.flatMap(o=>o.peds)), falta=ps.filter(p=>!noFoc.has(p));
+        return {k:'dia',foc:fc[0].num,t:'Carga '+fc.map(o=>o.num).join(', ')+' montada no Focco'+(B.ger&&B.ger.lido?' (robô leu às '+hmB(B.ger.lido)+')':'')+'. Avalie e agende no Agendamentos'+(falta.length?' · carga parcial: faltam os pedidos '+falta.join(', '):'')}; } }
     if(!ags.length) return s.montada?{k:'dia',t:'Carga montada no Focco. Esperando ela chegar no Agendamentos para avaliar'}:{k:'imp',t:'Falta montar a carga no Focco: copie os pedidos'};
     const cg=(ags.find(x=>x.carga)||{}).carga;
     if(!comDia) return {k:'dia',t:(cg?'Carga '+cg+' chegou do Focco':'O pedido chegou do Focco')+'. Avalie e marque o dia no Agendamentos'};
     return {k:'ok',t:'Dia escolhido no Agendamentos: '+dsem(comDia.data)+' '+br(comDia.data)+(comDia.hora?' às '+comDia.hora:''),dia:comDia.data,hora:comDia.hora||'',veic:comDia.veiculo||''}; }
   /* para o Agendamentos mostrar, na carga do Focco, quem pediu e para quando (29/11/2026) */
   P.bordoSolInfo=peds=>{ try{ const ps=(peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean); if(!ps.length||!B.sol) return null; const x=B.sol.find(s=>s.aberto!==false&&s.st!=='cancelado'&&(s.peds||[]).some(p=>ps.includes(String(p).replace(/\D/g,'')))); return x?{rep:x.repNome||'',dia:(x.quer&&x.quer.dia)||'',turno:(x.quer&&x.quer.turno)||'',cli:x.cli||'',origem:x.origem||'',st:x.st,recebido:x.recebido||'',carrAte:x.prazoCarr||'',peds:(x.peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean)}:null; }catch(e){ return null; } };
-  const solCol=s=>s.st==='liberado'?'conf':(s.montada||agsLocal(s.peds).length)?'carga':'rec';
+  const solCol=s=>s.st==='liberado'?'conf':(s.montada||agsLocal(s.peds).length||focCargas(s.peds).some(o=>!o.naoEnc))?'carga':'rec';
   const SOL_COL=[['rec','Solicitações recebidas','Copie os pedidos e monte a carga no Focco. Arraste para "Carga montada" quando montar.'],['carga','Carga montada','O robô achou a carga no Focco (ou foi arrastada). Avalie e marque o dia no Agendamentos.'],['conf','Carga confirmada','Dia e horário confirmados: já está nos Agendamentos e na TV.']];
   if(!window.__bdDrag){ window.__bdDrag=1;
     document.addEventListener('dragstart',ev=>{ const c=ev.target.closest&&ev.target.closest('[data-bd-drag]'); if(!c) return; ev.dataTransfer.setData('text/plain','bdsol:'+c.dataset.bdDrag); ev.dataTransfer.effectAllowed='move'; c.classList.add('bd-arr'); });
@@ -857,7 +867,7 @@
     if(a==='bd-n-ok') return novaSol();
     if(!pode()&&/^bd-(s-|f-reag|f-canc|r-|a-)/.test(a)&&a!=='bd-r-tp'){ P.toast('Seu acesso é só para ver.'); return; }
     if(a==='bd-s-av'){ try{ await solMuda(v,{st:'avaliacao'},'Em avaliação'); }catch(e){ P.erro(e); } B.avalFoco=v; P.toast(agsLocal((solDe(v)||{}).peds).length?'A carga já chegou do Focco: marque o dia no Agendamentos.':'Copie os pedidos e monte a carga no Focco. Quando a carga chegar, ela aparece no Agendamentos para marcar o dia.'); P.render(); return; }
-    if(a==='bd-s-irag'){ B.avalFoco=v; P.go('agendamentos'); return; }
+    if(a==='bd-s-irag'){ B.avalFoco=v; const so=(B.sol||[]).find(x=>x._id===v), I=so?avalInfo(so):null; if(I&&I.foc&&window.__agend){ window.__agend.aba='focco'; window.__agend.q=I.foc; } P.go('agendamentos'); return; }
     if(a==='bd-n-abre'){ B.novaAb=!B.novaAb; P.render(); setTimeout(()=>{ const i=document.getElementById('bd-n-ped'); i&&B.novaAb&&i.focus(); },60); return; }
     if(a==='bd-n-fecha'){ B.novaAb=false; P.render(); return; }
     if(a==='bd-s-mont'){ try{ await solMuda(v,{montada:true,st:'avaliacao'},'Carga montada no Focco'); P.toast('Na Carga montada. Quando a carga chegar do Focco, avalie e marque o dia no Agendamentos.'); }catch(e){ P.erro(e); } P.render(); return; }

@@ -27,7 +27,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  /* no Agendamentos, a carga mostra a solicitação */
  await p.evaluate(()=>__T.go('agendamentos')); await H.dorme(1200);
  tx=await p.evaluate(()=>document.getElementById('view').innerText);
-  ok('No Agendamentos a carga mostra quem pediu e para quando', /Solicitação de Rep Teste · precisa/.test(tx), (tx.match(/Solicitação[^\n]*/)||[''])[0]);
+  ok('No Agendamentos a carga mostra quem pediu e para quando', /Solicitado por Rep Teste em \d\d\/\d\d · precisa/.test(tx), (tx.match(/Solicitação[^\n]*/)||[''])[0]);
 
  /* colunas: recebidas → carga montada (robô achou a carga ou arrastada) → confirmada */
  await p.evaluate(()=>__T.go('agsol')); await H.dorme(900);

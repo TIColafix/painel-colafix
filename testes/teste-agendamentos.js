@@ -24,6 +24,7 @@ const ITENS=[['ZZ0001','ARGAMASSA TESTE AC3 20 KG','SC','1.200,000','300,000','1
 (async()=>{ const {d}=seedManut(); const h=new Date(), ymd=x=>new Date(x.getTime()-x.getTimezoneOffset()*6e4).toISOString().slice(0,10);
   const ontem=ymd(new Date(h.getTime()-864e5)), amanha=ymd(new Date(h.getTime()+864e5));
   const proxU=d=>{ let x=new Date(d+'T12:00:00'); do{ x=new Date(x.getTime()+864e5); }while(x.getDay()===0||x.getDay()===6); return ymd(x); };
+  d.docs['config/agendamentos']=Object.assign({usarSaldo:true},d.docs['config/agendamentos']||{}); /* esses testes conferem o saldo (falta, análise, transferir) */
   d.docs['agendamentos/p800001']={pedido:'800001',cliente:'Cliente Atrasado',data:ontem,status:'agendado',aberto:true,itens:[],total:10};
   d.docs['agendamentos/p800003']={pedido:'800003',carga:'sem carga',data:'',status:'aguardando',aberto:true,itens:[],total:1};
   d.docs['agendamentos/p800002']={pedido:'800002',cliente:'Cliente Antigo',data:ontem,status:'carregado',aberto:false,fechadoEm:new Date(h.getTime()-864e5).toISOString(),itens:[],total:5};
@@ -155,7 +156,7 @@ const ITENS=[['ZZ0001','ARGAMASSA TESTE AC3 20 KG','SC','1.200,000','300,000','1
   await p.fill('#ag-carga','1111'); await p.fill('#ag-diario','3'); await p.click('[data-act="ag-cgsalvar"]'); await H.dorme(800);
   const c1=await banco(p,'p900010'), c2=await banco(p,'p900011'); const dia3=await p.evaluate(()=>document.getElementById('ag-corpo').innerText); await cal(mais2); const tot3=await painelDia(); await lst('agendado');
   ok('Salvar a carga grava carga e diário de bordo em todos os marcados', c1.carga==='1111'&&c2.carga==='1111'&&c1.diario==='3'&&c2.diario==='3'&&c1.data===mais2&&!c1.semCarga&&/Carga 1111/.test(dia3)&&/diário nº 3/i.test(dia3)&&!(await p.$('.ag-mk')), dia3.replace(/\n/g,' | ').slice(0,300));
-  ok('Calendário: tocar no dia mostra os itens somados (ZZ0001: 1.000 sacos = 10,41 paletes), pendente, total, empresas e valor', /ZZ0001/.test(tot3)&&/10,41 pal\./.test(tot3)&&/1\.000 sacos/.test(tot3)&&/Pendente\s*10,41 paletes/.test(tot3)&&/Total do dia 10,41 paletes/.test(tot3)&&/Empresa 1 \(Empresa\)\s*pendente 5,20 paletes/.test(tot3)&&/Empresa 9 \(Outra\)\s*pendente 5,20 paletes/.test(tot3)&&/Valor R\$ 12\.500,00/.test(tot3), tot3.replace(/\n/g,' | ').slice(0,500));
+  ok('Calendário: tocar no dia mostra os itens somados (ZZ0001: 1.000 sacos = 10,41 paletes), pendente, total e empresas (sem valor)', /ZZ0001/.test(tot3)&&/10,41 pal\./.test(tot3)&&/1\.000 sacos/.test(tot3)&&/Pendente\s*10,41 paletes/.test(tot3)&&/Total do dia 10,41 paletes/.test(tot3)&&/Empresa 1 \(Empresa\)\s*pendente 5,20 paletes/.test(tot3)&&/Empresa 9 \(Outra\)\s*pendente 5,20 paletes/.test(tot3)&&!/R\$/.test(tot3), tot3.replace(/\n/g,' | ').slice(0,500));
   await p.click('.ag-ln[data-v="p900010"] .ag-mid'); await p.waitForSelector('dialog.ag-jan #ag-diario'); await p.fill('#ag-diario','4'); await p.click('dialog.ag-jan [data-act="ag-salvar"]'); await H.dorme(800);
   ok('Mudar o diário de bordo num pedido muda nos outros da mesma carga', (await banco(p,'p900011')).diario==='4');
   await p.evaluate(()=>__T.go('agendamentos')); await H.dorme(300);
@@ -180,7 +181,7 @@ const ITENS=[['ZZ0001','ARGAMASSA TESTE AC3 20 KG','SC','1.200,000','300,000','1
   ok('PDF do dia: baixa o arquivo com o total, por empresa, a transferência e os pedidos', dl.suggestedFilename()==='carregamentos-'+mais2+'.pdf'&&(!process.env.JSPDF_REAL||(/Carregamentos/.test(txtPdf)&&/10,41/.test(txtPdf)&&/Transferir entre empresas/.test(txtPdf)&&/Empresa 9 \(Outra\)/.test(txtPdf)&&/500 SC/.test(txtPdf)&&/900010/.test(txtPdf)&&/Por empresa/.test(txtPdf))), dl.suggestedFilename()+' '+txtPdf.replace(/\s+/g,' ').slice(0,300));
   await p.click('.ag-cd[data-v="'+ymd(new Date(h.getTime()+864e5))+'"]'); await H.dorme(300);
   const tam=await painelDia();
-  ok('Amanhã: paletes dos itens com palete e balde na unidade; total do dia "13,00 paletes · 10 baldes", pendente e valor', /12,50 pal\./.test(tam)&&/10 baldes/.test(tam)&&/Total do dia 13,00 paletes · 10 baldes/.test(tam)&&/Pendente\s*13,00 paletes · 10 baldes/.test(tam)&&/Valor R\$/.test(tam)&&/Cargas do dia/.test(tam), tam.replace(/\n/g,' | ').slice(0,400));
+  ok('Amanhã: paletes dos itens com palete e balde na unidade; total do dia "13,00 paletes · 10 baldes", pendente (sem valor)', /12,50 pal\./.test(tam)&&/10 baldes/.test(tam)&&/Total do dia 13,00 paletes · 10 baldes/.test(tam)&&/Pendente\s*13,00 paletes · 10 baldes/.test(tam)&&!/R\$/.test(tam)&&/Cargas do dia/.test(tam), tam.replace(/\n/g,' | ').slice(0,400));
   await p.fill('#ag-tq','primer'); await H.dorme(150);
   const vis2=await p.evaluate(()=>[...document.querySelectorAll('.ag-tl>tr')].filter(l=>l.style.display!=='none').map(l=>l.querySelector('td b').innerText));
   ok('Busca nos itens do dia (primer → só o ZZ0003), sem redesenhar', vis2.length===1&&vis2[0]==='ZZ0003', JSON.stringify(vis2));

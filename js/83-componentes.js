@@ -74,9 +74,11 @@ const PCU={
     d.setAttribute('aria-label',o.tit||'');
     d.innerHTML=`<div class="pc-jh"><div class="t"><h2>${esc(o.tit||'')}</h2>${o.sub?`<p class="sub">${esc(o.sub)}</p>`:''}</div><button type="button" class="pc-jx" data-pc-fecha aria-label="Fechar">${pcIc('x',18)}</button></div><div class="pc-jb">${pcH(o.corpo)}</div>${o.rodape?`<div class="pc-jf">${pcH(o.rodape)}</div>`:''}`;
     let fechada=false; const fechar=()=>{ if(fechada) return; fechada=true; try{ d.close(); }catch(e){} d.remove(); try{ o.aoFechar&&o.aoFechar(); }catch(e){} };
-    d.addEventListener('close',fechar); d.addEventListener('cancel',e=>{ e.preventDefault(); fechar(); });
+    /* antesFechar (29/11/2026): devolve false para não fechar (ex.: "Descartar alterações?"); vale para o X, o Esc e o clique no fundo */
+    const tenta=()=>{ try{ if(o.antesFechar&&o.antesFechar()===false) return; }catch(e){} fechar(); };
+    d.addEventListener('close',fechar); d.addEventListener('cancel',e=>{ e.preventDefault(); tenta(); });
     let dn=null; d.addEventListener('pointerdown',e=>{ dn=e.target; });
-    d.addEventListener('click',e=>{ if(e.target.closest('[data-pc-fecha]')) return fechar(); if(e.target===d&&dn===d) fechar(); });
+    d.addEventListener('click',e=>{ if(e.target.closest('[data-pc-fecha]')) return tenta(); if(e.target===d&&dn===d) tenta(); });
     document.body.appendChild(d); try{ d.showModal(); }catch(e){ d.setAttribute('open',''); }
     const f=d.querySelector('.pc-jb input,.pc-jb select,.pc-jb textarea'); if(f&&o.foco!==false) setTimeout(()=>{ try{ f.focus(); }catch(e){} },30);
     return {el:d, fechar}; }

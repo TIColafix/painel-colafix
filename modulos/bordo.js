@@ -77,6 +77,8 @@
     ouvir('ag',()=>P.db().collection('agendamentos').where('aberto','==',true).limit(600),s=>{ B.ag=docs(s); B.lido.ag=true; P.rerender(); });
     /* 30/11/2026 · "não reconheceu que a carga veio do sistema": a carga montada no Focco (lida pelo robô, ainda sem agendamento) também conta */
     ouvir('ger',()=>P.db().doc('cargasfocco/gerenciar'),g=>{ B.ger=g&&g.exists?g.data():null; P.rerender(); });
+    /* 30/11/2026 · coluna "Carregada": solicitações carregadas nos últimos 3 dias */
+    ouvir('solc',()=>P.db().collection('bordosol').where('carregado','>=',new Date(Date.now()-3*864e5).toISOString()).limit(60),s=>{ B.solC=docs(s); P.rerender(); });
     ouvir('sol',()=>P.db().collection('bordosol').where('aberto','==',true).limit(300),s=>{ B.sol=docs(s); B.lido.sol=true; P.rerender(); });
     ouvir('falta',()=>P.db().collection('bordofalta').where('dia','>=',addD(hoje(),-40)).limit(400),s=>{ B.falta=docs(s); B.lido.falta=true; P.rerender(); });
     setTimeout(()=>sincroniza(),3500); }
@@ -210,10 +212,19 @@
     try{ await P.db().collection('bordo').doc(id).update({removido:true,removidoEm:new Date().toISOString(),removidoPor:eu()}); e.removido=true; B.ov=null; B.f=null; P.toast('Registro apagado.'); }catch(er){ P.erro(er); } P.render(); }
 
   /* ---------- sincronização (computadores do escritório): solicitações ↔ caminhões, alertas de demora, não compareceu ---------- */
-  let _sinc=false;
+  let _sinc=false; B._pdq=B._pdq||{};
   async function sincroniza(){ if(_sinc||!escritorio()||!B.lido.dia) return; _sinc=true;
     try{ const h=hoje(), vs=vivos(B.ent);
-      if(B.lido.sol) for(const s of B.sol.filter(s=>s.st==='liberado')){ const e=vs.find(x=>(x.peds||[]).some(p=>(s.peds||[]).includes(p))); if(!e) continue;
+      if(B.lido.sol) for(const s of B.sol.filter(s=>s.st!=='cancelado'&&s.aberto!==false&&!s.carregado)){ let e=vs.find(x=>(x.peds||[]).some(p=>(s.peds||[]).includes(p)));
+        /* 30/11/2026 · "esse pedido no diário de bordo já foi carregado, não deveria ir para carga carregada?": procura também o caminhão de dias
+           anteriores (uma consulta pelos pedidos a cada 10 min por solicitação) e vale para qualquer coluna, não só a confirmada */
+        if(!e){ const ps=(s.peds||[]).map(String).filter(Boolean).slice(0,10), ck=B._pdq[s._id]; if(ps.length&&(!ck||Date.now()-ck.t>6e5)){ B._pdq[s._id]={t:Date.now(),e:null};
+            try{ const q=await P.db().collection('bordo').where('peds','array-contains-any',ps).limit(10).get(); const ys=q.docs.map(d=>Object.assign({_id:d.id},d.data())).filter(x=>!x.removido).sort((a,b)=>String(b.dia).localeCompare(String(a.dia))); B._pdq[s._id].e=ys.find(x=>(x.et||{}).fim)||ys[0]||null; }catch(er){ console.warn('[bordo] pedidos no diário',er&&er.code); } }
+          e=B._pdq[s._id]&&B._pdq[s._id].e; }
+        if(!e) continue;
+        if((e.et||{}).fim&&!B._scri[s._id+'f']){ B._scri[s._id+'f']=1; const up={carregado:e.et.fim,aberto:false,diario:e.ord||null,hist:(s.hist||[]).concat([{em:new Date().toISOString(),t:'Carregado às '+hm(e.et.fim)+' de '+br(e.dia)+' (diário de bordo nº '+(e.ord||'?')+', '+(e.placa||'')+')',por:'painel'}]).slice(-40)}; if(!s.chegou&&e.cheg) up.chegou=e.cheg;
+          await P.db().collection('bordosol').doc(s._id).update(up); Object.assign(s,up); avisaRep(s.repId,'Carregado','Pedido '+(s.peds||[]).join(', ')+' · '+(s.cli||'')+' carregado às '+hm(e.et.fim)+'.'); continue; }
+        if(s.st!=='liberado') continue;
         if(!s.chegou&&!B._scri[s._id+'c']){ B._scri[s._id+'c']=1; await P.db().collection('bordosol').doc(s._id).update({chegou:e.cheg,diario:e.ord}); avisaRep(s.repId,'Caminhão chegou','Pedido '+(s.peds||[]).join(', ')+' · '+(s.cli||'')+': caminhão '+e.placa+' no pátio desde '+hm(e.cheg)+'.'); }
         if((e.et||{}).fim&&!s.carregado&&!B._scri[s._id+'f']){ B._scri[s._id+'f']=1; await P.db().collection('bordosol').doc(s._id).update({carregado:e.et.fim,aberto:false}); avisaRep(s.repId,'Carregado','Pedido '+(s.peds||[]).join(', ')+' · '+(s.cli||'')+' carregado às '+hm(e.et.fim)+'.'); }
         if(e.des&&!s.desistiu&&!B._scri[s._id+'d']){ B._scri[s._id+'d']=1; await P.db().collection('bordosol').doc(s._id).update({desistiu:e.des.em,desMotivo:e.des.motivo}); } }
@@ -491,11 +502,15 @@
     if(!B.lido.cfg||!B.lido.sol) return '<section class="card"><div class="empty">Carregando…</div></section>';
     const corpo=ab==='reps'&&adm()?vReps():ab==='ajustes'&&adm()?vAjustes():vQuadro();
     return corpo.replace('<!--tabs-->',tabs)+ovHtml(); }
+  function cartaoCarr(s){ const bb=norm([s.cli,s.repNome,(s.peds||[]).join(' '),s.obs,s.diario].join(' '));
+    return `<article class="bd-cd carr" data-b="${esc(bb)}" id="bd-cd-${esc(s._id)}"><div class="bd-cdh"><b>${esc(s.cli||'Cliente não informado')}</b><small>${esc(s.repNome||'sem representante')}</small></div>
+      <div class="bd-cdp">${esc((s.peds||[]).join(' · '))}</div><div class="bd-pis"><span class="bd-pi ok">✓ Carregado ${esc(dsem(diaDe(s.carregado))+' '+br(diaDe(s.carregado))+' · '+hm(s.carregado))}</span>${s.diario?`<span class="bd-pi">Diário nº ${esc(s.diario)}</span>`:''}</div></article>`; }
   function cartao(s){ const cl=solCol(s), ag=Date.now(), conf=s.prazoConf?new Date(s.prazoConf).getTime():0, h=hoje(), lib=s.st==='liberado', pend=!lib;
     const atr=pend&&conf&&ag>conf, vh=pend&&conf&&!atr&&diaDe(s.prazoConf)===h;
     const p1=lib?`<span class="bd-pi ok">${esc(dsem(s.lib.dia)+' '+br(s.lib.dia)+(s.lib.hora?' · '+s.lib.hora:''))}</span>`:atr?`<span class="bd-pi crit">Atrasado · era até ${esc(hm(s.prazoConf))} de ${esc(br(diaDe(s.prazoConf)))}</span>`:vh?`<span class="bd-pi warn">Confirmar em ${esc(dur(minDe(new Date().toISOString(),s.prazoConf)))}</span>`:`<span class="bd-pi">Confirmar até ${esc(dsem(diaDe(s.prazoConf))+' '+br(diaDe(s.prazoConf)))} 12:00</span>`;
     const p2=lib?(s.carregado?`<span class="bd-pi ok">Carregado ${esc(hm(s.carregado))}</span>`:s.chegou?`<span class="bd-pi info">Chegou ${esc(hm(s.chegou))}</span>`:s.lib.noPrazo===false?'<span class="bd-pi">Confirmado fora do prazo</span>':'<span class="bd-pi">Confirmado no prazo</span>'):`<span class="bd-pi">Carregar até ${esc(dsem(s.prazoCarr)+' '+br(s.prazoCarr))}</span>`;
     const F=B.libF[s._id], ac=s.acao&&!s.acao.feito?s.acao:null;
+    if(cl==='carr') return cartaoCarr(s);
     const acts=!pode()?'':F?formLib(s,F):cl==='rec'?`${avalHtml(s)}<button type="button" class="bd-b1 sm" data-act="bd-s-mont" data-v="${esc(s._id)}" title="Ou arraste o cartão para Carga montada">Carga montada →</button><button type="button" class="bd-lk" data-act="bd-s-canc" data-v="${esc(s._id)}">Cancelar</button>`
       :cl==='carga'?`${avalHtml(s)}${s.montada&&!agsLocal(s.peds).length?`<button type="button" class="bd-lk" data-act="bd-s-desm" data-v="${esc(s._id)}">← Voltar para recebidas</button>`:''}<button type="button" class="bd-lk" data-act="bd-s-canc" data-v="${esc(s._id)}">Cancelar</button>`
       :s.st==='avaliacao'?`${avalHtml(s)}<button type="button" class="bd-lk" data-act="bd-s-volta" data-v="${esc(s._id)}">Voltar</button><button type="button" class="bd-lk" data-act="bd-s-canc" data-v="${esc(s._id)}">Cancelar</button>`
@@ -528,8 +543,8 @@
   function sqAplica(){ const ps=norm(B.sq||'').split(/\s+/).filter(Boolean); document.querySelectorAll('.bd-col').forEach(c=>{ let n=0, t=0; c.querySelectorAll('.bd-cd').forEach(a=>{ t++; const ok=ps.every(p=>(a.dataset.b||'').includes(p)); a.style.display=ok?'':'none'; if(ok) n++; });
       const sp=c.querySelector('.bd-colh span'); if(sp) sp.textContent=ps.length?n+' de '+t:String(t); let vz=c.querySelector('.bd-sqvz'); if(ps.length&&t&&!n){ if(!vz){ vz=document.createElement('p'); vz.className='bd-colvz bd-sqvz'; c.appendChild(vz); } vz.textContent='Nada com "'+(B.sq||'').trim()+'".'; } else if(vz) vz.remove(); }); }
   if(!window.__bdSq){ window.__bdSq=1; document.addEventListener('input',e=>{ if(e.target&&e.target.id==='bd-sq'){ B.sq=e.target.value; sqAplica(); } }); }
-  const solCol=s=>s.st==='liberado'?'conf':(s.montada||agsLocal(s.peds).length||focCargas(s.peds).some(o=>!o.naoEnc))?'carga':'rec';
-  const SOL_COL=[['rec','Solicitações recebidas','Copie os pedidos e monte a carga no Focco. Arraste para "Carga montada" quando montar.'],['carga','Carga montada','O robô achou a carga no Focco (ou foi arrastada). Avalie e marque o dia no Agendamentos.'],['conf','Carga confirmada','Dia e horário confirmados: já está nos Agendamentos e na TV.']];
+  const solCol=s=>s.carregado?'carr':s.st==='liberado'?'conf':(s.montada||agsLocal(s.peds).length||focCargas(s.peds).some(o=>!o.naoEnc))?'carga':'rec';
+  const SOL_COL=[['rec','Solicitações recebidas','Copie os pedidos e monte a carga no Focco. Arraste para "Carga montada" quando montar.'],['carga','Carga montada','O robô achou a carga no Focco (ou foi arrastada). Avalie e marque o dia no Agendamentos.'],['conf','Carga confirmada','Dia e horário confirmados: já está nos Agendamentos e na TV.'],['carr','Carregada','Saiu da fábrica (Finalizado no diário de bordo). Fica aqui por 3 dias.']];
   if(!window.__bdDrag){ window.__bdDrag=1;
     document.addEventListener('dragstart',ev=>{ const c=ev.target.closest&&ev.target.closest('[data-bd-drag]'); if(!c) return; ev.dataTransfer.setData('text/plain','bdsol:'+c.dataset.bdDrag); ev.dataTransfer.effectAllowed='move'; c.classList.add('bd-arr'); });
     document.addEventListener('dragend',ev=>{ document.querySelectorAll('.bd-arr,.bd-alvo').forEach(x=>x.classList.remove('bd-arr','bd-alvo')); });
@@ -571,8 +586,9 @@
         <span>Era <b>${esc(dsem(f.dia)+' '+br(f.dia))}${f.hora?' · '+esc(f.hora):''}</b></span><span class="${n>=2?'bd-crit':'bd-sub'}">${n}ª falta do cliente no mês</span>
         ${pode()?`<span class="bd-flf"><input type="date" id="bd-fd-${esc(f._id)}" class="bd-in sm" value="${esc(F.dia||proxUtil(h,1))}" min="${esc(h)}" aria-label="Novo dia"><input type="time" id="bd-fh-${esc(f._id)}" class="bd-in sm" value="${esc(F.hora||f.hora||'')}" aria-label="Novo horário"></span>
         <span class="bd-fla"><button type="button" class="bd-b1 sm" data-act="bd-f-reag" data-v="${esc(f._id)}">Reagendar</button><button type="button" class="bd-b0 sm" data-act="bd-f-canc" data-v="${esc(f._id)}">Cancelar</button></span>`:''}</div>`; }).join('')}</section>`:'';
-    const col=([k,n,dd])=>{ const xs=abertas.filter(s=>solCol(s)===k).sort((a,b)=>k==='liberado'?String(a.lib&&a.lib.dia).localeCompare(String(b.lib&&b.lib.dia))||String(a.lib&&a.lib.hora).localeCompare(String(b.lib&&b.lib.hora)):String(a.prazoConf).localeCompare(String(b.prazoConf)));
-      return `<section class="bd-col ${({rec:'recebido',carga:'avaliacao',conf:'liberado'})[k]||k}" data-bd-drop="${k}"><div class="bd-colh"><i aria-hidden="true"></i><h2>${n}</h2><span>${xs.length}</span></div><p class="bd-sub">${dd}</p>${xs.map(cartao).join('')||'<p class="bd-colvz">Nada aqui.</p>'}</section>`; };
+    const carrs=(()=>{ const m=new Map(); (B.solC||[]).concat(abertas).filter(s=>s.carregado&&s.st!=='cancelado').forEach(s=>m.set(s._id,s)); return [...m.values()].sort((a,b)=>String(b.carregado).localeCompare(String(a.carregado))); })();
+    const col=([k,n,dd])=>{ const xs=k==='carr'?carrs:abertas.filter(s=>solCol(s)===k).sort((a,b)=>k==='liberado'?String(a.lib&&a.lib.dia).localeCompare(String(b.lib&&b.lib.dia))||String(a.lib&&a.lib.hora).localeCompare(String(b.lib&&b.lib.hora)):String(a.prazoConf).localeCompare(String(b.prazoConf)));
+      return `<section class="bd-col ${({rec:'recebido',carga:'avaliacao',conf:'liberado',carr:'carregada'})[k]||k}" data-bd-drop="${k}"><div class="bd-colh"><i aria-hidden="true"></i><h2>${n}</h2><span>${xs.length}</span></div><p class="bd-sub">${dd}</p>${xs.map(cartao).join('')||'<p class="bd-colvz">Nada aqui.</p>'}</section>`; };
     return `<header class="bd-top"><div><p class="bd-eb">${esc(DSL[new Date().getDay()])}, ${esc(br(h))} · confirmar o dia até 12:00 · carregar em até 2 dias úteis</p><h1>Solicitações de agendamento</h1></div>
       <div class="bd-ta">${pode()?`<button type="button" class="bd-b1 sm bd-mais" data-act="bd-n-abre" aria-expanded="${!!B.novaAb}">+ Nova solicitação</button>`:''}${(()=>{ const ps=semCargaPeds(); return ps.length&&pode()?`<button type="button" class="bd-b0 sm" data-act="bd-s-cpall" title="Para colar no filtro do Focco e montar a carga">Copiar pedidos sem carga (${ps.length})</button>`:''; })()}<span class="bd-kp crit"><b>${atr.length}</b> atrasada${atr.length===1?'':'s'}</span><span class="bd-kp warn"><b>${vh.length}</b> vence${vh.length===1?'':'m'} hoje às 12:00</span></div></header><!--tabs-->${nova}${faltas}<div class="bd-cols">${SOL_COL.map(col).join('')}</div>`; }
   /* 27/11/2026 · colar a lista do comercial (Região / REPRESENTANTE ou VENDEDOR / Contato / Telefone / E-mail).
@@ -1001,7 +1017,8 @@
   .bd-falta{border:1.5px solid #c0392b;padding:14px 16px}.bd-falta h2{margin:0;font-size:17px;color:#8f1d19}
   .bd-fl{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto auto;gap:12px;align-items:center;font-size:14px;padding:10px 12px;background:#fbf3f2;border-radius:12px;margin-top:8px;color:#1d2b33}.bd-fl small{display:block;font-size:12.5px;color:#5d6e77}
   .bd-flf,.bd-fla{display:flex;gap:6px;align-items:center}.bd-crit{color:#8f1d19;font-weight:700;font-size:12.5px}
-  .bd-cols{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:14px;align-items:start}
+  .bd-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+  .bd-col.carregada .bd-colh i{background:var(--teal)}.bd-cd.carr{opacity:.92}
   .bd-col{background:color-mix(in srgb,var(--line) 45%,var(--ground,#eef2f4));border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
   .bd-colh{display:flex;align-items:center;gap:8px;padding:2px 4px}.bd-colh i{width:10px;height:10px;border-radius:50%;background:#9fb1bb}.bd-col.avaliacao .bd-colh i{background:#e9a24a}.bd-col.liberado .bd-colh i{background:#17694a}
   .bd-colh h2{margin:0;font-size:16px}.bd-colh span{margin-left:auto;font-weight:700;color:var(--muted)}.bd-col>.bd-sub{margin:0 4px}.bd-colvz{color:var(--muted);font-size:13px;text-align:center;padding:14px 0}

@@ -70,7 +70,7 @@
       const base = doServidor ? srv().docs : cache();
       let ds = Object.keys(base).filter(p => p.startsWith(col + '/') && p.split('/').length === col.split('/').length + 1).map(p => ({ p, d: clone(base[p]) }));
       filtros.forEach(([c, op, v]) => { ds = ds.filter(x => { const a = x.d && x.d[c];
-        return op === '==' ? a === v : op === '!=' ? a !== v : op === '<' ? a < v : op === '<=' ? a <= v : op === '>' ? a > v : op === '>=' ? a >= v : op === 'in' ? v.includes(a) : op === 'array-contains' ? Array.isArray(a) && a.includes(v) : true; }); });
+        return op === '==' ? a === v : op === '!=' ? a !== v : op === '<' ? a < v : op === '<=' ? a <= v : op === '>' ? a > v : op === '>=' ? a >= v : op === 'in' ? v.includes(a) : op === 'array-contains' ? Array.isArray(a) && a.includes(v) : op === 'array-contains-any' ? Array.isArray(a) && (v||[]).some(x => a.includes(x)) : true; }); });
       ordem.forEach(([c, dir]) => { ds = ds.filter(x => x.d && x.d[c] !== undefined); });
       if (ordem.length) ds.sort((x, y) => { for (const [c, dir] of ordem) { const a = x.d[c], b = y.d[c]; if (a < b) return dir === 'desc' ? 1 : -1; if (a > b) return dir === 'desc' ? -1 : 1; } return 0; });
       else ds.sort((x, y) => x.p.localeCompare(y.p));

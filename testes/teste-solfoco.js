@@ -12,6 +12,9 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  D['cargasfocco/gerenciar']={lido:t,em:t,cargas:{'3011202610':{dia:HJ,emp:'Empresa 9 - FIXCOL',sit:'Aberta',peds:[{n:'170172',cli:'CLIENTE FOCCO',it:[gi('AA0001')]}]},
    '3011202612':{dia:HJ,emp:'Empresa 9 - FIXCOL',sit:'Fechada',fat:'Faturada totalmente',peds:[{n:'170400',cli:'CLIENTE FATURADO',it:[gi('AA0003')]}]},
    '3011202611':{dia:HJ,emp:'Empresa 9 - FIXCOL',sit:'Aberta',peds:[{n:'170300',cli:'CLIENTE PARCIAL',it:[gi('AA0002')]}]}}};
+ const ONT=ymd(new Date(Date.now()-2*864e5));
+ D['bordosol/s5']={peds:['170500'],cli:'CLIENTE JA CARREGOU',repId:'r1',repNome:'Rep Teste',st:'recebido',aberto:true,origem:'painel',recebido:t,prazoConf:HJ+'T12:00:00',prazoCarr:AM,quer:{dia:HJ},hist:[]};
+ D['bordo/b1']={dia:ONT,ord:4,placa:'ABC1D23',mot:'MOTORISTA TESTE',peds:['170500'],cheg:ONT+'T08:00:00.000Z',et:{fim:ONT+'T10:30:00.000Z'}};
  d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
  const B=await H.abrir({viewport:{width:1440,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('dialog',x=>x.accept());
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
@@ -36,5 +39,10 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.evaluate(()=>{ const c=[...document.querySelectorAll('[data-bd-drag]')].find(e=>e.innerText.includes('CLIENTE FOCCO')); c.querySelector('[data-act="bd-s-irag"]').click(); }); await H.dorme(1500);
  const ag=await p.evaluate(()=>({aba:window.__agend.aba,q:(document.getElementById('ag-q')||{}).value,vis:[...document.querySelectorAll('.ag-fl')].filter(e=>e.style.display!=='none').map(e=>e.innerText.slice(0,30))}));
  ok('"Avaliar no Agendamentos" abre Do Focco já na carga', ag.aba==='focco'&&ag.q==='3011202610'&&ag.vis.length===1&&/3011202610/.test(ag.vis[0]), JSON.stringify(ag));
+ await H.dorme(4500); await p.evaluate(()=>__T.go('agsol')); await H.dorme(800);
+ const cc=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.bd-cd')].find(e=>e.innerText.includes('CLIENTE JA CARREGOU')); return c?{col:(c.closest('[data-bd-drop]')||{}).dataset.bdDrop,t:c.innerText.replace(/\s+/g,' ')}:null; });
+ const sv=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordosol/s5']);
+ if(process.env.SHOT){ await p.setViewportSize({width:1600,height:900}); await H.dorme(400); await p.screenshot({path:'/tmp/sh/sol-4col.png'}); }
+ ok('Pedido finalizado no diário de bordo de outro dia: solicitação vai para "Carregada"', cc&&cc.col==='carr'&&/Carregado/.test(cc.t)&&/Diário nº 4/.test(cc.t)&&sv.carregado&&sv.aberto===false, JSON.stringify(cc)+' '+JSON.stringify({c:sv.carregado,a:sv.aberto}));
  ok('Sem erros', !er.length, er.join(' | '));
  const f=res.filter(r=>!r.ok).length; console.log(f?f+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); await B.browser.close(); process.exit(f?1:0); })();

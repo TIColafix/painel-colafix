@@ -88,14 +88,14 @@ const TOK='a1b2c3d4e5f60718293a4b5c6d7e8f90';
  /* ---------- solicitações ---------- */
  await pb.evaluate(()=>__T.go('bordosol')); await H.dorme(900);
  ok('Quadro com "Não compareceram · 1" (Construmais, era qua 25/11)', /Não compareceram · 1/.test(await tx(pb))&&/Construmais/.test(await tx(pb))&&/Era qua 25\/11/.test(await tx(pb)));
- await pb.fill('#bd-n-ped','146700, 146701'); await H.dorme(200); await pb.fill('#bd-n-cli','Pisos Vale do Sinos'); await pb.selectOption('#bd-n-rep','r1');
+ await pb.click('[data-act="bd-n-abre"]'); await H.dorme(300); await pb.fill('#bd-n-ped','146700, 146701'); await H.dorme(200); await pb.fill('#bd-n-cli','Pisos Vale do Sinos'); await pb.selectOption('#bd-n-rep','r1');
  const pzt=await pb.evaluate(()=>document.querySelector('.bd-pz').innerText.replace(/\s+/g,' '));
  ok('Prazos da solicitação recebida às 10:30 de quinta: confirmar hoje 12:00, carregar até seg 30/11', /Confirmar até hoje 12:00/.test(pzt)&&/Carregar até seg 30\/11/.test(pzt), pzt);
  await pb.click('[data-act="bd-n-ok"]'); await H.dorme(700);
  s=await srv(pb); let sols=Object.entries(s).filter(([k])=>k.startsWith('bordosol/')).map(([k,v])=>Object.assign({_id:k.slice(9)},v)); const s1=sols.find(x=>x.peds.join()==='146700,146701');
  ok('Solicitação gravada em Recebido com os prazos', s1&&s1.st==='recebido'&&s1.repNome==='Marina Duarte'&&s1.prazoCarr===SEG&&new Date(s1.prazoConf).getHours()===12&&s1.prazoConf.slice(0,10)<=HJ+'T', JSON.stringify(s1).slice(0,250));
  ok('Cartão vence hoje: "Confirmar em 1h30"', /Confirmar em 1h(29|30)/.test(await pb.evaluate(id=>document.getElementById('bd-cd-'+id).innerText,s1._id)));
- await pb.click(`[data-act="bd-s-av"][data-v="${s1._id}"]`); await H.dorme(500);
+ await pb.click(`[data-act="bd-s-mont"][data-v="${s1._id}"]`); await H.dorme(500);
  /* 29/11/2026: o dia não é mais marcado na solicitação ("não pode misturar"): é marcado no Agendamentos, que chama a mesma liberação */
  await pb.evaluate(([id,d])=>Painel.bordoLibera(id,{dia:d,hora:'09:00',veic:'TRUCK'}),[s1._id,AM]); await H.dorme(900);
  s=await srv(pb); const agN=s['agendamentos/p146700_146701'], s1b=s['bordosol/'+s1._id];
@@ -103,7 +103,7 @@ const TOK='a1b2c3d4e5f60718293a4b5c6d7e8f90';
  ok('Representante recebe o aviso de liberado', (await pb.evaluate(()=>window.__bdNtfy)).some(n=>n.topic==='colafix-rep-teste'&&/27\/11 às 09:00/.test(n.message)));
  await pb.click(`[data-act="bd-s-copia"][data-v="${s1._id}"]`); await H.dorme(200);
  ok('"Copiar resposta" monta o email para o representante', /agendado para sexta, 27\/11 às 09:00/.test(await pb.evaluate(()=>window.__bdCopiado||'')));
- await pb.click('[data-act="bd-email"]'); await H.dorme(300);
+ await pb.click('[data-act="bd-n-abre"]'); await H.dorme(300); await pb.click('[data-act="bd-email"]'); await H.dorme(300);
  await pb.fill('#bd-em-tx','De: Marina Duarte <marina@exemplo.com>\nEnviado: quarta-feira, 25 de novembro de 2026 16:20\nPara: faturamento\nAssunto: agendamento\n\nBoa tarde, favor agendar o pedido 146620.\nCliente: Casa & Obra\n\nAtt,\nMarina Duarte\n(51) 99999-0000');
  await pb.click('[data-act="bd-em-ok"]'); await H.dorme(400);
  const nv=await pb.evaluate(()=>({n:__bordo.nova,pz:document.querySelector('.bd-pz').innerText.replace(/\s+/g,' ')}));

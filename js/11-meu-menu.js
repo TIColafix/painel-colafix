@@ -4,7 +4,7 @@
 "use strict";
 S.menuOculto=[]; let mmLido=false;
 setInterval(()=>{ if(mmLido||!S.db||!S.uid||!S.acs||!S.acs.pronto) return; mmLido=true; if(!S.acs.dono) return;
-  S.db.doc('perfis/'+S.uid).get().then(g=>{ S.menuOculto=(g.exists&&g.data().menuOculto)||[]; render(); }).catch(e=>{ mmLido=false; console.warn('[meu menu]',e); }); },500);
+  S.db.doc('perfis/'+S.uid).get().then(g=>{ S.menuOculto=(g.exists&&g.data().menuOculto)||[]; mmInicio(); render(); }).catch(e=>{ mmLido=false; console.warn('[meu menu]',e); }); },500);
 MODS.push({id:'meumenu',nome:'Meu menu',ic:'olho',views:['meumenu']}); VIEWS.meumenu={nome:'Meu menu',ic:'olho',mob:'Menu'}; CRUMB.meumenu='Meu menu';
 { const _vo=viewOk; viewOk=function(v){ if(v==='meumenu') return !!(S.acs&&S.acs.dono); return _vo.apply(this,arguments); }; }
 { const _mv=modsVis; modsVis=function(){ const r=_mv.apply(this,arguments); if(!(S.acs&&S.acs.dono)||!S.menuOculto.length) return r; return r.filter(m=>m.id==='meumenu'||!S.menuOculto.includes(m.id)); }; }
@@ -19,4 +19,8 @@ document.addEventListener('change',ev=>{ const t=ev.target; if(!(t.dataset&&t.da
   S.menuOculto=t.checked?S.menuOculto.filter(x=>x!==id):[...new Set(S.menuOculto.concat([id]))]; render(); mmSalva(); });
 document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="mm-todos"]'); if(!b||!(S.acs&&S.acs.dono)) return; S.menuOculto=[]; render(); mmSalva(); });
 document.head.insertAdjacentHTML('beforeend','<style>.mm-r{display:grid;grid-template-columns:auto auto minmax(0,1fr) auto;gap:12px;align-items:center;padding:10px 4px;border-bottom:1px solid var(--line);cursor:pointer}.mm-r input{width:22px;height:22px}.mm-i{color:var(--teal-strong)}.mm-r small{color:var(--muted)}</style>');
+/* 30/11/2026: "tirei o Meu dia do meu menu e continua aparecendo" — com o Meu dia escondido, o painel abre na 1ª tela do 1º módulo do menu
+   (só ao abrir o painel; tocar no Meu dia por link/busca continua funcionando). */
+function mmInicio(){ try{ if(!S.menuOculto.includes('inicio')||S.view!=='meudia'||mmInicio._feito) return; mmInicio._feito=true;
+  const vis=modsVis().filter(x=>x.id!=='inicio'&&x.id!=='meumenu'), ord=['producao','analise','premix','almox','silos','manut','rh','gestor'], m=ord.map(id=>vis.find(x=>x.id===id)).find(Boolean)||vis[0]; if(!m) return; const v=(typeof mTabs==='function'?mTabs(m):m.views||[]).find(x=>viewOk(x)); if(v) go(v); }catch(e){} }
 /* ===FIM MEU MENU=== */

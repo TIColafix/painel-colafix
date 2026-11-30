@@ -48,14 +48,14 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.evaluate(()=>__T.go('agendamentos')); await H.dorme(500); const hl=await p.evaluate(()=>(document.querySelector('.ag-hl')||{}).innerText||'');
  ok('Cabeçalho mostra a idade do saldo ("Saldo de N dias atrás", laranja ou vermelho)', /Saldo de [56] dias atrás/.test(hl), hl);
  /* 5 · acima do maior veículo + 8 frete + 7 carga parcial (cartão do Focco) */
- const c61=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.agq-c')].find(e=>/Carga 61/.test(e.innerText)); return c?c.innerText.replace(/\s+/g,' '):''; });
- ok('Cartão da carga: cliente primeiro, "não lido" no que o robô não traz', /^CLIENTE PESADO/.test(c61.replace(/^do Focco ?/,''))||/CLIENTE PESADO/.test(c61.split('Cidade/UF')[0]), c61);
+ const c61=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.agq-c')].find(e=>/Carga\s*61\b/i.test(e.innerText)); return c?c.innerText.replace(/\s+/g,' '):''; });
+ ok('Cartão da carga: número da carga em cima, depois o cliente', /^CARGA\s*61\b/i.test(c61)&&/CLIENTE PESADO/.test(c61.split('Cidade/UF')[0]), c61);
  ok('Cartão mostra "Cidade/UF: não lido · Rep.: Rep Teste"', /Cidade\/UF: não lido · Rep\.: Rep Teste/.test(c61), c61);
  ok('Selo "Acima do maior veículo" (35 t > carreta 30 t)', /Acima do maior veículo/.test(c61), c61);
  ok('Frete do robô no cartão (FOB)', /\bFOB\b/.test(c61), c61);
  ok('Carga parcial: avisa o pedido da solicitação que ficou fora', /carga parcial: faltam os pedidos 710002/.test(c61), c61);
  /* 9 · carga sumida não é apagada */
- const c62=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.agq-c')].find(e=>/Carga 62/.test(e.innerText)); return c?c.innerText.replace(/\s+/g,' '):''; });
+ const c62=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.agq-c')].find(e=>/Carga\s*62\b/i.test(e.innerText)); return c?c.innerText.replace(/\s+/g,' '):''; });
  ok('Carga que sumiu da leitura continua, marcada "não encontrada na última leitura"', /não encontrada na última leitura/.test(c62), c62);
  /* 4 · Analisar não grava */
  const n0=Object.keys(await srv()).filter(k=>k.startsWith('agendamentos/')).length;
@@ -84,7 +84,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.click('[data-act="ag-ajsalvar"]'); await H.dorme(800);
  const vs=((await srv())['config/agendamentos']||{}).veics||[];
  ok('Ajustes: "+ Adicionar veículo" grava o Bitrem', vs.some(v=>v.nome==='Bitrem'&&v.kg===37000&&v.pal===48), JSON.stringify(vs.map(v=>v.nome)));
- const c61b=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.agq-c')].find(e=>/Carga 61/.test(e.innerText)); return c?c.innerText:''; });
+ const c61b=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.agq-c')].find(e=>/Carga\s*61\b/i.test(e.innerText)); return c?c.innerText:''; });
  ok('Com o Bitrem (37 t), a carga de 35 t não fica mais acima do maior veículo', c61b&&!/Acima do maior veículo/.test(c61b), c61b.replace(/\s+/g,' '));
  ok('Sem erros', !erros.length, erros.join(' | '));
  await B.browser.close(); const f=res.filter(x=>!x.ok).length; console.log(f?f+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(f?1:0); })();

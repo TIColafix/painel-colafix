@@ -312,7 +312,8 @@
         ${u.campo({r:'Observação',id:'ag-obs',tipo:'area',v:x.obs||'',col:12,ph:'Ex.: cliente pediu para antes, entrega parcial, falta produzir o AC3…'})}
       </div>`;
     const temH=!novo&&(x.hist||[]).length;
-    const corpo=`<div class="ag-tabs" role="tablist"><button type="button" class="on" data-act="ag-tab" data-v="dados">Dados</button><button type="button" data-act="ag-tab" data-v="itens">Itens (${(x.itens||[]).length})</button>${temH?'<button type="button" data-act="ag-tab" data-v="hist">Histórico</button>':''}</div>
+    const gj=novo?[]:pedCliDe(x), cab=gj.length&&(gj.length>1||(gj[0].ns||[]).length>1)?`<div class="ag-jcab"><div class="ag-jcr"><span>Cliente</span><span>Pedidos</span></div>${gj.map(g=>`<div class="ag-jcl"><b title="${esc(g.cli)}">${esc(g.cli==='—'?'Pedidos da carga':g.cli||'cliente não lido')}</b>${pedChips(g.ns,12)}</div>`).join('')}</div>`:'';
+    const corpo=`${cab}<div class="ag-tabs" role="tablist"><button type="button" class="on" data-act="ag-tab" data-v="dados">Dados</button><button type="button" data-act="ag-tab" data-v="itens">Itens (${(x.itens||[]).length})</button>${temH?'<button type="button" data-act="ag-tab" data-v="hist">Histórico</button>':''}</div>
       <section class="ag-sec on" data-tab="dados"><div class="ag-jg">${form}<aside class="ag-res">${focBox(x)}<div id="ag-totp">${totpHtml(x)}</div><div class="ag-diap" id="ag-diap">${diaHtml(x.data||'',x)}</div></aside></div></section>
       <section class="ag-sec" data-tab="itens"><h3 class="ag-h3">Itens do pedido</h3>${itensTab(x,x.status==='agendado'?pl:null)}</section>
       ${temH?`<section class="ag-sec" data-tab="hist"><details class="ag-hist"><summary>Histórico (${x.hist.length})</summary>${u.tempo(x.hist.slice().reverse().map(e=>({t:e.t,q:new Date(e.em).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'})+(e.por?' · '+e.por:'')})))}</details></section>`:''}`;
@@ -321,7 +322,8 @@
       ${!novo?u.bt('Copiar nº','ag-copiarids',{sec:1,dv:x._id}):''}${!novo&&x.aberto&&pode()?u.bt(x.fat?'✓ Faturado':'Faturado','ag-etapa',{sec:1,dv:'fat|'+x._id}):''}${!novo&&x.status==='agendado'&&pode()?u.bt('Reagendar','ag-reag',{sec:1,dv:x._id}):''}${!novo&&x.status==='agendado'?u.bt('Carregou','ag-carregou',{sec:1,dv:x._id}):''}${pode()?u.bt(!novo&&solDo(x)&&solDo(x).st!=='liberado'?'Salvar e avisar o representante':'Salvar','ag-salvar',{dv:x._id||''}):''}`;
     const sub=novo?[empTxt(x),A.ed.arquivo||''].filter(Boolean).join(' · '):[empTxt(x),STN[x.status]||'',x.data?'para '+br(x.data)+' ('+semana(x.data)+')':'',cargaTxt(x),x.transp||'',x.parcial&&x.parcial.de?'parte de uma entrega parcial':''].filter(Boolean).join(' · ');
     let snap=''; const fot=()=>{ try{ return [...A.jan.el.querySelectorAll('input,select,textarea')].map(e=>e.type==='checkbox'?e.checked:e.value).join('\u0001')+'|'+[...A.jan.el.querySelectorAll('.ag-sc,.ag-ec')].map(b=>b.classList.contains('on')).join(); }catch(e){ return ''; } };
-    A.jan=u.janela({tit:novo?'Pedido novo':(pedList(x).length>1?pedList(x).length+' pedidos: '+pedTodos(x):'Pedido '+(x.pedido||('carga '+(x.carga||''))))+(x.cliente?' · '+x.cliente:''),sub:(vNovo?'Do Focco · ainda não salvo · ':'')+sub,corpo,rodape:rod,larga:true,foco:novo,
+    const npl=pedList(x).length, tit=novo?'Pedido novo':x.carga&&!x.semCarga?'Carga '+x.carga+(npl>1?' · '+npl+' pedidos':''):npl>1?npl+' pedidos':'Pedido '+(x.pedido||'');
+    A.jan=u.janela({tit,sub:(vNovo?'Do Focco · ainda não salvo · ':'')+sub,corpo,rodape:rod,larga:true,foco:novo,
       antesFechar:()=>{ const mudou=snap&&fot()!==snap; return !mudou||confirm('Descartar alterações?'); },aoFechar:()=>{ A.jan=null; A.ed=null; }});
     A.jan.el.classList.add('ag-jan'); setTimeout(()=>{ if(A.jan) snap=fot(); },120); }
   /* o dia escolhido: o que já está nele + este pedido, a capacidade e o que vai faltar (com os pedidos antes e a produção) */
@@ -658,7 +660,7 @@
       const D=(porDia[x.data]=porDia[x.data]||{}), o=D[c]||(D[c]={cod:i.cod,desc:i.desc,un:i.un,pede:0,falta:0,faltaSemProd:0,prodAte});
       o.pede+=q; o.falta+=f; o.faltaSemProd+=fs; o.prodAte=prodAte; }));
     const v={porPI,porDia,s0,pr,usado,resPor}; if(key) A._pl={k:key,v}; return v; }
-  const faltaPl=(pl,x,i)=>{ const r=pl.porPI[x._id+'|'+String(i.cod).toUpperCase()]; return r||null; };
+  const faltaPl=(pl,x,i)=>{ if(!comSaldo()) return null; const r=pl.porPI[x._id+'|'+String(i.cod).toUpperCase()]; return r||null; };
   /* itens que faltam: agendado = pelo plano (com os pedidos antes dele e a produção); sem data = pelo saldo do PDF */
   /* 29/11/2026 · UMA conta de disponibilidade por item e por pedido (cartão, janela, Análise e números do topo usam esta):
      saldo da base − o que os agendados antes dele já reservaram (em ordem de data) + a produção programada até o dia.
@@ -1006,7 +1008,24 @@
   /* cartão da carga: cliente · cidade/UF · representante · pedidos · paletes e peso · selos */
   /* solicitação com pedidos que não estão nesta carga */
   const parcialSelo=(si,pn)=>{ if(!si||!si.peds||!si.peds.length) return ''; const tem=new Set((pn||[]).map(p=>String(p).replace(/\D/g,''))), fal=si.peds.filter(p=>!tem.has(p)); return fal.length?`<span class="agq-s w" title="A solicitação tem estes pedidos fora da carga">carga parcial: faltam os pedidos ${esc(fal.join(', '))}</span>`:''; };
-  function cardCarga(o){ const cid=[o.cid,o.uf].filter(Boolean).join('/'), rep=o.rep||'', l1=['Cidade/UF: '+(cid||'não lido'),'Rep.: '+(rep||'não lido')].join(' · ');
+  /* 30/11/2026 · "melhore a visualização dos números dos pedidos e do nome do cliente; o card com o número da carga":
+     pedidos agrupados por cliente (do "Gerenciar cargas" quando a carga está lá), número da carga no topo do cartão. */
+  function pedGrupos(peds,cliTxt){ const m=new Map(); (peds||[]).forEach(p=>{ const c=String(p.cli||'').trim()||'—'; if(!m.has(c)) m.set(c,[]); if(p.n&&!m.get(c).includes(String(p.n))) m.get(c).push(String(p.n)); });
+    if(!m.size&&cliTxt) m.set(cliTxt,[]); return [...m.entries()].map(([cli,ns])=>({cli,ns})); }
+  function pedCliDe(x){ const g=x&&x.carga?focG(x.carga):null, pl=pedList(x);
+    if(g&&g.peds&&g.peds.length){ const ps=g.peds.filter(p=>!pl.length||pl.includes(String(p.n))); if(ps.length) return pedGrupos(ps.concat(pl.filter(n=>!ps.some(p=>String(p.n)===n)).map(n=>({n,cli:''})))); }
+    const cs=String(x.cliente||'').split(' / ').map(t=>t.trim()).filter(Boolean);
+    if(cs.length<=1) return [{cli:cs[0]||'',ns:pl}];
+    return cs.map(c=>({cli:c,ns:[]})).concat(pl.length?[{cli:'—',ns:pl}]:[]); }
+  const pedChips=(ns,max)=>{ max=max||6; return ns.length?`<span class="agq-pds">${ns.slice(0,max).map(n=>`<span class="agq-pd">${esc(n)}</span>`).join('')}${ns.length>max?`<span class="agq-pd mais" title="${esc(ns.slice(max).join(', '))}">+${ns.length-max}</span>`:''}</span>`:''; };
+  function cardCarga(o){ const cid=[o.cid,o.uf].filter(Boolean).join('/'), rep=o.rep||'', gs=(o.grp||[]).filter(g=>g.cli&&g.cli!=='—'), ns=(o.grp||[]).flatMap(g=>g.ns);
+    const cls=gs.slice(0,2).map(g=>`<div class="agq-cli" title="${esc(g.cli+(g.ns.length?' · pedido'+(g.ns.length>1?'s ':' ')+g.ns.join(', '):''))}">${esc(g.cli)}</div>`).join('')||'<div class="agq-cli nl">cliente: não lido</div>';
+    return `<div class="agq-c agq-cc${o.tom?' '+o.tom:''}"><div class="agq-ch2"><span class="agq-cg${o.carga?'':' sem'}"><small>${o.carga?'Carga':''}</small>${esc(o.carga||'Sem carga')}</span>${o.selo||''}</div>
+      <div class="agq-clis">${cls}${gs.length>2?`<div class="agq-mais" title="${esc(gs.slice(2).map(g=>g.cli).join(' · '))}">+${gs.length-2} cliente${gs.length-2>1?'s':''}</div>`:''}</div>
+      ${ns.length?`<div class="agq-pl"><span class="agq-plr">${ns.length>1?ns.length+' pedidos':'Pedido'}</span>${pedChips(ns)}</div>`:''}
+      <div class="agq-l1">${esc(['Cidade/UF: '+(cid||'não lido'),'Rep.: '+(rep||'não lido')].join(' · '))}${o.info?' · '+esc(o.info):''}</div>
+      ${o.sol?`<div class="agq-sol">${esc(o.sol)}</div>`:''}<div class="agq-cf"><b>${esc(o.tot)}${o.kg?' · '+esc(fKg(o.kg)):''}</b>${o.selos||''}${o.bt||''}</div></div>`; }
+  function cardCargaAntigo(o){ const cid=[o.cid,o.uf].filter(Boolean).join('/'), rep=o.rep||'', l1=['Cidade/UF: '+(cid||'não lido'),'Rep.: '+(rep||'não lido')].join(' · ');
     return qCard({t:o.cli||'cliente: não lido',selo:o.selo,tom:o.tom,l1,l2:o.peds,
       pe:`${o.sol?`<div class="agq-sol">${esc(o.sol)}</div>`:''}<div class="agq-cf"><b>${esc(o.tot)}${o.kg?' · '+esc(fKg(o.kg)):''}</b>${o.selos||''}${o.bt||''}</div>`}); }
   function qCard(o){ return `<div class="agq-c${o.tom?' '+o.tom:''}"${o.act?` data-act="${o.act}" data-v="${esc(o.v)}" role="button" tabindex="0"`:''}><div class="agq-ch"><b>${esc(o.t)}</b>${o.selo||''}</div>${o.l1?`<div class="agq-l1">${esc(o.l1)}</div>`:''}${o.l2?`<div class="agq-l2">${esc(o.l2)}</div>`:''}${o.pe||''}</div>`; }
@@ -1028,11 +1047,11 @@
     A._kpi=nums;
     /* coluna 1 · para decidir */
     const c1=flF.map(o=>{ const ps=o.peds||[], cl=[...new Set(ps.map(p=>p.cli).filter(Boolean))], its=focItens(o), r=soma([{itens:its}]), j=focJunta(o), e=focEmp(o.emp), pn=ps.map(p=>p.n), si=solInfo(pn), ss=faltasDe({_id:'foc'+o.num,itens:its,status:'aguardando'});
-        return cardCarga({cli:cl.slice(0,2).join(' / ')+(cl.length>2?' +'+(cl.length-2):''),cid:(ps[0]||{}).cid||o.cid||'',uf:(ps[0]||{}).uf||o.uf||'',rep:(ps[0]||{}).rep||o.rep||(si&&si.rep)||'',selo:selo('do Focco','i'),
+        return cardCarga({carga:o.num,grp:pedGrupos(ps),info:e?'Empresa '+e.cod:'',cid:(ps[0]||{}).cid||o.cid||'',uf:(ps[0]||{}).uf||o.uf||'',rep:(ps[0]||{}).rep||o.rep||(si&&si.rep)||'',selo:selo('do Focco','i'),
           peds:[pn.length?(pn.length>1?'Pedidos '+pn.join(', '):'Pedido '+pn[0]):'',('Carga '+o.num),e?'Empresa '+e.cod:''].filter(Boolean).join(' · '),sol:solTxt(pn),tot:totDia(r),kg:r.kg||o.pl||0,
           selos:faltaSelo(ss)+pesoSelo(Object.assign({},r,{kg:r.kg||o.pl||0}))+freteSelo(focInfo(o.num))+naoEncSelo(focInfo(o.num))+parcialSelo(si,pn),bt:pode()?`<button type="button" class="btn agq-bt" data-act="ag-focag" data-v="${esc(o.num)}">${j?'Juntar e analisar':'Analisar'}</button>`:''}); })
       .concat(q(ag).sort((a,b)=>String(a.criadoEm||'').localeCompare(String(b.criadoEm||''))).map(x=>{ const r=soma([x]), ss=faltasDe(x), v=x.criadoEm&&(Date.now()-new Date(x.criadoEm).getTime())>3*864e5, pl=pedList(x), si=solInfo(pl);
-        return cardCarga({cli:x.cliente||'',cid:x.cidade||'',uf:x.uf||'',rep:x.rep||(si&&si.rep)||'',selo:selo('esperando data','w'),tom:v?'warn':'',
+        return cardCarga({carga:x.carga&&!x.semCarga?String(x.carga):'',grp:pedCliDe(x),info:[empTxt(x),v?'há mais de 3 dias':''].filter(Boolean).join(' · '),cli:x.cliente||'',cid:x.cidade||'',uf:x.uf||'',rep:x.rep||(si&&si.rep)||'',selo:selo('esperando data','w'),tom:v?'warn':'',
           peds:[pl.length?(pl.length>1?'Pedidos '+pl.join(', '):'Pedido '+pl[0]):'',x.carga?'Carga '+x.carga:'sem carga',empTxt(x),v?'há mais de 3 dias':''].filter(Boolean).join(' · '),sol:solTxt(pl),tot:totDia(r),kg:r.kg||0,
           selos:faltaSelo(ss)+pesoSelo(r)+freteSelo(focInfo(x.carga))+naoEncSelo(focInfo(x.carga))+parcialSelo(si,pl),bt:pode()?`<button type="button" class="btn sec agq-bt" data-act="ag-abrir" data-v="${esc(x._id)}">Analisar</button>`:''}); }));
     /* coluna 2 · agendados por dia, por carga */
@@ -1478,6 +1497,27 @@
   .agq-d small{font-size:12px;color:var(--muted)}.agq-d small.f{color:var(--crit);font-weight:600}.agq-d small.w{color:var(--warn);font-weight:600}.agq-bar{display:block;height:6px;border-radius:9px;background:color-mix(in srgb,var(--muted) 18%,transparent);overflow:hidden}.agq-bar i{display:block;height:100%;border-radius:9px;background:var(--teal)}.agq-d.ov .agq-bar i{background:var(--warn)}
   .agq{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}.agq-col{background:color-mix(in srgb,var(--muted) 10%,var(--ground));border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
   .agq-coh{display:flex;justify-content:space-between;font-size:12.5px;font-weight:700;letter-spacing:.03em;text-transform:uppercase}.agq-vz{color:var(--muted);font-size:13px;margin:4px 2px}
+  .agq-cc{gap:7px}
+  .agq-ch2{display:flex;align-items:center;justify-content:space-between;gap:8px}
+  .agq-cg{display:inline-flex;align-items:baseline;gap:6px;font-weight:700;font-size:15.5px;color:var(--teal-strong,var(--teal));font-variant-numeric:tabular-nums;letter-spacing:.01em;white-space:nowrap}
+  .agq-cg small{font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted)}
+  .agq-cg.sem{color:var(--muted);font-weight:600;font-size:13.5px}
+  .agq-clis{display:flex;flex-direction:column;gap:2px;min-width:0}
+  .agq-cli{font-weight:650;font-size:14px;line-height:1.3;color:var(--ink,inherit);overflow:hidden;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;word-break:break-word}
+  .agq-clis .agq-cli+.agq-cli{-webkit-line-clamp:1}
+  .agq-cli.nl{color:var(--muted);font-weight:500;font-style:italic}
+  .agq-mais{font-size:12px;color:var(--muted);font-weight:600}
+  .agq-pl{display:flex;align-items:flex-start;gap:8px;flex-wrap:wrap}
+  .agq-plr{font-size:11px;font-weight:700;letter-spacing:.05em;text-transform:uppercase;color:var(--muted);padding-top:3px;white-space:nowrap}
+  .agq-pds{display:inline-flex;flex-wrap:wrap;gap:4px;min-width:0}
+  .agq-pd{display:inline-block;padding:2px 7px;border-radius:6px;background:var(--surface-2,#F2F4F6);border:1px solid var(--line);font-size:12.5px;font-weight:600;font-variant-numeric:tabular-nums;line-height:1.35}
+  .agq-pd.mais{background:transparent;color:var(--muted)}
+  .agq-cc .agq-l1{font-size:12px}
+  .ag-jcab{border:1px solid var(--line);border-radius:12px;padding:6px 12px 8px;margin:0 0 12px;max-height:210px;overflow:auto;background:var(--surface-2,#F7F8FA)}
+  .ag-jcr{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;font-size:10.5px;font-weight:700;letter-spacing:.07em;text-transform:uppercase;color:var(--muted);padding:4px 0}
+  .ag-jcl{display:grid;grid-template-columns:minmax(0,1.1fr) minmax(0,1fr);gap:12px;align-items:center;padding:6px 0;border-top:1px solid var(--line)}
+  .ag-jcl b{font-weight:600;font-size:13.5px;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  @media (max-width:640px){.ag-jcr{display:none}.ag-jcl{grid-template-columns:1fr;gap:4px}}
   .agq-c{background:var(--surface);border-radius:12px;padding:11px 13px;display:flex;flex-direction:column;gap:5px;box-shadow:0 1px 2px rgba(20,63,84,.08),0 2px 8px rgba(20,63,84,.05);min-width:0}.agq-c[role=button]{cursor:pointer}.agq-c[role=button]:hover{box-shadow:0 0 0 1px var(--teal),0 2px 8px rgba(20,63,84,.08)}
   .agq-c.warn{box-shadow:inset 3px 0 0 var(--warn),0 1px 2px rgba(20,63,84,.08)}.agq-c.crit{box-shadow:inset 3px 0 0 var(--crit),0 1px 2px rgba(20,63,84,.08)}.agq-c.mn{gap:2px}
   .agq-ch{display:flex;justify-content:space-between;align-items:flex-start;gap:8px}.agq-ch b{font-size:14px}.agq-l1{font-size:13px;overflow-wrap:anywhere}.agq-l2{font-size:12px;color:var(--muted);overflow-wrap:anywhere}

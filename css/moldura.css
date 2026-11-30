@@ -15,9 +15,11 @@ body:not(.tv) .side .brand>img:not(.assin){content:url(../icons/logo-colafix-esc
 body:not(.tv) .side .brand .sep{background:rgba(255,255,255,.16)}
 body:not(.tv) .side .brand .nome{color:#9DB6C4}
 body:not(.tv) .side .modulo{font-size:10.5px;letter-spacing:.12em;color:#6F8D9E;margin-top:16px}
-/* item aberto: faixa suave e o tracinho do "V" */
+/* item aberto: faixa azul suave (29/11/2026: o verde destoava) */
 body:not(.tv) .side .navbtn{border-radius:10px}
-body:not(.tv) .side .navbtn[aria-current="page"]{background:linear-gradient(90deg,rgba(155,203,59,.20),rgba(155,203,59,.03))!important;color:#fff}
+body:not(.tv) .side .navbtn[aria-current="page"]{background:linear-gradient(90deg,rgba(63,176,232,.24),rgba(63,176,232,.04))!important;color:#fff}
+body:not(.tv) .side .navbtn[aria-current="page"]::before{background:#3FB0E8!important}
+body:not(.tv) .side .gxg-sub .gxg-si[aria-current="page"]{background:rgba(63,176,232,.16)!important}
 
 /* ---------- barra de cima ---------- */
 body:not(.tv) .top{background:var(--surface)!important;box-shadow:none!important;border-bottom:1px solid var(--md-line);
@@ -114,3 +116,4 @@ body:not(.tv) #view .av{background:color-mix(in srgb,var(--surface) 92%,var(--su
 body:not(.tv) #view .av.crit{background:color-mix(in srgb,var(--crit) 6%,var(--surface));border-color:color-mix(in srgb,var(--crit) 22%,var(--md-line,var(--line)));border-left-color:var(--crit)}
 body:not(.tv) #view .av.warn{background:color-mix(in srgb,var(--warn) 7%,var(--surface));border-color:color-mix(in srgb,var(--warn) 25%,var(--md-line,var(--line)));border-left-color:var(--warn)}
 body:not(.tv) #view .av.ok{background:color-mix(in srgb,var(--ok) 6%,var(--surface));border-color:color-mix(in srgb,var(--ok) 22%,var(--md-line,var(--line)));border-left-color:var(--ok)}
+body:not(.tv) .side .gxg-sub .gxg-si{height:auto;flex-shrink:0}

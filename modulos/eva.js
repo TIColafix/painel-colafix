@@ -19,7 +19,16 @@
   const vozLigada=()=>{ try{ return localStorage.getItem(LS)!=='0'; }catch(e){ return true; } };
   const cfg=()=>{ try{ return (P.S.cfg&&P.S.cfg.eva)||{}; }catch(e){ return {}; } };
   const SR=window.SpeechRecognition||window.webkitSpeechRecognition;
-  const SUG=['Como está a produção hoje?','Tem linha parada?','Chamados abertos','Cargas de amanhã','Nível dos silos','Ordens atrasadas'];
+  /* sugestões e assuntos só do que o login enxerga (29/11/2026) */
+  const SUG_T=[['Como está a produção hoje?',['programacao','prodpainel','gxprod','gxinicio'],'a produção'],['Tem linha parada?',['paradas','prodpainel','gxpar','gxinicio'],'as paradas'],
+    ['Chamados abertos',['manch','manpainel','gxch'],'os chamados'],['Cargas de amanhã',['agendamentos','bordo'],'as cargas'],['Nível dos silos',['geral','silos','silosver'],'os silos'],
+    ['Ordens atrasadas',['programacao','calendario'],''],['Quem faltou hoje?',['gxpres','rhpres'],'quem veio e quem faltou'],['Previsão de venda de um item',['anlest','anlcom'],'o estoque e a previsão de cada item'],
+    ['Férias vencendo',['rhferias'],''],['Fila do almoxarifado',['dbfila','diario'],'os ranchos']];
+  const okT=ts=>{ try{ return P.dono()||ts.some(t=>P.viewOk(t)); }catch(e){ return false; } };
+  function sugs(){ const xs=SUG_T.filter(x=>okT(x[1])).map(x=>x[0]); if(xs.length<6){ const g=[...GUIA.matchAll(/^### ([^{\n]+)\{([^}]+)\}/gm)].filter(m=>okT(m[2].split('|'))).map(m=>'Como funciona '+m[1].trim().replace(/^RH · /,'')+'?'); xs.push(...g.slice(0,6-xs.length)); }
+    if(!xs.length) xs.push('Como funciona o modo treinamento?'); return xs.slice(0,6); }
+  function assuntos(){ const a=SUG_T.filter(x=>x[2]&&okT(x[1])).map(x=>x[2]); const f=a.length>1?a.slice(0,-1).join(', ')+' e '+a[a.length-1]:a[0]||''; return f?'Posso dizer como estão '+f+', e':'Posso'; }
+  const SUG={map:f=>sugs().map(f)};
 
   /* ---------- onde a EVA não aparece ---------- */
   function pode(){ const S=P.S, b=document.body; if(!S||!S.uid||!S.acs) return false; if(cfg().desligada||E.fechadaSessao) return false;
@@ -34,11 +43,19 @@
   /* ---------- voz ---------- */
   let vozEscolhida=null;
   function voz(){ if(vozEscolhida) return vozEscolhida; const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[]; const pt=vs.filter(v=>/^pt(-|_)BR/i.test(v.lang)||/portugu/i.test(v.name));
-    const fem=['Francisca','Thalita','Luciana','Maria','Vitoria','Google português do Brasil','Fernanda','Raquel','Leila'];
-    vozEscolhida=fem.map(n=>pt.find(v=>v.name.includes(n))).find(Boolean)||pt[0]||null; return vozEscolhida; }
+    let esc0=''; try{ esc0=localStorage.getItem('colafix.eva.vozNome')||''; }catch(e){} const fixa=esc0&&pt.find(v=>v.name===esc0); if(fixa) return (vozEscolhida=fixa);
+    /* as naturais (Edge: "Online (Natural)") e a do Google soam como gente; a "Microsoft Maria" do Windows é a robótica: fica por último */
+    const nota=v=>{ const n=v.name; return (/natural|neural|online/i.test(n)?100:0)+(/google/i.test(n)?60:0)+(/francisca|thalita|luciana|vit[oó]ria|fernanda|raquel|leila|camila|brenda|elza|giovanna|yara|manuela/i.test(n)?25:0)+(/^pt-BR$/i.test(v.lang)?5:0)-(/maria|daniel|desktop/i.test(n)?40:0)-(v.localService===false?0:2); };
+    vozEscolhida=pt.slice().sort((a,b)=>nota(b)-nota(a))[0]||null; return vozEscolhida; }
+  function vozes(){ const vs=(window.speechSynthesis&&speechSynthesis.getVoices())||[]; return vs.filter(v=>/^pt(-|_)BR/i.test(v.lang)||/portugu/i.test(v.name)); }
+  /* texto para falar: sem símbolos e abreviações que a voz lê de um jeito estranho */
+  function praFalar(t){ return String(t).replace(/\s+·\s+/g,'. ').replace(/×/g,' por ').replace(/\bsc\b/gi,'sacos').replace(/\bpal\./gi,'paletes').replace(/\bt\b(?=[\s.,;]|$)/g,'toneladas').replace(/\bmin\b/g,'minutos').replace(/\bh\b(?=[\s.,;]|$)/g,'horas').replace(/(\d)\.(\d{3})\b/g,'$1$2').replace(/[()]/g,', ').replace(/\s*[—–]\s*/g,', ').replace(/\s{2,}/g,' ').trim(); }
   if(window.speechSynthesis) try{ speechSynthesis.onvoiceschanged=()=>{ vozEscolhida=null; }; }catch(e){}
-  function falar(txt){ if(!vozLigada()||!window.speechSynthesis||!txt) return; try{ speechSynthesis.cancel(); const u=new SpeechSynthesisUtterance(String(txt).replace(/\s+·\s+/g,'. ').slice(0,600)); u.lang='pt-BR'; const v=voz(); if(v) u.voice=v; u.rate=1.03;
-    u.onstart=()=>{ E.falando=true; marca(); }; u.onend=u.onerror=()=>{ E.falando=false; marca(); }; speechSynthesis.speak(u); }catch(e){} }
+  function falar(txt){ if(!vozLigada()||!window.speechSynthesis||!txt) return; try{ speechSynthesis.cancel();
+    /* uma frase por vez: soa mais natural e o Chrome não corta falas longas */
+    const fr=(praFalar(txt).slice(0,700).match(/[^.!?;]+[.!?;]*/g)||[]).map(x=>x.trim()).filter(Boolean); if(!fr.length) return; const v=voz();
+    fr.forEach((f,i)=>{ const u=new SpeechSynthesisUtterance(f); u.lang='pt-BR'; if(v) u.voice=v; u.rate=v&&/natural|online|google/i.test(v.name)?1:0.95; u.pitch=1.05;
+      if(i===0) u.onstart=()=>{ E.falando=true; marca(); }; if(i===fr.length-1) u.onend=()=>{ E.falando=false; marca(); }; u.onerror=()=>{ E.falando=false; marca(); }; speechSynthesis.speak(u); }); }catch(e){} }
   function calar(){ try{ window.speechSynthesis&&speechSynthesis.cancel(); }catch(e){} E.falando=false; }
 
   /* ---------- ouvir ---------- */
@@ -216,6 +233,7 @@ Colafix: fabricante de materiais de construção em Cachoeirinha/RS (argamassas,
   async function perguntar(q,origem){ q=String(q||'').trim(); if(!q) return;
     if(ENCERRAR.test(N(q))){ E.msgs=[]; falar('Certo, encerrado. Continuo por aqui; é só me chamar pelo nome.'); setTimeout(fechar,50); return; }
     E.msgs.push({eu:true,txt:q}); E.msgs=E.msgs.slice(-14); E.pensando=true; desenha();
+    if(/de um item$/i.test(q.replace(/[?!.]/g,'').trim())){ E.pensando=false; const r={t:'Qual item?',s:'Escreva o código, por exemplo: "previsão de venda do AC0005" ou "estoque do IP0001".',c:'neu'}; E.msgs.push({r}); desenha(); falar(r.t+' '+r.s); setTimeout(()=>{ const i=document.getElementById('eva-q'); if(i){ i.value='previsão de venda do '; i.focus(); } },50); return; }
     await carregaK();
     const intento=INTENCAO.test(N(q)); let r=null;
     if(intento) r=buscaK(q);
@@ -280,10 +298,10 @@ Colafix: fabricante de materiais de construção em Cachoeirinha/RS (argamassas,
         ${podeEnsinar()?`<button type="button" class="eva-ib" data-eva="ensinar" title="Ensinar a EVA (equipe, processos e produtos)" aria-label="Ensinar a EVA">${svg('livro')}</button>`:''}
         <button type="button" class="eva-ib" data-eva="voz" aria-pressed="${vz}" title="${vz?'Desligar a voz':'Ligar a voz'}" aria-label="${vz?'Desligar a voz':'Ligar a voz'}">${svg(vz?'som':'mudo')}</button>
         <button type="button" class="eva-ib" data-eva="fechar" title="Fechar" aria-label="Fechar">${svg('x')}</button></div>
-      <div class="eva-c" id="eva-c" aria-live="polite">${E.msgs.length?E.msgs.map(m=>m.eu?`<div class="eva-eu">${esc(m.txt)}</div>`:`<div class="eva-lin"><img class="eva-mini" src="icons/eva-rosto-p.webp" alt="">${respHtml(m.r)}</div>`).join(''):`<div class="eva-oi">${rosto('g')}</div><div class="eva-r neu"><b class="eva-rt">${esc(saud()+(nome()?', '+nome():''))}. Eu sou a EVA.</b><p class="eva-rs">Sou a assistente do painel da Colafix. Posso dizer como está a produção, as paradas, os chamados, as cargas, os silos e o estoque, e explicar os processos e os produtos da empresa. Toque no microfone e fale, ou escreva. Em que posso ajudar?</p><div class="eva-sug">${SUG.map(s=>`<button type="button" data-eva="sug" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`}
+      <div class="eva-c" id="eva-c" aria-live="polite">${E.msgs.length?E.msgs.map(m=>m.eu?`<div class="eva-eu">${esc(m.txt)}</div>`:`<div class="eva-lin"><img class="eva-mini" src="icons/eva-rosto-p.webp" alt="">${respHtml(m.r)}</div>`).join(''):`<div class="eva-oi">${rosto('g')}</div><div class="eva-r neu"><b class="eva-rt">${esc(saud()+(nome()?', '+nome():''))}. Eu sou a EVA.</b><p class="eva-rs">Sou a assistente do painel da Colafix. ${esc(assuntos())} explicar como usar as telas do seu login, os processos e os produtos da empresa. Toque no microfone e fale, ou escreva. Em que posso ajudar?</p><div class="eva-sug">${SUG.map(s=>`<button type="button" data-eva="sug" data-v="${esc(s)}">${esc(s)}</button>`).join('')}</div></div>`}
         ${E.pensando?'<div class="eva-pen"><i></i><i></i><i></i></div>':''}</div>
       <form class="eva-f" data-eva-form><button type="button" class="eva-mic${E.ouvindo?' on':''}" data-eva="mic" aria-pressed="${E.ouvindo}" aria-label="${E.ouvindo?'Parar de ouvir':'Falar com a EVA'}" title="${SR?'Falar':'Este navegador não ouve pela voz'}"${SR?'':' disabled'}>${svg('mic',20)}</button>
-        <input id="eva-q" type="text" autocomplete="off" placeholder="Pergunte para a EVA…" aria-label="Pergunta para a EVA"><button type="submit" class="eva-env" aria-label="Enviar">${svg('env')}</button></form>`; }
+        <input id="eva-q" type="text" autocomplete="off" placeholder="Pergunte para a EVA…" aria-label="Pergunta para a EVA"><button type="submit" class="eva-env" aria-label="Enviar">${svg('env')}</button></form>${vz&&vozes().length>1?`<label class="eva-vz">Voz <select data-eva-voz aria-label="Escolher a voz da EVA">${vozes().map(v=>`<option value="${esc(v.name)}"${voz()&&voz().name===v.name?' selected':''}>${esc(v.name.replace(/^Microsoft\s+/,'').replace(/\s*-\s*Portuguese.*$/i,'').replace(/\(Brazil\)/i,''))}</option>`).join('')}</select></label>`:''}`; }
   function garante(){ let b=document.getElementById('eva-bt'), p=document.getElementById('eva-p');
     if(!pode()){ if(b) b.hidden=true; if(p) p.hidden=true; return null; }
     if(!b){ b=document.createElement('button'); b.id='eva-bt'; b.type='button'; b.dataset.eva='abrir'; b.setAttribute('aria-label','Falar com a EVA, assistente do painel'); b.title='EVA · assistente do painel'; b.innerHTML=rosto('bt')+'<span class="eva-btn"><span class="eva-marca">EVA</span></span>'; document.body.appendChild(b); }
@@ -295,12 +313,13 @@ Colafix: fabricante de materiais de construção em Cachoeirinha/RS (argamassas,
   function marca(){ const p=document.getElementById('eva-p'); if(!p||p.hidden) return; const s=p.querySelector('.eva-h small'); if(s) s.textContent=E.ouvindo?'Ouvindo… fale agora':E.pensando?'Pensando…':E.falando?'Falando…':'Assistente do painel';
     const m=p.querySelector('.eva-mic'); if(m){ m.classList.toggle('on',E.ouvindo); m.setAttribute('aria-pressed',String(E.ouvindo)); } }
   /* ao abrir, ela se apresenta (uma vez por sessão); depois só pergunta em que pode ajudar */
-  const APRES=()=>`${saud()}${nome()?', '+nome():''}. Eu sou a EVA, a assistente do painel da Colafix. Posso dizer como está a produção, as paradas, os chamados, as cargas, os silos e o estoque, e explicar os processos e os produtos da empresa. Em que posso ajudar?`;
+  const APRES=()=>`${saud()}${nome()?', '+nome():''}. Eu sou a EVA, a assistente do painel da Colafix. ${assuntos()} explicar como usar as telas do seu login. Em que posso ajudar?`;
   function jaApres(){ try{ return sessionStorage.getItem('colafix.eva.apres')==='1'; }catch(e){ return E.saudou; } }
   function abrir(){ E.ab=true; desenha(); if(!E.saudou){ E.saudou=true; const pri=!jaApres(); try{ sessionStorage.setItem('colafix.eva.apres','1'); }catch(e){}
       falar(pri?APRES():saud()+(nome()?', '+nome():'')+'. Em que posso ajudar?'); } }
   function fechar(){ E.ab=false; calar(); try{ E.rec&&E.rec.stop(); }catch(e){} garante(); }
 
+  document.addEventListener('change',ev=>{ const t=ev.target; if(!t||!t.matches||!t.matches('[data-eva-voz]')) return; try{ localStorage.setItem('colafix.eva.vozNome',t.value); }catch(e){} vozEscolhida=null; falar('Oi! Esta é a minha voz agora.'); });
   document.addEventListener('click',ev=>{ const t=ev.target.closest('[data-eva]'); if(!t) return; const a=t.dataset.eva;
     if(a==='abrir') return abrir(); if(a==='fechar') return fechar(); if(a==='mic') return ouvir();
     if(a==='voz'){ try{ localStorage.setItem(LS,vozLigada()?'0':'1'); }catch(e){} if(!vozLigada()) calar(); return desenha(); }
@@ -342,7 +361,8 @@ Colafix: fabricante de materiais de construção em Cachoeirinha/RS (argamassas,
   .eva-r{align-self:flex-start;max-width:94%;background:var(--surface);border:1px solid var(--line);border-radius:14px 14px 14px 4px;padding:10px 12px;font-size:13.5px;box-shadow:0 1px 2px rgba(15,47,64,.05)}
   .eva-r.ok{border-left:3px solid var(--ok)}.eva-r.warn{border-left:3px solid var(--warn)}.eva-r.crit{border-left:3px solid var(--crit)}
   .eva-rt{display:block;font-weight:600}.eva-rv{font-size:24px;font-weight:300;letter-spacing:-.02em;margin-top:2px}.eva-rs{margin:4px 0 0;color:var(--muted)}
-  .eva-tb{width:100%;border-collapse:collapse;margin-top:8px;font-size:12.5px}.eva-tb td{padding:5px 4px;border-top:1px solid var(--line)}.eva-tb td:last-child{text-align:right;white-space:nowrap}
+  .eva-c{overflow-x:hidden}.eva-r{min-width:0;overflow-wrap:anywhere}.eva-lin{min-width:0}.eva-vz{display:flex;align-items:center;gap:8px;padding:0 14px 10px;font-size:12px;color:var(--muted)}.eva-vz select{flex:1;min-width:0;font:inherit;font-size:12px;padding:4px 6px;border:1px solid var(--line);border-radius:8px;background:var(--surface);color:var(--ink)}
+  .eva-tb{width:100%;table-layout:fixed;border-collapse:collapse;margin-top:8px;font-size:12.5px}.eva-tb td{padding:5px 4px;border-top:1px solid var(--line)}.eva-tb td{overflow-wrap:anywhere;vertical-align:top}.eva-tb td:last-child:not(:first-child){text-align:right;white-space:nowrap}.eva-tb td:only-child{text-align:left;white-space:normal}
   .eva-mais{color:var(--muted);font-size:12px}
   .eva-go{margin-top:8px;border:1px solid var(--line);background:var(--surface);color:var(--teal-strong,#143F54);border-radius:9px;padding:6px 10px;font:500 13px Archivo,system-ui;cursor:pointer}
   .eva-sug{display:flex;flex-wrap:wrap;gap:6px;margin-top:8px}.eva-sug button{border:1px solid var(--line);background:var(--surface-2,#F6F8FA);color:var(--ink);border-radius:99px;padding:5px 10px;font:12.5px Archivo,system-ui;cursor:pointer}
@@ -366,6 +386,13 @@ Colafix: fabricante de materiais de construção em Cachoeirinha/RS (argamassas,
   @media (max-width:860px){#eva-bt{bottom:86px;right:14px;width:56px;height:56px}#eva-bt .eva-rosto{width:48px;height:46px}#eva-p{right:12px;bottom:78px;height:min(560px,calc(100vh - 150px))}}
   @media (prefers-reduced-motion:reduce){.eva-mic.on,.eva-pen i{animation:none}}
   @media print{#eva-bt,#eva-p{display:none!important}}
-  </style>`);
+  
+  /* botão discreto (29/11/2026, "menos chamativo, ela tem que ser útil"): menor, sem a etiqueta, claro até passar o mouse */
+  #eva-bt{width:46px!important;height:46px!important;background:var(--surface)!important;border:1px solid var(--line)!important;box-shadow:0 2px 8px rgba(15,47,64,.12)!important;opacity:.78;transition:opacity .15s,transform .15s}
+  #eva-bt:hover,#eva-bt:focus-visible{opacity:1}
+  #eva-bt .eva-rosto{width:40px!important;height:38px!important;margin:3px auto 0!important}
+  #eva-bt .eva-btn{display:none!important}
+  #eva-bt.vigia::after{animation:none!important;width:8px;height:8px;top:2px;right:2px}
+</style>`);
   P.eva={perguntar,abrir,fechar,_E:E,_local:local,_busca:q=>buscaK(q)};
 })();

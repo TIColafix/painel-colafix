@@ -974,7 +974,7 @@
     const atr=agd.filter(x=>x.data<h), velhos=ag.filter(x=>x.criadoEm&&(Date.now()-new Date(x.criadoEm).getTime())>3*864e5);
     const car=fE(A.fechados).filter(x=>x.status==='carregado'), can=fE(A.fechados).filter(x=>x.status==='cancelado');
     const eo=empOpcoes(); if(A.emp&&!eo.includes(A.emp)) A.emp='';
-    const head=`<div class="head ag-head"><div><div class="eyebrow">EXPEDIÇÃO · ${esc(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}).toUpperCase())}</div><h1>Agendamentos</h1><div class="sub">A carga montada no Focco chega sozinha. Decida o dia, confirme e acompanhe até carregar.</div>
+    const head=`<div class="head ag-head"><div><div class="eyebrow">EXPEDIÇÃO · ${esc(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}).toUpperCase())}</div><h1 title="A carga montada no Focco chega sozinha. Decida o dia, confirme e acompanhe até carregar.">Agendamentos</h1>
         <div class="ag-hl">${roboHtml()}${ag.length||atr.length?`<span class="ag-alt">${ag.length?`<button type="button" class="ag-al1 warn" data-act="ag-aba" data-v="aguardando">${ag.length} esperando data${velhos.length?' ('+velhos.length+' há mais de 3 dias)':''}</button>`:''}${atr.length?`<button type="button" class="ag-al1 crit" data-act="ag-aba" data-v="agendado">${atr.length} com a data passada</button>`:''}</span>`:''}</div></div>
       <div class="ag-acts ag-acts2">${pode()?`<button type="button" class="btn sec ag-hb" data-act="ag-analise" title="O que produzir, cargas sem material e o que já dá para agendar, com o saldo mais novo">Análise</button><button type="button" class="btn sec ag-hb" data-act="ag-ajustes" title="Limite de paletes por dia, veículos, sábado, telefones">Ajustes</button>
         <span class="ag-impl"><label class="lnk">Importar PDF<input type="file" id="ag-file" accept=".pdf,application/pdf" multiple hidden></label> · <button type="button" class="lnk" data-act="ag-colar">colar texto</button></span>`:''}</div></div>
@@ -1539,7 +1539,23 @@
   function clienteDir(q){ const ps=norm(q).split(/\s+/).filter(w=>w.length>1); if(!ps.length) return []; return A.abertos.filter(x=>{ const t=norm(x.cliente); return ps.every(p=>t.includes(p)); }).map(infoDe); }
   function materialDir(q){ return compDados(q,A.abertos).slice(0,6).map(o=>{ const sd=saldoTotal(o.cod); return {cod:o.cod,desc:o.desc,un:o.un,pp:o.pp,ag:o.ag,es:o.es,fat:o.fat,dias:o.dias,ped:o.ids.size,estoque:sd.fonte?sd.q:null,sobra:sd.fonte?sd.q-o.ag:null}; }); }
   P.agendResumo={ resumo:resumoDir, pedido:pedidoDir, cliente:clienteDir, material:materialDir, lido:()=>!!A.lido.a };
+  /* 29/11/2026 (faturamento): Solicitações e Calendário na lateral, como as telas do Diário de bordo; as abas de cima somem no computador */
+  const AG_SIDE=[['agendamentos','Agendamentos'],['agsol','Solicitações'],['agcal','Calendário']];
+  function agSide(){ try{ const nl=document.getElementById('navlist'); if(!nl) return; const old=nl.querySelector('.ag-lat'); const b=nl.querySelector('[data-mod="agend"]');
+      const vs=AG_SIDE.filter(([v])=>P.viewOk(v)), quer=!!b&&vs.length>1; document.body.classList.toggle('ag-side-on',quer);
+      if(!quer){ if(old) old.remove(); return; }
+      const h=vs.map(([v,n])=>`<button class="navbtn gxg-si" data-go="${v}"${P.S.view===v?' aria-current="page"':''}><span>${esc(n)}</span></button>`).join('');
+      if(old&&old.previousElementSibling===b&&old.__h===h) return; if(old) old.remove(); b.insertAdjacentHTML('afterend',`<div class="gxg-sub ag-lat">${h}</div>`); const nv=b.nextElementSibling; if(nv) nv.__h=h; }catch(e){ console.warn('[agend] lateral',e); } }
+  { let _t=0; const ag=()=>{ if(_t) return; _t=setTimeout(()=>{ _t=0; const nl=document.getElementById('navlist'); if(!nl) return; const sub=nl.querySelector('.ag-lat');
+      const ok=sub&&[...sub.querySelectorAll('[data-go]')].every(x=>(x.getAttribute('aria-current')==='page')===(x.dataset.go===P.S.view)); if(!ok||!nl.querySelector('[data-mod="agend"]')!==!sub) agSide(); },0); };
+    const liga=()=>{ const nl=document.getElementById('navlist'); if(!nl||!window.MutationObserver){ setTimeout(liga,500); return; } new MutationObserver(ag).observe(nl,{childList:true}); ag(); };
+    liga(); window.__agSide=ag;
+    document.head.insertAdjacentHTML('beforeend','<style id="ag-side-css">@media (min-width:901px){body.ag-side-on nav.tabs[aria-label="Agendamentos"]{display:none}}'
+      +'body:not(.tv) #view .ag-head{margin-bottom:10px;align-items:center}body:not(.tv) #view .ag-head h1{font-size:22px;margin:2px 0 0}body:not(.tv) #view .ag-head .ag-hl{margin-top:4px}'
+      +'body:not(.tv) #view .ag-sn2{padding:8px 12px!important;margin:0 0 12px!important;font-size:13.5px}body:not(.tv) #view .ag-sn2 .btn{min-height:34px;padding:6px 14px}'
+      +'body:not(.tv) #view .ag-kpis{margin-bottom:12px}body:not(.tv) #view .ag-kpi{padding:10px 14px!important}</style>'); }
+  const comAgSide=f=>function(){ const h=f.apply(this,arguments); try{ window.__agSide&&window.__agSide(); }catch(e){} return h; };
   P.registrarModulo({ id:'agend', nome:'Agendamentos', ic:'agendar',
-    telas:{ agendamentos:{ nome:'Agendamentos', mob:'Agendar', render:vTela }, agsol:{ nome:'Solicitações dos representantes', mob:'Solicitações', render:()=>P.bordoSol?P.bordoSol():'<section class="card"><div class="empty">Carregando…</div></section>' }, agcal:{ nome:'Calendário', mob:'Calendário', render:vCal } },
+    telas:{ agendamentos:{ nome:'Agendamentos', mob:'Agendar', render:comAgSide(vTela) }, agsol:{ nome:'Solicitações dos representantes', mob:'Solicitações', render:comAgSide(()=>P.bordoSol?P.bordoSol():'<section class="card"><div class="empty">Carregando…</div></section>') }, agcal:{ nome:'Calendário', mob:'Calendário', render:comAgSide(vCal) } },
     iniciar:carregar });
 })();

@@ -235,7 +235,23 @@ function drRespPecas(){ const P=drPecas(); const xs=(S.pedpecas||[]).filter(p=>!
   return drAns('Pedidos de peça',P.n+' em aberto',P.comp+' no compras; '+P.novos+' novo'+(P.novos!==1?'s':'')+' sem resposta'+(P.urg?'; '+P.urg+' urgente'+(P.urg!==1?'s':''):'')+'.',{c:P.urg?'warn':'neu',rows:xs.map(p=>[(typeof ppcItens==='function'?ppcItens(p).map(i=>i.t).join(' · '):p.t||'').slice(0,60),p.porNome||'',(({enviado:'Novo',visto:'Visto',comprar:'Vai comprar',comprado:'Comprado'})[p.status||'enviado'])||p.status||'']),go:'gxpec',goTxt:'Abrir pedidos de peça'}); }
 function drRespComercial(){ const F=drComercial(); if(!F) return drAns('Produção × Comercial','—','Os dados do comercial deste mês ainda não carregaram.',{c:'neu',go:'anlcom',goTxt:'Abrir Produção × Comercial'});
   return drAns('Produção × Comercial',gxMesTxt(hojeStr().slice(0,7)),F.f3,{c:'neu',rows:[[F.f1],[F.f2],[F.f4]],go:'anlcom',goTxt:'Abrir Produção × Comercial'}); }
+/* 29/11/2026: pergunta sobre um item pelo código (ex.: "previsão de venda do IP0001", "estoque do AC0005") */
+function drRespItem(n){ const m=n.match(/\b([a-z]{2,3})\s?(\d{3,5})\b/); if(!m) return null; const B=S.anl&&S.anl.base; const IL=(B&&B.itens&&B.itens.l)||{};
+  const cand=(m[1]+m[2]).toUpperCase(); const c=IL[cand]?cand:Object.keys(IL).find(k=>k.replace(/\s/g,'').toUpperCase()===cand)||(itemDe&&itemDe(cand)?cand:null); if(!c) return null;
+  const it=IL[c]||{}, desc=it.d||((itemDe(c)||{}).descricao)||'', cur=hojeStr().slice(0,7);
+  let pr=[], e=null; try{ pr=anlPrevRows(anlDados()).filter(y=>y.c===c); }catch(x){} try{ e=anlEstRows(anlDados()).find(y=>y.c===c)||null; }catch(x){}
+  const pm=pr.find(y=>y.cp===cur), prox=pr.filter(y=>y.cp>cur&&y.prev>0).slice(0,2), nM=cp=>{ const [a,b]=cp.split('-'); return ['jan','fev','mar','abr','mai','jun','jul','ago','set','out','nov','dez'][+b-1]+'/'+a.slice(2); };
+  const est=e?e.tot:(+it.a3||0)+(+it.a30||0), rows=[];
+  if(pm){ rows.push(['Previsão de venda ('+nM(cur)+')',gxN(pm.prev)]); rows.push(['Faturado no mês',gxN(pm.fat||0)+(pm.prev>0?' ('+Math.round((pm.fat||0)/pm.prev*100)+'%)':'')]); if(pm.sf!=null) rows.push(['Falta faturar',gxN(Math.max(0,pm.sf))]); rows.push(['Produzido no mês',gxN(pm.prod||0)]); if(pm.ei!=null) rows.push(['Estoque no dia 1º',gxN(pm.ei)]); }
+  else rows.push(['Previsão de venda ('+nM(cur)+')','sem previsão']);
+  prox.forEach(y=>rows.push(['Previsão '+nM(y.cp),gxN(y.prev)]));
+  rows.push(['Estoque hoje (Almox 3 + 30)',gxN(est)]); if(e&&e.dc) rows.push(['Pedidos em carteira',gxN(e.dc)]); if(e&&e.cob!=null&&isFinite(e.cob)&&e.cob<999) rows.push(['Estoque cobre',(Math.round(e.cob*10)/10).toString().replace('.',',')+' dias']); if(e&&e.sit) rows.push(['Situação',({ZERADO:'Zerado',ABAIXO:'Abaixo do estoque de segurança',OK:'Em dia'}[e.sit]||String(e.sit))+(e.risco&&ANL_RISCO[e.risco]&&e.risco!=='OK'?' · risco '+ANL_RISCO[e.risco].t.toLowerCase():'')]);
+  const pergPrev=/previs|vend|fatur/.test(n), un=(it.um||'sc').toLowerCase();
+  const v=pergPrev?(pm?gxN(pm.prev)+' '+un:'sem previsão'):gxN(est)+' '+un;
+  const s=pergPrev?(pm?'Previsão de venda de '+nM(cur)+'. Faturado até agora: '+gxN(pm.fat||0)+'; estoque hoje: '+gxN(est)+'.':'Este item não tem previsão do comercial em '+nM(cur)+'. Estoque hoje: '+gxN(est)+'.'):'Estoque das duas empresas.'+(pm?' Previsão do mês: '+gxN(pm.prev)+'; faturado: '+gxN(pm.fat||0)+'.':'');
+  return drAns(c+' · '+desc,v,s,{c:e&&(e.sit==='ZERADO'||/CRITICO|URGENTE/.test(e.risco||''))?'crit':e&&e.sit==='ABAIXO'?'warn':'ok',rows,go:'anlest',goTxt:'Abrir O que precisa produzir'}); }
 function drResponder(q){ const n=drN(q).trim(); if(!n) return null; const has=(...ws)=>ws.some(w=>n.includes(w)), per=drPer(n);
+  if(/previs|vend|fatur|produzi|carteira|cobre/.test(n)){ const ri=drRespItem(n); if(ri) return ri; }
   const num=(n.match(/\b\d{4,7}\b/)||[])[0]; if(num&&!drDataDe(n)){ const r=drRespNumero(num); if(r) return r; }
   const lm=n.match(/linha\s*(\d+)/); if(lm){ const l=linhasOrd().find(x=>drN(x).replace(/\s+/g,'')==='linha'+lm[1]); if(l) return drLinha(l,per); }
   for(const l of linhasOrd()){ const k=drN(l); if(!/^linha\s*\d/.test(k)&&k.length>3&&n.includes(k)) return drLinha(l,per); }
@@ -262,6 +278,7 @@ function drResponder(q){ const n=drN(q).trim(); if(!n) return null; const has=(.
   const nm=drNomeNa(q); if(typeof nm==='string') return drRespPessoa(nm); if(Array.isArray(nm)) return drAns('Achei mais de uma pessoa',String(nm.length),'Toque no nome para ver.',{c:'neu',pessoas:nm});
   if(/[a-z]{1,4}\d{2,}/.test(n)||has('argamassa','rejunte','fixcol','ac1','ac2','ac3')){ const r=drRespMaterial(q); if(r) return r; }
   if(per.k!=='hoje') return drProducao(per);
+  { const ri=drRespItem(n); if(ri) return ri; }
   return drAns('Não entendi a pergunta','','Tente uma destas, ou escreva com outras palavras: produção, linha 2, paradas, chamados, quem faltou, um nome, cargas de amanhã, pedido 146459, estoque de AC3, hora extra, segurança, plano de ação.',{naoEntendi:true,c:'neu'}); }
 function drPergunta(q){ q=String(q||'').trim(); S.dr.q=q; let r=null; try{ r=drResponder(q); }catch(e){ console.warn('[diretor] pergunta',e); r=drAns('Não consegui responder','','Algum dado ainda está carregando. Tente de novo em alguns segundos.',{c:'neu',naoEntendi:true}); }
   S.dr.r=r; if(q&&r) S.dr.hist=[{q,t:r.t,v:r.v}].concat(S.dr.hist.filter(x=>x.q!==q)).slice(0,5);

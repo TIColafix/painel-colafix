@@ -135,6 +135,7 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
   async function saida(){ const c=carDe(C.sel); if(!c||C.salv) return; if(abertaDe(c.id)){ msg('warn','Este carro já está fora. Registre a volta.'); return; }
     const m=motDe(C.f.mot), km=kmNum(C.f.km), esp=ultKm(c);
     if(!m){ campoErro('cv-mot','Escolha o motorista.'); return; } if(m.ok===false){ campoErro('cv-mot','Este motorista está bloqueado.'); return; }
+    if(motTemApp(m)&&!C.testeAntigo){ campoErro('cv-mot',m.nome+' usa o painel no celular: ele faz o checklist e pede a saída por lá. O pedido aparece aqui em "Para a portaria" e você libera quando o checklist estiver completo.'); return; }
     if(!Number.isFinite(km)||km<=0){ campoErro('cv-km','Digite o km do painel do carro.'); return; }
     if(km<esp){ campoErro('cv-km','O km não pode ser menor que o último registrado ('+fK(esp)+' km).'); return; }
     if(km!==esp&&!C.f.conf){ C.f.conf=true; P.render(); return; }
@@ -145,7 +146,7 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
       if(m.uid) avisaMot(m,'Confirme a saída com o '+plT(c.placa)+(c.frota?' (Frota '+c.frota+')':''),'A portaria registrou a sua saída com '+fK(km)+' km às '+hm(agora)+'. Abra o painel e confirme.');
       C.fora=C.fora.concat([Object.assign({_id:id},doc)]); C.sel=null; msg('ok','Saída registrada: '+plT(c.placa)+' com '+m.nome+' · '+fK(km)+' km.'+(outro?' Atenção: '+m.nome+' já estava com o '+plT(outro.placa)+'.':''),{tipo:'saida',placa:c.placa,frota:c.frota||'',mod:c.modelo||'',mot:m.nome,km,hora:hm(agora),aceite:m.uid?m.nome.split(' ')[0]:'',alerta:outro?m.nome+' já estava com o '+plT(outro.placa)+'.':(km!==esp?fK(km-esp)+' km sem registro desde a última viagem.':'')}); }
     catch(e){ P.erro(e); } finally{ C.salv=false; P.render(); } }
-  async function volta(){ const c=carDe(C.sel), a=c&&abertaDe(c.id); if(!a||C.salv) return; const km=kmNum(C.f.km);
+  async function volta(){ const c=carDe(C.sel), a=c&&abertaDe(c.id); if(!a||C.salv) return; if(a.motUid&&!adm()&&!C.testeAntigo){ msg('warn',a.motNome+' entrega o carro pelo celular (km, foto do painel e checklist). Quando ele entregar, aparece em "Para a portaria" para você receber.'); return; } const km=kmNum(C.f.km);
     if(!Number.isFinite(km)||km<=0){ campoErro('cv-km','Digite o km do painel do carro.'); return; }
     if(km<+a.kmS){ campoErro('cv-km','O km da volta não pode ser menor que o da saída ('+fK(a.kmS)+' km).'); return; }
     if(km-a.kmS>1500&&!C.f.conf){ C.f.conf=true; P.render(); return; }
@@ -232,7 +233,11 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
   /* ---------- pedidos do celular do vendedor (27/11): a portaria só libera a saída e recebe o carro ---------- */
   function miniFoto(id,alt){ if(!id) return '<span class="cv-pfz">sem foto do painel</span>'; const d=C.fotos[id]; if(d===undefined) fotoDe(id);
     return `<button type="button" class="cv-pf" data-act="cv-foto" data-v="${esc(id)}" aria-label="${esc(alt)} (ampliar)">${d?`<img src="${d}" alt="">`:'<span>carregando…</span>'}<small>${esc(alt)}</small></button>`; }
-  const sn=(b,sim,nao,ruimSe)=>`<span class="cv-pi ${b===ruimSe?'warn':'ok'}">${b?sim:nao}</span>`;
+  const sn=(b,sim,nao,ruimSe)=>b==null?`<span class="cv-pi warn">sem resposta</span>`:`<span class="cv-pi ${b===ruimSe?'warn':'ok'}">${b?sim:nao}</span>`;
+  /* 01/12: a portaria só libera / recebe com o checklist completo */
+  function faltaSaida(v){ const ac=v.aceite||{}, f=[]; if(!v.fotoPS) f.push('foto do painel'); if(!(+v.kmS>0)) f.push('km'); if(ac.limpo==null) f.push('se está limpo'); if(ac.avaria==null) f.push('se tem avaria'); else if(ac.avaria&&String(ac.avariaTxt||'').trim().length<3) f.push('qual é a avaria'); if(!ac.termo) f.push('termo de responsabilidade'); return f; }
+  function faltaVolta(v){ const d=v.devol||{}, f=[]; if(!v.fotoPV) f.push('foto do painel'); if(!(+d.kmV>0)) f.push('km'); if(d.abast==null) f.push('se abasteceu'); if(d.avaria==null) f.push('se teve avaria'); else if(d.avaria&&String(d.avariaTxt||'').trim().length<3) f.push('qual foi a avaria'); if(d.limpo==null) f.push('se está limpo'); return f; }
+  const chkHtml=f=>f.length?`<p class="cv-chk falta"><b>Checklist incompleto.</b> Falta: ${esc(f.join(', '))}. Peça para o motorista completar no celular.</p>`:'<p class="cv-chk ok">✓ Checklist completo</p>';
   function vPend(){ const ped=C.ped.filter(v=>!v.recusada&&!v.cancelada).sort((a,b)=>String(a.pedS&&a.pedS.em).localeCompare(String(b.pedS&&b.pedS.em))), dev=C.devp.slice().sort((a,b)=>String(a.devol&&a.devol.em).localeCompare(String(b.devol&&b.devol.em)));
     if(!ped.length&&!dev.length) return ''; const ag=Date.now();
     const cP=v=>{ const c=carDe(v.carro)||{placa:v.placa}, a=abertaDe(v.carro), uk=ultKm(c), ac=v.aceite||{};
@@ -240,24 +245,24 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
         <div class="cv-pdb">${miniFoto(v.fotoPS,'Painel do carro')}<div class="cv-pdi"><div class="cv-who"><span class="cv-av" aria-hidden="true">${esc(ini(v.motNome))}</span><span><b>${esc(v.motNome)}</b><small>${esc(v.modelo||'')}</small></span></div>
           <p class="cv-pdkm"><b>${fK(v.kmS)} km</b>${uk&&v.kmS!==uk?`<small class="warn">último registrado ${fK(uk)} km (${v.kmS>uk?'+':''}${fK(v.kmS-uk)})</small>`:'<small>confere com o último registrado</small>'}</p>
           <p class="cv-pis">${sn(ac.limpo,'limpo','sujo',false)}${sn(ac.avaria,'avaria: '+esc(ac.avariaTxt||''),'sem avaria',true)}${(ac.fotos||[]).length?fotosLinks(ac.fotos):''}</p></div></div>
-        ${a?`<p class="cv-err">Este carro consta como fora com ${esc(a.motNome)}. Registre a volta antes de liberar.</p>`:''}
-        <div class="cv-bts"><button type="button" class="cv-bt2" data-act="cv-pd-rec" data-v="${esc(v._id)}">Recusar</button><button type="button" class="cv-bt1 sai" data-act="cv-pd-lib" data-v="${esc(v._id)}"${C.salv||a?' disabled':''}>Liberar saída</button></div></article>`; };
+        ${chkHtml(faltaSaida(v))}${a?`<p class="cv-err">Este carro consta como fora com ${esc(a.motNome)}. Registre a volta antes de liberar.</p>`:''}
+        <div class="cv-bts"><button type="button" class="cv-bt2" data-act="cv-pd-rec" data-v="${esc(v._id)}">Recusar</button><button type="button" class="cv-bt1 sai" data-act="cv-pd-lib" data-v="${esc(v._id)}"${C.salv||a||faltaSaida(v).length?' disabled':''}>Liberar saída</button></div></article>`; };
     const cD=v=>{ const d=v.devol||{}, km=+d.kmV||+v.kmS, rod=km-(+v.kmS||0);
       return `<article class="cv-pd vol"><div class="cv-pdh"><span class="cv-pdk">Chegou</span>${placa(v.placa)}${v.frota?`<span class="cv-fro">Frota ${esc(v.frota)}</span>`:''}<small>saiu ${esc(quando(v.emS))}</small></div>
         <div class="cv-pdb">${miniFoto(v.fotoPV,'Painel do carro')}<div class="cv-pdi"><div class="cv-who"><span class="cv-av" aria-hidden="true">${esc(ini(v.motNome))}</span><span><b>${esc(v.motNome)}</b><small>saiu com ${fK(v.kmS)} km</small></span></div>
           <p class="cv-pdkm"><b>${fK(km)} km</b><small>rodou ${fK(rod)} km</small></p>
           <p class="cv-pis">${d.abast?`<span class="cv-pi info">abasteceu${d.litros?' '+esc(String(d.litros).replace('.',','))+' L':''}</span>`:'<span class="cv-pi">sem abastecimento</span>'}${sn(d.avaria,'avaria: '+esc(d.avariaTxt||''),'sem avaria',true)}${sn(d.limpo,'limpo','sujo',false)}${(d.fotos||[]).length?fotosLinks(d.fotos):''}</p></div></div>
-        <div class="cv-bts"><button type="button" class="cv-bt1 vol cv-wide" data-act="cv-dv-rec" data-v="${esc(v._id)}"${C.salv?' disabled':''}>Recebido</button></div></article>`; };
+        ${chkHtml(faltaVolta(v))}<div class="cv-bts"><button type="button" class="cv-bt1 vol cv-wide" data-act="cv-dv-rec" data-v="${esc(v._id)}"${C.salv||faltaVolta(v).length?' disabled':''}>Recebido</button></div></article>`; };
     return `<div class="cv-sec cv-pend"><h2>Para a portaria <span>${ped.length+dev.length}</span></h2>${ped.map(cP).join('')}${dev.map(cD).join('')}</div>`; }
-  async function liberarPed(id){ const v=C.ped.find(x=>x._id===id); if(!v||C.salv) return; if(!pode()) return P.toast('Seu acesso é só para ver.'); if(abertaDe(v.carro)) return P.toast('Este carro já está fora. Registre a volta antes.');
+  async function liberarPed(id){ const v=C.ped.find(x=>x._id===id); if(!v||C.salv) return; if(!pode()) return P.toast('Seu acesso é só para ver.'); if(abertaDe(v.carro)) return P.toast('Este carro já está fora. Registre a volta antes.'); { const f=faltaSaida(v); if(f.length) return P.toast('Checklist incompleto: falta '+f.join(', ')+'.'); }
     const c=carDe(v.carro), agora=new Date().toISOString(), esp=ultKm(c), up={pedida:false,aberta:true,emS:agora,diaS:hoje(),porS:S.uid||null,porSN:eu(),kmEsp:esp,kmDif:+v.kmS!==esp};
     C.salv=true; P.render();
     try{ await P.db().doc('carrosv/'+id).update(up); await P.db().doc('carrosk/'+v.carro).set({km:+v.kmS,em:agora,viagem:id,placa:v.placa,fora:true,mot:v.motNome});
-      C.ped=C.ped.filter(x=>x._id!==id); C.fora=C.fora.filter(x=>x._id!==id).concat([Object.assign({},v,up)]); P.toast('Saída liberada: '+plT(v.placa)+' com '+v.motNome+'.'); }
+      ligaUid(v); C.ped=C.ped.filter(x=>x._id!==id); C.fora=C.fora.filter(x=>x._id!==id).concat([Object.assign({},v,up)]); P.toast('Saída liberada: '+plT(v.placa)+' com '+v.motNome+'.'); }
     catch(e){ P.erro(e); } finally{ C.salv=false; P.render(); } }
   async function recusarPed(id){ const v=C.ped.find(x=>x._id===id); if(!v) return; const m=prompt('Recusar a saída de '+v.motNome+' com o '+plT(v.placa)+'? Motivo (aparece para ele):',''); if(m===null) return;
     try{ await P.db().doc('carrosv/'+id).update({pedida:false,recusada:{em:new Date().toISOString(),por:eu(),motivo:String(m).trim().slice(0,160)}}); C.ped=C.ped.filter(x=>x._id!==id); P.toast('Saída recusada.'); }catch(e){ P.erro(e); } P.render(); }
-  async function receberDev(id){ const v=C.devp.find(x=>x._id===id); if(!v||C.salv) return; if(!pode()) return P.toast('Seu acesso é só para ver.');
+  async function receberDev(id){ const v=C.devp.find(x=>x._id===id); if(!v||C.salv) return; if(!pode()) return P.toast('Seu acesso é só para ver.'); { const f=faltaVolta(v); if(f.length) return P.toast('Checklist incompleto: falta '+f.join(', ')+'.'); }
     const d=v.devol||{}, km=+d.kmV||+v.kmS, agora=new Date().toISOString(), up={devolPed:false,kmV:km,emV:agora,porV:S.uid||null,porVN:eu(),rodou:km-(+v.kmS||0),aberta:false};
     C.salv=true; P.render();
     try{ await P.db().doc('carrosv/'+id).update(up); await P.db().doc('carrosk/'+v.carro).set({km,em:agora,viagem:id,placa:v.placa,fora:false});
@@ -494,14 +499,25 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
     return hero+aviso+pend.map(cAceite).join('')+dev.map(cDevol).join('')+ped.map(v=>cAguarda(v,false)).join('')+devAg.map(v=>cAguarda(v,true)).join('')+comigo.map(cComigo).join('')+(livre?cRetirar():'')+hist; }
   /* ---------- motorista: retirar e devolver pelo celular (27/11) ---------- */
   C.vistoRec={};
-  const meuMot=()=>(C.cad.mot||[]).find(m=>m.uid===S.uid&&!m.removido)||null;
+  /* 01/12: o motorista não depende mais do adm ligar o login: acha pelo login, pelo nome da conta ou pela escolha dele (guardada no aparelho) */
+  const semAc=t=>String(t||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase().replace(/[^a-z ]/g,' ').replace(/\s+/g,' ').trim();
+  const pUlt=t=>{ const p=semAc(t).split(' ').filter(Boolean); return p.length?p[0]+' '+p[p.length-1]:''; };
+  function meuMot(){ const ms=(C.cad.mot||[]).filter(m=>!m.removido); let m=ms.find(x=>x.uid===S.uid); if(m) return m;
+    const n=eu(); let c=n?ms.filter(x=>!x.uid&&semAc(x.nome)===semAc(n)):[]; if(c.length===1) return c[0];
+    c=n?ms.filter(x=>!x.uid&&pUlt(x.nome)===pUlt(n)):[]; if(c.length===1) return c[0];
+    /* o próprio login é o motorista: entra no cadastro sozinho quando a portaria/adm libera a primeira saída */
+    return S.uid?{id:'u'+S.uid,nome:n||'Motorista',ok:true,uid:S.uid,doLogin:true}:null; }
+  const motTemApp=m=>!!(m&&(m.uid||[].concat(C.fora||[],C.ped||[],C.devp||[],C.viag||[]).some(v=>v.mot===m.id&&v.motUid)));
+  /* quem libera e é administrador já liga o login ao motorista no cadastro (o motorista não grava o cadastro) */
+  async function ligaUid(v){ try{ if(!adm()||!v||!v.motUid||!v.mot) return; const ms=(C.cad.mot||[]); if(ms.some(x=>x.uid===v.motUid)) return; const m=ms.find(x=>x.id===v.mot); if(m&&m.uid) return;
+    const mot=m?ms.map(x=>x.id===m.id?Object.assign({},x,{uid:v.motUid,uidNome:x.uidNome||x.nome}):x):ms.concat([{id:v.mot,nome:v.motNome||'Motorista',ok:true,uid:v.motUid,uidNome:v.motNome||'',em:new Date().toISOString(),porLogin:true}]); await P.db().doc('carros/cad').update({mot}); C.cad=Object.assign({},C.cad,{mot}); }catch(e){ console.warn('[carros] ligar login',e); } }
   const ultKmM=c=>c?Math.max(+c.km||0,+((C.kmM[c.id]||{}).km)||0,...C.meus.filter(v=>v.carro===c.id&&!v.pedida&&!v.recusada&&!v.cancelada).map(v=>Math.max(+v.kmS||0,+v.kmV||0))):0;
   const foraM=c=>{ const k=C.kmM[c.id]; return k&&k.fora?(k.mot||'outra pessoa'):''; };
   function fotoPainel(st,key){ return st.foto?`<div class="cv-fts"><span class="cv-ft cv-ftp"><img src="${st.foto}" alt="Foto do painel"><button type="button" data-act="cv-ftx" data-v="${key}|0" aria-label="Tirar a foto do painel">✕</button></span></div>`
       :`<label class="cv-ftpain"><input type="file" accept="image/*" capture="environment" data-cvfoto="${key}" hidden><span aria-hidden="true">📷</span><b>Tirar foto do painel</b><small>Mostrando o km (e o combustível)</small></label>`; }
   function motCarro(id){ const c=carDe(id); C.mr={car:id,km:'',err:''}; if(!c){ C.mr={err:'Carro não encontrado.'}; } else if(c.ativo===false){ C.mr={err:'O carro '+plT(c.placa)+' está desativado. Fale com o administrador da frota.'}; } else if(foraM(c)){ C.mr={err:'O '+plT(c.placa)+' consta como fora com '+foraM(c)+'. Fale com a portaria.'}; } P.render(); window.scrollTo({top:0,behavior:'smooth'}); }
   function cRetirar(){ const m=meuMot();
-    if(!m) return '<section class="card cv-vz"><h2>Seu login ainda não está ligado a um motorista</h2><p>Peça para o administrador da frota ligar o seu login em Carros › Carros e motoristas.</p></section>';
+    if(!m) return '<section class="card cv-vz"><h2>Entre com o seu login de motorista</h2></section>';
     if(m.ok===false) return '<section class="card cv-vz"><h2>Você está bloqueado para usar os carros</h2><p>Fale com o administrador da frota.</p></section>';
     const M=C.mr, c=M.car&&carDe(M.car);
     if(!c){ const cs=ativos();
@@ -831,6 +847,8 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
   .cv-pf small{position:absolute;left:0;right:0;bottom:0;background:rgba(0,0,0,.55);color:#fff;font-size:11px;text-align:center;padding:2px 0}.cv-pf:focus-visible{outline:3px solid var(--teal);outline-offset:2px}
   .cv-pfz{flex:none;width:104px;height:104px;border-radius:12px;border:1.5px dashed var(--line);display:flex;align-items:center;justify-content:center;text-align:center;font-size:12px;color:var(--muted);padding:6px;box-sizing:border-box}
   .cv-pdkm{margin:0;display:flex;flex-direction:column}.cv-pdkm b{font-size:22px;font-variant-numeric:tabular-nums}.cv-pdkm small{font-size:13px;color:var(--muted)}.cv-pdkm small.warn{color:var(--warn-ink,#8a4a08);font-weight:600}
+  .cv-chk{margin:10px 0 0;padding:9px 12px;border-radius:10px;font-size:13.5px}.cv-chk.ok{background:color-mix(in srgb,var(--ok,#2e8b57) 12%,transparent);color:var(--ok,#2e8b57);font-weight:600}.cv-chk.falta{background:color-mix(in srgb,var(--warn,#d08a00) 14%,transparent);color:var(--ink)}
+  .cv-quem .cv-mots{display:grid;gap:8px;margin:12px 0}.cv-quem .cv-mt{display:flex;align-items:center;gap:10px;padding:12px 14px;border:1px solid var(--line,#dfe5ea);border-radius:12px;background:var(--surface);font:inherit;font-size:16px;text-align:left;cursor:pointer}
   .cv-pis{margin:0;display:flex;flex-wrap:wrap;gap:5px;align-items:center}.cv-pi{font-size:12.5px;font-weight:600;padding:3px 9px;border-radius:999px;background:color-mix(in srgb,var(--line) 70%,transparent)}.cv-pi.ok{background:#e3f1ea;color:#17694a}.cv-pi.warn{background:#fbe9e8;color:#8f1d19}.cv-pi.info{background:#e3ecf1;color:#143F54}
   .cv-pd .cv-bts{margin-top:0}
   .cv-agu{display:flex;flex-direction:column;gap:8px}.cv-aguh{display:flex;gap:12px;align-items:center}.cv-aguh h2{margin:0;font-size:19px}.cv-aguh .cv-eb{margin:0}

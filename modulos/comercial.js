@@ -74,9 +74,9 @@
 
   /* ---------- tela ---------- */
   function vTela(){ liga(); const cp=alvo(); ligaPrev(cp);
-    const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>Previsão de venda</h1><div class="sub">Sugestão pelo histórico de vendas, ajuste da analista e aprovação do gestor comercial.</div></div></div>`;
+    const cur=hojeM(), topo=`<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>Previsão de venda</h1><div class="sub">O painel sugere, a analista ajusta, o gestor aprova e a analista lança no Focco.</div></div>${mesNav(cp,'cm2-mesv',addM(cur,-1),addM(cur,3))}</div>`;
     if(!(baseOk()&&O.histOk)) return topo+'<section class="card"><div class="empty">Carregando…</div></section>';
-    return topo+faixa()+vPrev(cp); }
+    return topo+avisoDados()+vPrev(cp); }
 
   function vPrev(cp){ const D=O.prev[cp]; if(D===null||D===undefined) return '<section class="card"><div class="empty">Carregando…</div></section>';
     const C=calc(cp), st=D.st||'', ed=podeEd(D), [stT,stC]=ST[st]||ST[''], q=O.q.trim().toLowerCase();
@@ -85,26 +85,25 @@
     const tot={s:0,v:0,pa:0,med:0,ano:0,vAno:0,nAno:0,t:0,n:0,alt:0}; C.xs.forEach(r=>{ const v=val(D,r); tot.s+=r.s; tot.v+=v!=null?v:0; tot.pa+=r.pa; tot.med+=r.med; if(r.mesmos[0]&&r.mesmos[0].m===C.anos[0]){ tot.ano+=N(r.mesmos[0].v); tot.vAno+=v!=null?v:0; tot.nAno++; } tot.t+=(v!=null?v:0)*r.kg; if(v!=null){ tot.n++; if(v!==r.s) tot.alt++; } });
     const anoT=C.anos[0]?mC(C.anos[0]):'';
     const pc=(a,b)=>b?Math.round((a/b-1)*100):null, sg=x=>x==null?'':(x>0?'+':'')+x+'%';
-    const nums=P.ui.nums([{r:'Previsão de '+mC(cp),v:fN(tot.v)+' sc',s:fT(tot.t)+' t · '+tot.n+' de '+C.xs.length+' itens'},{r:'Sugestão do painel',v:fN(tot.s)+' sc',s:tot.alt?tot.alt+' item(ns) ajustado(s)':'sem ajustes'},
-      {r:'Média dos 3 últimos meses',v:fN(tot.med)+' sc',s:C.u3.map(mC).join(' · ')},{r:anoT?mC(C.anos[0])+' (ano passado)':'Ano passado',v:anoT?fN(tot.ano)+' sc':'—',s:anoT?(tot.nAno?'previsão '+sg(pc(tot.vAno,tot.ano))+' nos '+tot.nAno+' item(ns) com histórico':'nenhum item com histórico'):'importe o histórico'}]);
-    const barra=`<div class="cm2-bar"><label>Mês <select id="cm2-mes">${meses.map(m=>`<option value="${m}" ${m===cp?'selected':''}>${mL(m)}${m===addM(hojeM(),1)?' (próximo)':''}</option>`).join('')}</select></label>
-      <input id="cm2-q" class="txt" placeholder="Procurar item…" value="${esc(O.q)}" autocomplete="off"><select id="cm2-fam"><option value="">Todas as famílias</option>${fams.map(f=>`<option ${O.fam===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
+    const nums=P.ui.nums([{r:'Previsão de '+mC(cp),v:tot.n?fN(tot.v)+' sc':'—',s:tot.n?fT(tot.t)+' t · '+tot.n+' de '+C.xs.length+' itens preenchidos':'nenhum item preenchido ainda'},{r:'Sugestão do painel',v:fN(tot.s)+' sc',s:tot.alt?tot.alt+' item(ns) ajustado(s)':'sem ajustes'},
+      {r:'Média dos 3 últimos meses',v:fN(tot.med)+' sc',s:C.u3.map(mC).join(' · ')},{r:anoT?mC(C.anos[0])+' (ano passado)':'Ano passado',v:anoT?fN(tot.ano)+' sc':'—',s:anoT?(!tot.nAno?'nenhum item com histórico':!tot.n?'preencha a previsão para comparar':'previsão '+sg(pc(tot.vAno,tot.ano))+' nos '+tot.nAno+' item(ns) com histórico'):'importe o histórico'}]);
+    const barra=`<div class="cm2-bar"><input id="cm2-q" class="txt" placeholder="Procurar item…" value="${esc(O.q)}" autocomplete="off"><select id="cm2-fam"><option value="">Todas as famílias</option>${fams.map(f=>`<option ${O.fam===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
       <select id="cm2-so"><option value="">Todos os itens</option><option value="alt" ${O.so==='alt'?'selected':''}>Só os ajustados</option><option value="vaz" ${O.so==='vaz'?'selected':''}>Só sem previsão</option></select>
       <span class="cm2-sp"></span><button class="btn sec" data-act="cm2-xls">Excel</button><button class="btn sec" data-act="cm2-pdf">PDF</button></div>`;
-    const sit=`<div class="cm2-st ${stC}"><div><span class="cm2-stt">${esc(stT)}</span>${stInfo(D)}</div><div class="cm2-sta">${stAcoes(D,cp,C,tot)}</div></div>`;
+    const sit=`<div class="cm2-st ${stC}"><div>${passos(D,C)}<p class="cm2-oq"><b>${esc(stT)}.</b> ${esc(oQueFazer(D,C,cp))}</p>${stInfo(D)}</div><div class="cm2-sta">${stAcoes(D,cp,C,tot)}</div></div>`;
     let corpo=''; fams.filter(f=>!O.fam||O.fam===f).forEach(f=>{ const rs=C.xs.filter(r=>r.famN===f).filter(r=>{ const v=val(D,r); if(O.so==='alt'&&!(v!=null&&v!==r.s)) return false; if(O.so==='vaz'&&v!=null) return false; return !q||(r.c+' '+r.d).toLowerCase().includes(q); });
-      if(!rs.length) return; const tf={s:0,v:0,med:0,ano:0,nA:0}; rs.forEach(r=>{ const v=val(D,r); tf.s+=r.s; tf.v+=v!=null?v:0; tf.med+=r.med; if(r.mesmos[0]&&r.mesmos[0].m===C.anos[0]){ tf.ano+=N(r.mesmos[0].v); tf.nA++; } });
-      corpo+=`<tr class="cm2-fh"><td colspan="3">${esc(f)} <small>${rs.length} itens</small></td><td class="n">${fN(tf.med)}</td><td class="n">${anoT&&tf.nA?fN(tf.ano):'—'}</td><td class="n">${fN(tf.s)}</td><td class="n"><b>${fN(tf.v)}</b></td><td class="n">${sg(pc(tf.v,tf.s))}</td><td></td></tr>`;
+      if(!rs.length) return; const tf={s:0,v:0,med:0,ano:0,nA:0,n:0}; rs.forEach(r=>{ const v=val(D,r); tf.s+=r.s; tf.v+=v!=null?v:0; if(v!=null) tf.n++; tf.med+=r.med; if(r.mesmos[0]&&r.mesmos[0].m===C.anos[0]){ tf.ano+=N(r.mesmos[0].v); tf.nA++; } });
+      corpo+=`<tr class="cm2-fh"><td colspan="3">${esc(f)} <small>${rs.length} ${rs.length===1?'item':'itens'}</small></td><td class="n">${fN(tf.med)}</td><td class="n">${anoT&&tf.nA?fN(tf.ano):'—'}</td><td class="n">${fN(tf.s)}</td><td class="n"><b>${tf.n?fN(tf.v):'—'}</b></td><td class="n">${tf.n?sg(pc(tf.v,tf.s)):''}</td><td></td></tr>`;
       corpo+=rs.map(r=>{ const v=val(D,r), it=(D.itens||{})[r.c]||{}, dif=v!=null&&r.s?pc(v,r.s):null;
         return `<tr data-b="${esc((r.c+' '+r.d).toLowerCase())}"><td><code>${esc(r.c)}</code></td><td class="cm2-d">${esc(r.d)}<small>${esc(r.como)}</small></td>
           <td class="cm2-v3">${r.v3.map((x,i)=>`<span title="${mC(C.u3[i])}">${x==null?'—':fN(x)}</span>`).join('')}</td><td class="n">${fN(r.med)}</td>
           <td class="n">${r.mesmos.length?r.mesmos.map((z,i)=>`<span${i?' class="cm2-an"':''} title="${mC(z.m)}">${fN(z.v)}</span>`).join(''):'—'}</td>
           <td class="n cm2-sg">${fN(r.s)}${ed?` <button class="lnk" data-act="cm2-usa" data-v="${esc(r.c)}" title="Usar a sugestão">usar</button>`:''}</td>
-          <td class="n">${ed?`<input class="cm2-in" data-c="${esc(r.c)}" inputmode="numeric" value="${v==null?'':v}" placeholder="${fN(r.s)}">`:`<b>${v==null?'—':fN(v)}</b>`}${C.prevFoc&&r.pf!=null&&v!=null&&r.pf!==v&&['aprovada','lancada'].includes(st)?`<small class="cm2-foc">Focco: ${fN(r.pf)}</small>`:''}</td>
+          <td class="n">${ed?`<input class="cm2-in" data-c="${esc(r.c)}" inputmode="numeric" value="${v==null?'':v}" placeholder="—">`:`<b>${v==null?'—':fN(v)}</b>`}${C.prevFoc&&r.pf!=null&&v!=null&&r.pf!==v&&['aprovada','lancada'].includes(st)?`<small class="cm2-foc">Focco: ${fN(r.pf)}</small>`:''}</td>
           <td class="n ${dif>15?'cm2-up':dif<-15?'cm2-dn':''}">${sg(dif)}</td>
           <td>${ed?`<input class="cm2-ob" data-c="${esc(r.c)}" value="${esc(it.o||'')}" placeholder="motivo do ajuste">`:esc(it.o||'')}</td></tr>`; }).join(''); });
-    const tab=`<div class="cm2-tw"><table class="cm2-t cm2-prv"><thead><tr><th>Código</th><th>Produto</th><th>${C.u3.map(mC).join(' · ')}</th><th class="n">Média 3 m</th><th class="n">${anoT||'Ano passado'}</th><th class="n">Sugestão</th><th class="n">Previsão</th><th class="n">× sug.</th><th>Observação</th></tr></thead><tbody>${corpo||'<tr><td colspan="9" class="empty">Nenhum item com venda ou previsão.</td></tr>'}</tbody>
-      <tfoot><tr><td colspan="3">Total</td><td class="n">${fN(tot.med)}</td><td class="n">${anoT?fN(tot.ano):''}</td><td class="n">${fN(tot.s)}</td><td class="n"><b>${fN(tot.v)}</b></td><td class="n">${sg(pc(tot.v,tot.s))}</td><td></td></tr></tfoot></table></div>`;
+    const tab=`<div class="cm2-tw"><table class="cm2-t cm2-prv"><thead><tr><th>Código</th><th>Produto</th><th>${C.u3.map(mC).join(' · ')}</th><th class="n">Média 3 m</th><th class="n">${anoT||'Ano passado'}</th><th class="n">Sugestão</th><th class="n">Previsão</th><th class="n" title="Quanto a previsão ficou acima ou abaixo da sugestão do painel">vs. sugestão</th><th>Observação</th></tr></thead><tbody>${corpo||'<tr><td colspan="9" class="empty">Nenhum item com venda ou previsão.</td></tr>'}</tbody>
+      <tfoot><tr><td colspan="3">Total</td><td class="n">${fN(tot.med)}</td><td class="n">${anoT?fN(tot.ano):''}</td><td class="n">${fN(tot.s)}</td><td class="n"><b>${tot.n?fN(tot.v):'—'}</b></td><td class="n">${tot.n?sg(pc(tot.v,tot.s)):''}</td><td></td></tr></tfoot></table></div>`;
     const sem=!C.anos.length?P.ui.aviso({tom:'info',tit:'Sem histórico de '+mC(cp).slice(0,3)+' dos anos anteriores',txt:'A sugestão está usando só a média dos 3 últimos meses. Importe o faturamento dos anos anteriores em "Importar do Focco" para a sugestão considerar a época do ano.',bts:[`<button class="btn sec" data-go="comimp">Importar histórico</button>`]}):'';
     const como=`<details class="cm2-como"><summary>Como a sugestão é calculada</summary><p>Para cada item: <b>média do que vendeu nos 3 últimos meses fechados</b> (${C.u3.map(mC).join(', ')}) × <b>índice do mês</b>. O índice compara como ${MESL[+cp.slice(5,7)-1]} vendeu, nos anos anteriores${C.anos.length?' ('+C.anos.map(m=>m.slice(0,4)).join(', ')+')':''}, em relação aos 3 meses antes dele (fica entre 0,5 e 2). Sem venda recente, usa a média de ${MESL[+cp.slice(5,7)-1]} nos anos anteriores. Vendido = faturamento (NFS) do Focco. Premix e ensacado não entram.</p></details>`;
     return `<div class="cm2">${nums}${sit}${sem}${barra}${tab}${como}</div>`; }
@@ -160,7 +159,7 @@
   function frescor(){ const B=O.b||{}, V=B.vendas||{}, PR=B.prev||{}, ME=PR.mesEm||{}, h=P.hojeStr(), cur=hojeM(), prox=addM(cur,1), out=[];
     const atr=V.ate&&P.anl?Math.max(0,P.anl.uteis(V.ate,h)-1):null, qe=quemImp(/Extrato/i);
     out.push({k:'ext',t:'Faturamento (Extrato)',v:V.ate?'até '+P.dm(V.ate):'não importado',s:(V.atual?'importado '+qdH(V.atual):'')+(qe&&qe.por?' por '+qe.por:''),tom:!V.ate?'crit':atr>=3?'crit':atr>=1?'warn':'ok',
-      dica:!V.ate?'Importe o Extrato do Focco.':atr>=1?'Faltam '+atr+' dia'+(atr>1?'s':'')+' úte'+(atr>1?'is':'l')+' de faturamento. Importe o Extrato de novo.':'Em dia: tem o faturamento até o último dia útil.'});
+      dica:!V.ate?'Importe o Extrato do Focco.':atr>=1?(atr>1?'Faltam ':'Falta ')+atr+' dia'+(atr>1?'s':'')+' úte'+(atr>1?'is':'l')+' de faturamento. Importe o Extrato de novo.':'Em dia: tem o faturamento até o último dia útil.'});
     const qp=quemImp(/Previs/i);
     out.push({k:'prev',t:'Previsão do Focco · '+mC(cur),v:(PR.mes||{})[cur]?'importada':'não importada',s:(PR.mes||{})[cur]?(ME[cur]?'em '+P.dm(ME[cur]):'')+(qp&&qp.por?' por '+qp.por:''):'relatório RPRE0301',tom:(PR.mes||{})[cur]?'ok':'warn',
       dica:(PR.mes||{})[cur]?'A previsão do mês está no painel.':'Sem ela, o Previsto × faturado e o Produção × Comercial ficam sem o previsto de '+mL(cur)+'.'});
@@ -199,11 +198,12 @@
   function vCons(){ liga(); const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>Consulta</h1><div class="sub">O que cada produto vendeu mês a mês, em todos os anos, e tudo o que saiu num mês.</div></div>
       <div class="cm2-ab">${[['prod','Por produto'],['mes','Por mês']].map(([k,t])=>`<button class="${(O.cs||'prod')===k?'on':''}" data-act="cm2-cs" data-v="${k}">${t}</button>`).join('')}</div></div>`;
     if(!(baseOk()&&O.histOk)) return topo+'<section class="card"><div class="empty">Carregando…</div></section>';
-    return topo+faixa()+((O.cs||'prod')==='mes'?vConsMes():vConsProd()); }
+    return topo+avisoDados()+((O.cs||'prod')==='mes'?vConsMes():vConsProd()); }
   function vConsProd(){ const U=univ(), it=U.its.find(x=>x.c===O.cc), cur=hojeM();
     const busca=`<div class="cm2-cb"><input id="cm2-cq" class="txt" placeholder="Procurar produto (código ou nome)…" value="${esc(O.cq||'')}" autocomplete="off">
       <div class="cm2-res" id="cm2-res">${U.its.map(x=>`<button data-act="cm2-cc" data-v="${esc(x.c)}" data-b="${esc((x.c+' '+x.d).toLowerCase())}" hidden><code>${esc(x.c)}</code> ${esc(x.d)} <small>${esc(x.famN)}</small></button>`).join('')}</div></div>`;
-    if(!it) return `<div class="cm2">${busca}${P.ui.vazio({tit:'Escolha um produto',txt:'Digite o código ou parte do nome. Aparece o que ele vendeu em cada mês, ano a ano, com a previsão do Focco.'})}</div>`;
+    if(!it){ const f12=Array.from({length:12},(_,i)=>addM(cur,-(i+1))), tops=U.its.map(x=>({x,t:f12.reduce((a,m)=>a+N(vend(x.c,m)),0)})).filter(z=>z.t>0).sort((a,b)=>b.t-a.t).slice(0,20);
+      return `<div class="cm2">${busca}${tops.length?P.ui.cartao({tit:'Os mais vendidos nos últimos 12 meses',acoes:'<small class="cm2-mu">toque para ver o produto</small>',corpo:`<ol class="cm2-tl cm2-tl2">${tops.map((z,i)=>`<li><button class="lnk" data-act="cm2-cc" data-v="${esc(z.x.c)}"><code>${esc(z.x.c)}</code></button> <span>${esc(z.x.d)}</span><b>${fN(z.t)} sc</b><small>${esc(z.x.famN)} · média ${fN(z.t/12)} por mês</small></li>`).join('')}</ol>`}):P.ui.vazio({tit:'Escolha um produto',txt:'Digite o código ou parte do nome.'})}</div>`; }
     const c=it.c, anos=[...new Set(U.ms.map(m=>m.slice(0,4)))].filter(a=>Array.from({length:12},(_,i)=>a+'-'+String(i+1).padStart(2,'0')).some(m=>vend(c,m)!=null||prevF(c,m)!=null)).sort().reverse().slice(0,5);
     const fech=Array.from({length:12},(_,i)=>addM(cur,-(i+1))), v12=fech.map(m=>vend(c,m)).filter(x=>x!=null), t12=v12.reduce((a,x)=>a+x,0);
     let best=null; fech.forEach(m=>{ const v=vend(c,m); if(v!=null&&(!best||v>best.v)) best={m,v}; });
@@ -232,7 +232,7 @@
       <select id="cm2-mf"><option value="">Todas as famílias</option>${fams.map(f=>`<option ${O.mf===f?'selected':''}>${esc(f)}</option>`).join('')}</select><span class="cm2-sp"></span><button class="btn sec" data-act="cm2-mxls">Excel</button></div>`;
     const q=String(O.mq||'').trim().toLowerCase(); let corpo='';
     fams.filter(f=>!O.mf||O.mf===f).forEach(f=>{ const rs=L.filter(z=>z.x.famN===f).sort((a,b)=>N(b.v)-N(a.v)); const fv=rs.reduce((a,z)=>a+N(z.v),0), fp=rs.reduce((a,z)=>a+N(z.p),0);
-      corpo+=`<tr class="cm2-fh"><td colspan="2">${esc(f)} <small>${rs.length} itens</small></td><td class="n">${fp?fN(fp):'—'}</td><td class="n"><b>${fN(fv)}</b></td><td class="n">${fp?fN(fv-fp):''}</td><td class="n">${fp?Math.round(fv/fp*100)+'%':''}</td></tr>`;
+      corpo+=`<tr class="cm2-fh"><td colspan="2">${esc(f)} <small>${rs.length} ${rs.length===1?'item':'itens'}</small></td><td class="n">${fp?fN(fp):'—'}</td><td class="n"><b>${fN(fv)}</b></td><td class="n">${fp?fN(fv-fp):''}</td><td class="n">${fp?Math.round(fv/fp*100)+'%':''}</td></tr>`;
       corpo+=rs.map(z=>{ const pc=z.p?Math.round(N(z.v)/z.p*100):null; return `<tr data-b="${esc((z.x.c+' '+z.x.d).toLowerCase())}" ${q&&!(z.x.c+' '+z.x.d).toLowerCase().includes(q)?'hidden':''}><td><button class="lnk" data-act="cm2-cc" data-v="${esc(z.x.c)}" data-ir="1"><code>${esc(z.x.c)}</code></button></td><td>${esc(z.x.d)}</td><td class="n">${z.p!=null?fN(z.p):'<span class="cm2-mu">sem previsão</span>'}</td><td class="n"><b>${z.v==null?'—':fN(z.v)}</b></td><td class="n">${z.p!=null?fN(N(z.v)-z.p):''}</td><td class="n ${pc==null?'':pc>=115?'cm2-up':pc<=85?'cm2-dn':''}">${pc==null?'':pc+'%'}</td></tr>`; }).join(''); });
     const tab=`<div class="cm2-tw"><table class="cm2-t cm2-mes"><thead><tr><th>Código</th><th>Produto</th><th class="n">Previsto</th><th class="n">Vendido</th><th class="n">Diferença</th><th class="n">% do previsto</th></tr></thead><tbody>${corpo||'<tr><td colspan="6"><div class="empty">Nada neste mês.</div></td></tr>'}</tbody>
       <tfoot><tr><td colspan="2">Total</td><td class="n">${tp?fN(tp):''}</td><td class="n"><b>${fN(tv)}</b></td><td class="n">${tp?fN(tv-tp):''}</td><td class="n">${tp?Math.round(tv/tp*100)+'%':''}</td></tr></tfoot></table></div>`;
@@ -245,8 +245,94 @@
     await window.RHRel.xls('Vendas-'+m,[{nome:mC(m),cab:['Família','Código','Produto','Previsto','Vendido','Diferença','% do previsto'],linhas:L.map(z=>[z.x.famN,z.x.c,z.x.d,z.p==null?'':z.p,N(z.v),z.p!=null?N(z.v)-z.p:'',z.p?Math.round(N(z.v)/z.p*100):'']),tipos:['txt','txt','txt','int','int','int','int'],tot:[3,4,5]}],{tit:'Vendas de '+mL(m),sub:'Previsto (Focco) × vendido'}); }
 
   /* ---------- 01/12: telas da análise dentro do Comercial ---------- */
-  function vAnl(v){ liga(); if(!P.anl) return '<div class="empty">Indisponível.</div>'; if(!baseOk()) return '<section class="card"><div class="empty">Carregando a base…</div></section>';
-    const h=P.anl.tela(v), fx=faixa(), i=h.search(/<(section|div class="anl-kpis|div class="cm-)/); return i>0?h.slice(0,i)+fx+h.slice(i):fx+h; }
+  function vAnl(v,ex){ liga(); if(!P.anl) return '<div class="empty">Indisponível.</div>'; if(!baseOk()) return '<section class="card"><div class="empty">Carregando a base…</div></section>';
+    const h=P.anl.tela(v), fx=(ex||'')+avisoDados(), i=h.search(/<(section|div class="anl-kpis|div class="cm-)/); return i>0?h.slice(0,i)+fx+h.slice(i):fx+h; }
+
+  /* ---------- 01/12 (polimento): Início, Acompanhar o mês, passos da previsão ---------- */
+  const dmais=(iso,k)=>{ const d=new Date(iso+'T12:00:00'); d.setDate(d.getDate()+k); return d.toISOString().slice(0,10); };
+  function ritmo(cp){ const V=(O.b||{}).vendas||{}, cur=hojeM(), ini=cp+'-01', fim=addM(cp,1)+'-01', tot=P.anl?P.anl.uteis(ini,fim):22;
+    if(cp<cur) return {tot,pas:tot,fr:1,fech:true,ate:''}; if(cp>cur) return {tot,pas:0,fr:0,fech:false,ate:''};
+    const ate=V.ate&&V.ate.slice(0,7)===cp?V.ate:null, pas=ate&&P.anl?Math.min(tot,P.anl.uteis(ini,dmais(ate,1))):0; return {tot,pas,fr:tot?pas/tot:0,fech:false,ate}; }
+  function carteira(){ const PF=((O.b||{}).perfil||{}).l||[], h=P.hojeStr(), k=PF.length+'|'+(((O.b||{}).perfil||{}).atual||''); if(O._cart&&O._cart.k===k) return O._cart.o; const o={};
+    PF.forEach(z=>{ if(z[1]!=='DC') return; const x=o[z[0]]=o[z[0]]||{q:0,venc:0}; x.q+=N(z[3]); if(z[2]&&z[2]<h) x.venc+=N(z[3]); }); O._cart={k,o}; return o; }
+  const estoq=c=>{ const it=(((O.b||{}).itens||{}).l||{})[c]||{}; return N(it.a3)+N(it.a30); };
+  function acomp(cp){ const U=univ(), R=ritmo(cp), CA=carteira(), out=[];
+    U.its.forEach(x=>{ const p=prevF(x.c,cp), v=vend(x.c,cp); if(!N(p)&&!N(v)) return; const esp=N(p)*R.fr, ca=CA[x.c]||{q:0,venc:0}, e=estoq(x.c);
+      let sit='ok', st='No ritmo'; const fim=R.fech;
+      if(!N(p)){ sit='semp'; st='Sem previsão'; } else if(!R.fech&&R.pas<3){ sit='neu'; st=R.pas?'Mês começando':'Mês não começou'; } else { const r=N(v)/esp; if(r>=1.15){ sit='acima'; st=fim?'Vendeu acima':'Acima do ritmo'; } else if(r<=0.85){ sit='abaixo'; st=fim?'Vendeu abaixo':'Abaixo do ritmo'; } else st=fim?'Dentro do previsto':'No ritmo'; }
+      const proj=R.fech?N(v):(R.pas>=3?N(v)/R.pas*R.tot:null);
+      out.push({x,p:N(p),v:N(v),esp,pc:N(p)?Math.round(N(v)/N(p)*100):null,sit,st,proj,e,ca:ca.q,venc:ca.venc,falta:!R.fech&&ca.q>e}); });
+    return {R,L:out}; }
+  const SIT_T={acima:'info',abaixo:'warn',ok:'ok',semp:'',neu:''};
+  function mesNav(cp,act,min,max){ const a=addM(cp,-1), b=addM(cp,1); return `<div class="cm2-mn"><button class="cm2-mnb" data-act="${act}" data-v="${a}" ${min&&a<min?'disabled':''} aria-label="Mês anterior">‹</button><span>${esc(mL(cp).replace(/^./,x=>x.toUpperCase()))}</span><button class="cm2-mnb" data-act="${act}" data-v="${b}" ${max&&b>max?'disabled':''} aria-label="Próximo mês">›</button></div>`; }
+  function avisoDados(){ if(!baseOk()) return ''; const F=frescor().filter(x=>(x.k==='ext'||x.k==='prev')&&(x.tom==='warn'||x.tom==='crit')); if(!F.length) return '';
+    return `<div class="cm2-ad ${F.some(x=>x.tom==='crit')?'crit':''}">${P.ic('alerta',16,2)}<span>${F.map(x=>`<b>${esc(x.t)}</b> ${esc(x.v)}`).join(' · ')}</span><button class="lnk" data-go="comimp">Importar do Focco</button></div>`; }
+
+  function vAcomp(){ liga(); const cur=hojeM(); if(!O.acp) O.acp=cur; const cp=O.acp;
+    const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>Acompanhar o mês</h1><div class="sub">Quanto já vendeu de cada item contra a previsão do Focco, no ritmo dos dias úteis.</div></div>${mesNav(cp,'cm2-acm','',cur)}</div>`;
+    if(!(baseOk()&&O.histOk)) return topo+'<section class="card"><div class="empty">Carregando…</div></section>';
+    if(O.acPcp) return topo+avisoDados()+`<div class="cm2-bar"><button class="btn sec" data-act="cm2-acpcp">‹ Voltar ao acompanhamento</button></div>`+P.anl.tela('anlmes');
+    const {R,L}=acomp(cp), tp=L.reduce((a,z)=>a+z.p,0), tv=L.reduce((a,z)=>a+z.v,0), te=L.reduce((a,z)=>a+z.esp,0), tpj=L.reduce((a,z)=>a+N(z.proj),0), tca=L.reduce((a,z)=>a+z.ca,0);
+    const n=k=>L.filter(z=>z.sit===k).length, nf=L.filter(z=>z.falta).length;
+    if(!L.length) return topo+avisoDados()+P.ui.vazio({tit:'Sem previsão nem venda em '+mL(cp),txt:'Importe a previsão do Focco (RPRE0301) e o Extrato em Importar do Focco.',bts:[`<button class="btn" data-go="comimp">Importar do Focco</button>`]});
+    const pct=(a,b)=>b?Math.round(a/b*100)+'%':'—';
+    const nums=P.ui.nums([{r:'Vendido'+(R.ate?' até '+P.dm(R.ate):''),v:fN(tv)+' sc',s:'de '+fN(tp)+' previstos · '+pct(tv,tp)},
+      R.fech?{r:'Resultado do mês',v:pct(tv,tp),s:n('abaixo')+' itens abaixo · '+n('acima')+' acima',tom:tv<tp*0.85?'warn':''}:R.pas<3?{r:'Esperado até agora',v:'—',s:R.pas+' de '+R.tot+' dias úteis · conta a partir do 3º'}:{r:'Esperado até agora',v:fN(te)+' sc',s:R.pas+' de '+R.tot+' dias úteis · '+pct(tv,te)+' do esperado',tom:te&&tv<te*0.85?'warn':''},
+      R.fech?{r:'Itens vendidos sem previsão',v:String(n('semp')),s:'itens'}:R.pas<3?{r:'Se continuar assim',v:'—',s:'aparece a partir do 3º dia útil'}:{r:'Se continuar assim',v:fN(tpj)+' sc',s:pct(tpj,tp)+' do previsto no fim do mês'},
+      {r:'Pedidos em carteira',v:fN(tca)+' sc',s:nf?nf+' itens com pedido maior que o estoque':'o estoque cobre os pedidos',tom:nf?'crit':''}]);
+    const fams=[...new Set(L.map(z=>z.x.famN))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const fb=`<div class="cm2-fb">${fams.map(f=>{ const zs=L.filter(z=>z.x.famN===f), p=zs.reduce((a,z)=>a+z.p,0), v=zs.reduce((a,z)=>a+z.v,0), w=p?Math.min(100,v/p*100):100, ok=!p||R.fech||R.pas<3||v>=p*R.fr*0.85;
+      return `<button class="cm2-fbi ${O.afam===f?'on':''}" data-act="cm2-afam" data-v="${esc(f)}"><span class="cm2-fbn">${esc(f)}</span><span class="cm2-fbb"><i class="${ok?'':'w'}" style="width:${w}%"></i>${p&&R.pas>=3&&R.fr<1?`<em style="left:${R.fr*100}%"></em>`:''}</span><span class="cm2-fbv">${fN(v)} <small>de ${p?fN(p):'—'}</small> <b>${p?Math.round(v/p*100)+'%':''}</b></span></button>`; }).join('')}</div>`;
+    const ch=[['','Todos',L.length],['abaixo',R.fech?'Vendeu abaixo':'Abaixo do ritmo',n('abaixo')],['acima',R.fech?'Vendeu acima':'Acima do ritmo',n('acima')],['semp','Sem previsão',n('semp')]].concat(R.fech?[]:[['falta','Pedido maior que o estoque',nf]]);
+    const barra=`<div class="cm2-bar"><div class="cm2-chips">${ch.map(([k,t,q])=>`<button class="cm2-chip ${(O.af||'')===k?'on':''} ${k==='falta'&&q?'crit':''}" data-act="cm2-af" data-v="${k}">${esc(t)} <b>${q}</b></button>`).join('')}</div><input id="cm2-aq" class="txt" placeholder="Procurar item…" value="${esc(O.aq||'')}" autocomplete="off"><span class="cm2-sp"></span><button class="btn sec" data-act="cm2-axls">Excel</button></div>`;
+    const q=String(O.aq||'').trim().toLowerCase(), sel=L.filter(z=>(!O.afam||z.x.famN===O.afam)&&(!O.af||(O.af==='falta'?z.falta:z.sit===O.af)));
+    let corpo=''; fams.forEach(f=>{ const rs=sel.filter(z=>z.x.famN===f).sort((a,b)=>b.p-a.p||b.v-a.v); if(!rs.length) return;
+      corpo+=`<tr class="cm2-fh"><td colspan="2">${esc(f)} <small>${rs.length} ${rs.length===1?'item':'itens'}</small></td><td class="n">${fN(rs.reduce((a,z)=>a+z.p,0))}</td><td class="n"><b>${fN(rs.reduce((a,z)=>a+z.v,0))}</b></td><td colspan="5"></td></tr>`;
+      corpo+=rs.map(z=>`<tr data-b="${esc((z.x.c+' '+z.x.d).toLowerCase())}" ${q&&!(z.x.c+' '+z.x.d).toLowerCase().includes(q)?'hidden':''}><td><button class="lnk" data-act="cm2-cc" data-v="${esc(z.x.c)}" data-ir="1"><code>${esc(z.x.c)}</code></button></td><td>${esc(z.x.d)}</td>
+        <td class="n">${z.p?fN(z.p):'—'}</td><td class="n"><b>${fN(z.v)}</b></td><td class="n">${z.pc==null?'':`<span class="cm2-pb"><i style="width:${Math.min(100,z.pc)}%"></i></span>${z.pc}%`}</td>
+        <td>${z.st&&SIT_T[z.sit]!==undefined?P.ui.selo(z.st,SIT_T[z.sit]):''}</td><td class="n">${z.proj==null||R.fech?'':fN(z.proj)}</td><td class="n">${fN(z.e)}</td><td class="n ${z.falta?'cm2-dn':''}">${z.ca?fN(z.ca):''}${z.falta?'<small>maior que o estoque</small>':z.venc?`<small>${fN(z.venc)} vencidos</small>`:''}</td></tr>`).join(''); });
+    const tab=`<div class="cm2-tw"><table class="cm2-t cm2-ac"><thead><tr><th>Código</th><th>Produto</th><th class="n">Previsto</th><th class="n">Vendido</th><th class="n">% do previsto</th><th>Situação</th><th class="n">${R.fech?'':'Se continuar'}</th><th class="n">Estoque hoje</th><th class="n">Pedidos</th></tr></thead><tbody>${corpo||'<tr><td colspan="9"><div class="empty">Nenhum item neste filtro.</div></td></tr>'}</tbody></table></div>`;
+    return topo+avisoDados()+`<div class="cm2">${nums}${P.ui.cartao({tit:'Por família',acoes:O.afam?`<button class="lnk" data-act="cm2-afam" data-v="">ver todas</button>`:'',corpo:fb+(R.pas>=3&&R.fr<1?'<small class="cm2-mu">O traço mostra onde a venda deveria estar hoje ('+R.pas+' de '+R.tot+' dias úteis). Toque na família para ver só os itens dela.</small>':'')})}${barra}${tab}
+      <div class="cm2-rod"><small class="cm2-mu">Vendido = faturamento (NFS) do Extrato do Focco${R.ate?' até '+P.dm(R.ate):''}. "No ritmo" = entre 85% e 115% do esperado para os dias úteis que já passaram. Estoque e pedidos são os da última importação do PCP.</small><button class="lnk" data-act="cm2-acpcp">Ver a tabela detalhada do PCP</button></div></div>`; }
+  async function acXls(){ const cp=O.acp||hojeM(), {L}=acomp(cp); await window.RHRel.xls('Acompanhamento-'+cp,[{nome:mC(cp),cab:['Família','Código','Produto','Previsto','Vendido','% do previsto','Situação','Se continuar','Estoque hoje','Pedidos'],
+    linhas:L.sort((a,b)=>a.x.famN.localeCompare(b.x.famN,'pt-BR')||b.p-a.p).map(z=>[z.x.famN,z.x.c,z.x.d,z.p,z.v,z.pc==null?'':z.pc,z.st,z.proj==null?'':Math.round(z.proj),z.e,z.ca]),tipos:['txt','txt','txt','int','int','int','txt','int','int','int'],tot:[3,4,7,8,9]}],{tit:'Acompanhamento de '+mL(cp),sub:'Previsto (Focco) × vendido'}); }
+
+  const PASSOS=['Preencher','Aprovação do gestor','Lançar no Focco','Conferir com o Focco'];
+  function passoDe(D,C){ const st=D.st||''; if(st==='enviada') return 1; if(st==='aprovada') return 2; if(st==='lancada') return C&&C.prevFoc?(C.xs.some(r=>{ const v=val(D,r); return v!=null&&r.pf!==v; })?3:4):3; return 0; }
+  function passos(D,C){ const k=passoDe(D,C); return `<ol class="cm2-ps">${PASSOS.map((t,i)=>`<li class="${i<k?'feito':i===k?'agora':''}"><span>${i<k?'✓':i+1}</span>${esc(t)}</li>`).join('')}</ol>`; }
+  function oQueFazer(D,C,cp){ const st=D.st||'', k=passoDe(D,C), n=C.xs.filter(r=>val(D,r)!=null).length;
+    if(k===0) return analista()?(st==='devolvida'?'O gestor devolveu: veja o motivo, ajuste e envie de novo.':'Confira a sugestão de cada item, ajuste o que precisar e envie para o gestor. '+n+' de '+C.xs.length+' itens preenchidos.'):'A analista está preenchendo ('+n+' de '+C.xs.length+' itens).';
+    if(k===1) return gestor()?'Confira os números e aprove, ou devolva com o motivo.':'Esperando o gestor aprovar.';
+    if(k===2) return analista()?'Lance os números no Focco (o Excel tem a aba "Para lançar no Focco") e toque em "Já lancei no Focco".':'Aprovada. A analista vai lançar no Focco.';
+    if(k===3) return 'Importe o RPRE0301 de '+mL(cp)+' em Importar do Focco para o painel conferir.'+(C.prevFoc?' Tem item diferente: confira na coluna Previsão.':'');
+    return 'Pronto: a previsão do Focco está igual à aprovada.'; }
+
+  function vInicio(){ liga(); const cur=hojeM(), prox=addM(cur,1), nm=String(P.nomeDe(P.S.uid)||'').split(' ')[0];
+    const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>${nm?'Olá, '+esc(nm):'Início'}</h1><div class="sub">${esc(new Date().toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'}))}</div></div></div>`;
+    if(!(baseOk()&&O.histOk)) return topo+'<section class="card"><div class="empty">Carregando…</div></section>';
+    ligaPrev(prox); const D=O.prev[prox]; const F=frescor(), C=D?calc(prox):null, {R,L}=acomp(cur);
+    const fazer=[];
+    F.filter(x=>(x.k==='ext'||x.k==='prev')&&x.tom!=='ok').forEach(x=>fazer.push({tit:x.t+': '+x.v,txt:x.dica,tom:x.tom==='crit'?'crit':'warn',bt:{t:'Importar',attr:'data-go="comimp"'}}));
+    if(D&&C){ const k=passoDe(D,C), meu=(k===0&&analista())||(k===1&&gestor())||(k===2&&analista())||(k===3&&analista());
+      if(k<4) fazer.push({rot:'Previsão de '+mL(prox),tit:['Preencher a previsão','Aprovar a previsão','Lançar no Focco','Conferir com o Focco'][k]+(meu?'':' (com '+(k===1?'o gestor':'a analista')+')'),txt:oQueFazer(D,C,prox),tom:D.st==='devolvida'?'crit':meu?'warn':'',bt:{t:meu?'Abrir':'Ver',attr:`data-act="cm2-irprev" data-v="${prox}"`}}); }
+    const ab=L.filter(z=>z.sit==='abaixo'), fl=L.filter(z=>z.falta);
+    if(fl.length) fazer.push({tit:fl.length+' itens com pedido maior que o estoque',txt:fl.slice(0,4).map(z=>z.x.c).join(', ')+(fl.length>4?'…':'')+' · consulte o PCP antes de prometer prazo',tom:'crit',bt:{t:'Ver',attr:'data-act="cm2-irac" data-v="falta"'}});
+    if(ab.length&&R.fr>=0.25) fazer.push({tit:ab.length+' itens vendendo abaixo do ritmo em '+mC(cur),txt:'Abaixo de 85% do esperado para os dias úteis que já passaram.',tom:'warn',bt:{t:'Ver',attr:'data-act="cm2-irac" data-v="abaixo"'}});
+    const tp=L.reduce((a,z)=>a+z.p,0), tv=L.reduce((a,z)=>a+z.v,0), te=L.reduce((a,z)=>a+z.esp,0), tpj=L.reduce((a,z)=>a+N(z.proj),0), pc=(a,b)=>b?Math.round(a/b*100):0;
+    const mes=P.ui.cartao({tit:'Vendas de '+mL(cur),acoes:`<button class="lnk" data-go="compxf">Acompanhar o mês ›</button>`,corpo:tp||tv?`<div class="cm2-big"><b>${fN(tv)}</b> sc vendidos${R.ate?' até '+P.dm(R.ate):''}</div>
+      <div class="cm2-pg"><i style="width:${Math.min(100,pc(tv,tp))}%"></i>${R.pas>=3&&R.fr<1?`<em style="left:${R.fr*100}%" title="onde deveria estar hoje"></em>`:''}</div>
+      <div class="cm2-kv"><span>Previsto <b>${tp?fN(tp):'—'}</b></span>${R.fech||R.pas>=3?`<span>Esperado até hoje <b>${fN(te)}</b> (${pc(tv,te)}%)</span>`:''}${R.fech||R.pas>=3?`<span>Se continuar <b>${fN(tpj)}</b> (${pc(tpj,tp)}% do previsto)</span>`:'<span>A projeção aparece a partir do 3º dia útil</span>'}</div>`:'<div class="empty">Sem previsão nem venda do mês ainda.</div>'});
+    const prv=D&&C?P.ui.cartao({tit:'Previsão de '+mL(prox),acoes:`<button class="lnk" data-act="cm2-irprev" data-v="${prox}">Abrir ›</button>`,corpo:passos(D,C)+`<p class="cm2-oq">${esc(oQueFazer(D,C,prox))}</p>`}):'';
+    const top=(xs,t,vazio)=>P.ui.cartao({tit:t,corpo:xs.length?`<ol class="cm2-tl">${xs.map(z=>`<li><button class="lnk" data-act="cm2-cc" data-v="${esc(z.x.c)}" data-ir="1"><code>${esc(z.x.c)}</code></button> <span>${esc(z.x.d)}</span><b>${fN(z.v)}</b><small>${z.p?z.pc+'% do previsto':'sem previsão'}</small></li>`).join('')}</ol>`:`<div class="empty">${vazio}</div>`});
+    const dados=P.ui.cartao({tit:'Dados do Focco',acoes:`<button class="lnk" data-go="comimp">Importar ›</button>`,corpo:`<ul class="cm2-dl">${F.map(x=>`<li class="${x.tom}"><i></i><span><b>${esc(x.t)}</b><small>${esc(x.v)}${x.s?' · '+esc(x.s):''}</small></span></li>`).join('')}</ul>`});
+    let guiaOff=false; try{ guiaOff=localStorage.getItem('cm2-guia-'+P.S.uid)==='1'; }catch(e){}
+    const guia=guiaOff?'':`<section class="cm2-guia"><div class="cm2-gh"><b>Como funciona o Comercial</b><button class="lnk" data-act="cm2-guiax">Entendi, esconder</button></div><ol>
+      <li><span>1</span><div><b>Importe do Focco</b><small>A previsão (RPRE0301) e o Extrato. A faixa amarela avisa quando estão atrasados.</small><button class="lnk" data-go="comimp">Importar do Focco ›</button></div></li>
+      <li><span>2</span><div><b>Faça a previsão do mês que vem</b><small>O painel sugere pelo histórico. A analista ajusta e envia; o gestor aprova ou devolve.</small><button class="lnk" data-go="comprev">Fazer a previsão ›</button></div></li>
+      <li><span>3</span><div><b>Lance no Focco</b><small>Com a previsão aprovada, use a aba "Para lançar no Focco" do Excel e marque "Já lancei".</small></div></li>
+      <li><span>4</span><div><b>Acompanhe o mês</b><small>Veja o que está vendendo abaixo do previsto e os pedidos maiores que o estoque.</small><button class="lnk" data-go="compxf">Acompanhar o mês ›</button></div></li></ol></section>`;
+    return topo+`<div class="cm2 cm2-ini">${guia}${P.ui.cartao({tit:'O que fazer agora',corpo:P.ui.pv(fazer,{vazio:'Tudo em dia. Nada esperando por você.'})})}
+      <div class="cm2-g2">${mes}${prv}</div><div class="cm2-g3">${top(L.slice().sort((a,b)=>b.v-a.v).slice(0,6),'Mais vendidos em '+mC(cur),'Sem venda ainda.')}${top(ab.slice().sort((a,b)=>(a.v-a.esp)-(b.v-b.esp)).slice(0,6),'Mais abaixo do ritmo','Nenhum item abaixo do ritmo.')}${dados}</div></div>`; }
 
   /* ---------- exportar ---------- */
   function linhasExp(cp){ const D=O.prev[cp]||{}, C=calc(cp); return C.xs.map(r=>({r,v:val(D,r),o:((D.itens||{})[r.c]||{}).o||''})); }
@@ -267,6 +353,11 @@
     try{
       if(a==='cm2-aba'){ O.aba=b.dataset.v; P.render(); return; }
       if(a==='cm2-cs'){ O.cs=b.dataset.v; P.render(); return; }
+      if(a==='cm2-mesv'){ O.cp=b.dataset.v; O.ed={}; P.render(); return; } if(a==='cm2-acm'){ O.acp=b.dataset.v; P.render(); return; }
+      if(a==='cm2-acpcp'){ O.acPcp=!O.acPcp; P.render(); return; } if(a==='cm2-af'){ O.af=b.dataset.v; P.render(); return; } if(a==='cm2-afam'){ O.afam=O.afam===b.dataset.v?'':b.dataset.v; P.render(); return; }
+      if(a==='cm2-axls'){ await acXls(); return; } if(a==='cm2-guiax'){ try{ localStorage.setItem('cm2-guia-'+P.S.uid,'1'); }catch(e){} P.render(); return; }
+      if(a==='cm2-irprev'){ O.cp=b.dataset.v; O.ed={}; P.go('comprev'); return; } if(a==='cm2-irac'){ O.acp=hojeM(); O.af=b.dataset.v; O.afam=''; P.go('compxf'); return; }
+      if(a==='cm2-rel'){ P.go(b.dataset.v); return; }
       if(a==='cm2-cc'){ O.cc=b.dataset.v; if(b.dataset.ir){ O.cs='prod'; } O.cq=''; P.render(); try{ window.scrollTo(0,0); }catch(e){} return; }
       if(a==='cm2-cxls'){ await consXls(); return; } if(a==='cm2-mxls'){ await mesXls(); return; }
       if(a==='cm2-usa'){ O.ed[cp+'|'+b.dataset.v]=(C.xs.find(r=>r.c===b.dataset.v)||{}).s||0; salvaEd(cp); P.render(); return; }
@@ -284,6 +375,7 @@
     for(const k in O.ed){ const [m,c]=k.split('|'); if(m!==cp) continue; const r=(calc(cp).xs.find(x=>x.c===c))||{}; it[c]=Object.assign({},it[c]||{},{v:O.ed[k],s:r.s}); delete O.ed[k]; } await grava(cp,{itens:it,st:D.st||'rascunho'},null); }
   document.addEventListener('input',ev=>{ const t=ev.target; if(!t||!t.classList) return; const cp=alvo();
     if(t.id==='cm2-cq'){ O.cq=t.value; const q=O.cq.trim().toLowerCase(); let n=0; document.querySelectorAll('#cm2-res button').forEach(b=>{ const ok=q&&b.dataset.b.includes(q)&&n<25; if(ok) n++; b.hidden=!ok; }); return; }
+    if(t.id==='cm2-aq'){ O.aq=t.value; const q=O.aq.trim().toLowerCase(); document.querySelectorAll('.cm2-ac tbody tr[data-b]').forEach(r=>{ r.hidden=q?!r.dataset.b.includes(q):false; }); return; }
     if(t.id==='cm2-mq'){ O.mq=t.value; const q=O.mq.trim().toLowerCase(); document.querySelectorAll('.cm2-t tbody tr[data-b]').forEach(r=>{ r.hidden=q?!r.dataset.b.includes(q):false; }); return; }
     if(t.id==='cm2-q'){ O.q=t.value; const q=O.q.trim().toLowerCase(); document.querySelectorAll('.cm2-t tbody tr[data-b]').forEach(r=>{ r.hidden=q?!r.dataset.b.includes(q):false; }); return; }
     if(t.classList.contains('cm2-in')){ const v=String(t.value).replace(/\D/g,''); O.ed[cp+'|'+t.dataset.c]=v===''?null:+v; salvaEd(cp); return; } });
@@ -306,16 +398,16 @@
 
 
   /* ---------- 01/12: telas do Comercial na lateral, embaixo de "Comercial" (como o RH e o gestor) ---------- */
-  const CNIC={comprev:'grafico',compxf:'lista',comcons:'lupa',comcom:'analise',comdia:'relogio',comimp:'baixar'};
+  const CNIC={cominicio:'grid',comprev:'grafico',compxf:'lista',comcons:'lupa',comcom:'analise',comdia:'relogio',comimp:'baixar'};
   function navCom(){ const nl=document.getElementById('navlist'); if(!nl) return; const TL=Object.keys(TELAS_C), aqui=TL.includes(P.S.view);
     const ms=P.modsVis?P.modsVis():[], solo=ms.length===1&&ms[0]==='comercial';
     document.body.classList.toggle('com-lat',aqui); if(!aqui){ nl.querySelectorAll('.com-sub').forEach(x=>x.remove()); return; }
-    const itens=TL.filter(v=>P.viewOk(v)).map(v=>`<button class="navbtn ${solo?'':'gxg-si'}" data-go="${v}" ${P.S.view===v?'aria-current="page"':''}>${solo?P.ic(CNIC[v]||'grid',18):''}<span>${esc(TELAS_C[v].nome)}</span></button>`).join('');
-    if(solo){ if(nl.dataset.com!==itens||!nl.querySelector('[data-go="comprev"]')){ nl.dataset.com=itens; nl.innerHTML=itens; } const lb=nl.previousElementSibling; if(lb&&lb.classList.contains('modulo')) lb.textContent='COMERCIAL'; return; }
+    const cv=P.S.view==='comdia'?'comcom':P.S.view, itens=TL.filter(v=>P.viewOk(v)&&TELAS_C[v].menu!==false).map(v=>`<button class="navbtn ${solo?'':'gxg-si'}" data-go="${v}" ${cv===v?'aria-current="page"':''}>${solo?P.ic(CNIC[v]||'grid',18):''}<span>${esc(TELAS_C[v].nome)}</span></button>`).join('');
+    if(solo){ if(nl.dataset.com!==itens||!nl.querySelector('[data-go="cominicio"]')){ nl.dataset.com=itens; nl.innerHTML=itens; } const lb=nl.previousElementSibling; if(lb&&lb.classList.contains('modulo')) lb.textContent='COMERCIAL'; return; }
     const bt=nl.querySelector('[data-mod="comercial"]'); if(!bt) return; let sub=bt.nextElementSibling;
     if(!(sub&&sub.classList.contains('com-sub'))){ sub=document.createElement('div'); sub.className='gxg-sub com-sub'; bt.after(sub); }
     if(sub.dataset.h!==itens){ sub.dataset.h=itens; sub.innerHTML=itens; } }
-  { const nl=document.getElementById('navlist'); if(nl&&window.MutationObserver) new MutationObserver(()=>{ if(document.body.classList.contains('com-lat')&&(!nl.querySelector('[data-go="comprev"]'))){ nl.dataset.com=''; navCom(); } }).observe(nl,{childList:true}); }
+  { const nl=document.getElementById('navlist'); if(nl&&window.MutationObserver) new MutationObserver(()=>{ if(document.body.classList.contains('com-lat')&&(!nl.querySelector('[data-go="cominicio"]'))){ nl.dataset.com=''; navCom(); } }).observe(nl,{childList:true}); }
 
   const css=document.createElement('style'); css.id='cm2-css'; css.textContent=`
 .cm2{display:grid;gap:14px}.cm2-top{display:flex;gap:10px;align-items:center}.cm2-ab{display:inline-flex;border:1px solid var(--line,#d9e0e5);border-radius:12px;overflow:hidden;background:var(--surface)}.cm2-ab button{border:0;background:transparent;padding:9px 16px;font:inherit;cursor:pointer;color:inherit}.cm2-ab button.on{background:var(--teal-strong);color:#fff}
@@ -342,7 +434,36 @@
 .cm2-res button{border:0;border-bottom:1px solid var(--line,#eef1f3);background:transparent;text-align:left;padding:9px 12px;font:inherit;cursor:pointer}.cm2-res button:hover{background:var(--surface-2,#f4f6f8)}.cm2-res small{color:var(--muted);margin-left:6px}
 .cm2-ct td,.cm2-ct th{padding:6px 7px}.cm2-cpv td{color:var(--muted);font-size:12px;border-bottom:2px solid var(--line,#e3e8ec)}.cm2-cpv td small{display:block;font-size:10.5px}.cm2-cur{background:var(--teal-wash,#f0f7f9)}.cm2-mu{color:var(--muted)}
 .cm2-gr{width:100%;height:auto}.cm2-lg{display:flex;gap:16px;font-size:12px;color:var(--muted);margin-top:6px}.cm2-lg i{display:inline-block;width:12px;height:12px;border-radius:3px;margin-right:5px;vertical-align:-1px}.cm2-lg i.ln{height:3px;background:var(--ink,#1d2b33);vertical-align:3px}
-.cm2-ab button.on{background:var(--teal-strong,#143f54);color:#fff}
+.cm2-mn{display:flex;align-items:center;gap:4px;background:var(--surface);border:1px solid var(--line,#e3e8ec);border-radius:14px;padding:4px;align-self:center}.cm2-mn span{min-width:150px;text-align:center;font-weight:600}
+.cm2-bar select,.cm2-bar input.txt{height:40px!important;border:1px solid var(--line,#d9e0e5);border-radius:10px;padding:0 12px;background:var(--surface);font:inherit;font-size:14px;color:var(--ink)}
+.cm2-mnb{width:38px;height:38px;border:0;border-radius:10px;background:transparent;font-size:20px;cursor:pointer;color:var(--ink)}.cm2-mnb:hover:not(:disabled){background:var(--surface-2,#f1f4f6)}.cm2-mnb:disabled{opacity:.3;cursor:default}
+.cm2-ad{display:flex;align-items:center;gap:10px;background:color-mix(in srgb,var(--warn,#d08a00) 10%,var(--surface));border:1px solid color-mix(in srgb,var(--warn,#d08a00) 45%,transparent);color:var(--ink);border-radius:12px;padding:9px 14px;margin:0 0 14px;font-size:13.5px}.cm2-ad.crit{background:color-mix(in srgb,var(--pc-crit,#c0392b) 9%,var(--surface));border-color:color-mix(in srgb,var(--pc-crit,#c0392b) 45%,transparent)}.cm2-ad span{flex:1}.cm2-ad svg{color:var(--warn,#d08a00);flex:none}.cm2-ad.crit svg{color:var(--pc-crit,#c0392b)}
+.cm2-st{display:flex;gap:18px;align-items:center}.cm2-st>div:first-child{flex:1 1 auto}.cm2-oq{margin:8px 0 2px;font-size:14px}
+.cm2-ps{list-style:none;display:flex;gap:0;margin:0;padding:0;flex-wrap:wrap}.cm2-ps li{display:flex;align-items:center;gap:7px;font-size:12.5px;color:var(--muted);padding-right:26px;position:relative}
+.cm2-ps li:not(:last-child)::after{content:'';position:absolute;right:8px;top:50%;width:10px;height:1px;background:var(--line,#cfd8de)}
+.cm2-ps li span{width:22px;height:22px;border-radius:50%;display:grid;place-items:center;font-size:11.5px;font-weight:600;background:var(--surface-2,#eef2f4);color:var(--muted)}
+.cm2-ps li.feito span{background:var(--pc-ok,#2e8b57);color:#fff}.cm2-ps li.agora{color:var(--ink);font-weight:600}.cm2-ps li.agora span{background:var(--teal-strong,#143f54);color:#fff}
+.cm2-chips{display:flex;gap:6px;flex-wrap:wrap}.cm2-chip{border:1px solid var(--line,#dfe5ea);background:var(--surface);border-radius:999px;padding:7px 12px;font:inherit;font-size:13px;cursor:pointer;color:var(--ink)}.cm2-chip b{font-weight:600;margin-left:3px;color:var(--muted)}
+.cm2-chip.on{background:var(--teal-strong,#143f54);border-color:var(--teal-strong,#143f54);color:#fff}.cm2-chip.on b{color:#fff}.cm2-chip.crit:not(.on){border-color:var(--pc-crit,#c0392b);color:var(--pc-crit,#c0392b)}.cm2-chip.crit b{color:inherit}
+.cm2-fb{display:grid;grid-template-columns:repeat(auto-fill,minmax(340px,1fr));gap:6px 22px;margin-bottom:6px}.cm2-fbi{display:grid;grid-template-columns:150px 1fr auto;gap:10px;align-items:center;border:0;background:transparent;padding:6px 8px;border-radius:10px;font:inherit;text-align:left;cursor:pointer;color:var(--ink)}
+.cm2-fbi:hover,.cm2-fbi.on{background:var(--surface-2,#f1f4f6)}.cm2-fbn{font-size:13px;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cm2-fbb{position:relative;height:10px;border-radius:6px;background:var(--surface-2,#e9eef1)}.cm2-fbb i{position:absolute;inset:0 auto 0 0;border-radius:6px;background:var(--teal,#2a6f85)}.cm2-fbb i.w{background:var(--warn,#d08a00)}
+.cm2-fbb em{position:absolute;top:-4px;bottom:-4px;width:2px;background:var(--ink,#1d2b33);border-radius:2px}.cm2-fbv{font-size:12.5px;white-space:nowrap}.cm2-fbv small{color:var(--muted)}.cm2-fbv b{font-weight:600;margin-left:4px}
+.cm2-pb{display:inline-block;width:46px;height:6px;border-radius:4px;background:var(--surface-2,#e9eef1);margin-right:7px;vertical-align:middle;overflow:hidden}.cm2-pb i{display:block;height:100%;background:var(--teal,#2a6f85)}
+.cm2-ac td small{display:block;font-size:11px}.cm2-rod{display:flex;justify-content:space-between;gap:14px;align-items:flex-start;margin-top:10px}.cm2-rod .lnk{white-space:nowrap}
+.cm2-ini .card{margin:0}.cm2-ini{display:grid;gap:14px}.cm2-g2{display:grid;grid-template-columns:1.3fr 1fr;gap:14px}.cm2-g3{display:grid;grid-template-columns:repeat(3,1fr);gap:14px}
+.cm2-big{font-size:14px;color:var(--muted)}.cm2-big b{font-size:34px;font-weight:300;color:var(--ink);margin-right:4px}
+.cm2-pg{position:relative;height:12px;border-radius:8px;background:var(--surface-2,#e9eef1);margin:12px 0 10px}.cm2-pg i{position:absolute;inset:0 auto 0 0;border-radius:8px;background:var(--teal,#2a6f85)}.cm2-pg em{position:absolute;top:-5px;bottom:-5px;width:3px;border-radius:2px;background:var(--ink,#1d2b33)}
+.cm2-kv{display:flex;flex-wrap:wrap;gap:6px 22px;font-size:13px;color:var(--muted)}.cm2-kv b{color:var(--ink);font-weight:600}
+.cm2-tl{list-style:none;margin:0;padding:0;display:grid;gap:2px}.cm2-tl li{display:grid;grid-template-columns:auto 1fr auto;gap:2px 10px;align-items:baseline;padding:7px 0;border-bottom:1px solid var(--line,#eef1f3);font-size:13px}.cm2-tl li span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cm2-tl li small{grid-column:2/-1;color:var(--muted);font-size:11.5px;margin-top:-2px}
+.cm2-dl{list-style:none;margin:0;padding:0;display:grid;gap:10px}.cm2-dl li{display:flex;gap:10px;align-items:flex-start;font-size:13px}.cm2-dl li i{width:9px;height:9px;border-radius:50%;margin-top:5px;flex:none;background:var(--muted)}.cm2-dl li.ok i{background:var(--pc-ok,#2e8b57)}.cm2-dl li.warn i{background:var(--warn,#d08a00)}.cm2-dl li.crit i{background:var(--pc-crit,#c0392b)}.cm2-dl small{display:block;color:var(--muted)}
+.cm2-tl2{grid-template-columns:repeat(auto-fill,minmax(380px,1fr));column-gap:28px}
+.cm2-guia{background:var(--surface);border:1px solid var(--line,#e3e8ec);border-radius:16px;padding:16px 18px}.cm2-gh{display:flex;justify-content:space-between;align-items:center;margin-bottom:10px}.cm2-gh b{font-size:15px}
+.cm2-guia ol{list-style:none;margin:0;padding:0;display:grid;grid-template-columns:repeat(4,1fr);gap:14px}.cm2-guia li{display:flex;gap:10px;align-items:flex-start}.cm2-guia li>span{flex:none;width:28px;height:28px;border-radius:50%;display:grid;place-items:center;background:var(--teal-strong,#143f54);color:#fff;font-weight:600;font-size:13px}
+.cm2-guia li b{display:block;font-size:13.5px}.cm2-guia li small{display:block;color:var(--muted);font-size:12.5px;margin:2px 0 4px;line-height:1.4}.cm2-guia .lnk{padding:0;font-size:12.5px}
+@media(max-width:1100px){.cm2-guia ol{grid-template-columns:1fr 1fr}}@media(max-width:600px){.cm2-guia ol{grid-template-columns:1fr}}
+.cm2-relab{margin:0 0 14px;display:inline-flex}
+.cm2-ab{display:inline-flex;gap:2px;background:var(--surface-2,#eef2f4);border-radius:12px;padding:3px}.cm2-ab button{border:0;background:transparent;padding:8px 14px;border-radius:9px;font:inherit;font-size:13.5px;cursor:pointer;color:var(--ink)}.cm2-ab button.on{background:var(--surface);color:var(--ink);font-weight:600;box-shadow:0 1px 3px rgba(0,0,0,.08)}
+@media(max-width:1100px){.cm2-g2,.cm2-g3{grid-template-columns:1fr}}
 @media (min-width:861px){ body.com-lat #view>nav.tabs{display:none} }
 @media(max-width:760px){
 .cm2-fx{flex-wrap:nowrap;overflow-x:auto;gap:6px;margin:0 -2px 10px;padding:2px 2px 4px;scrollbar-width:none}.cm2-fx::-webkit-scrollbar{display:none}.cm2-fxi{flex:0 0 auto;max-width:230px;padding:6px 10px;font-size:12px}.cm2-fxi small{display:none}.cm2-fx>.btn{height:34px;font-size:13px;flex:none;padding:0 12px}
@@ -359,19 +480,23 @@
 .cm2-t:not(.cm2-ct) tbody tr[data-b] td:nth-child(1){grid-column:1/-1}.cm2-t:not(.cm2-ct) tbody tr[data-b] td:nth-child(2){grid-column:1/-1;margin-top:-4px}
 .cm2-t:not(.cm2-ct) tbody tr[data-b] td.n::before{display:block;font-size:10.5px;color:var(--muted);text-transform:uppercase;letter-spacing:.03em;font-weight:600}
 .cm2-prv tbody tr[data-b] td:nth-child(3){display:none}.cm2-prv tbody tr[data-b] td:nth-child(4)::before{content:'Média 3 m'}.cm2-prv tbody tr[data-b] td:nth-child(5)::before{content:'Ano passado'}
-.cm2-prv tbody tr[data-b] td:nth-child(6)::before{content:'Sugestão'}.cm2-prv tbody tr[data-b] td:nth-child(7)::before{content:'Previsão'}.cm2-prv tbody tr[data-b] td:nth-child(8)::before{content:'× sugestão'}
+.cm2-prv tbody tr[data-b] td:nth-child(6)::before{content:'Sugestão'}.cm2-prv tbody tr[data-b] td:nth-child(7)::before{content:'Previsão'}.cm2-prv tbody tr[data-b] td:nth-child(8)::before{content:'vs. sugestão'}
 .cm2-prv tbody tr[data-b] td:nth-child(9){grid-column:1/-1}.cm2-prv tbody tr[data-b] td:nth-child(9):empty{display:none}.cm2-prv .cm2-in{width:100%;height:40px;font-size:16px}.cm2-prv .cm2-ob{height:40px;font-size:16px}
 .cm2-mes tbody tr[data-b] td:nth-child(3)::before{content:'Previsto'}.cm2-mes tbody tr[data-b] td:nth-child(4)::before{content:'Vendido'}.cm2-mes tbody tr[data-b] td:nth-child(5)::before{content:'Diferença'}.cm2-mes tbody tr[data-b] td:nth-child(6)::before{content:'% previsto'}.cm2-mes tbody tr[data-b]{grid-template-columns:1fr 1fr}
 .cm2-t:not(.cm2-ct) tfoot{display:block}.cm2-t:not(.cm2-ct) tfoot tr{display:grid;grid-template-columns:1fr 1fr;gap:6px 14px;background:var(--surface);border:1px solid var(--line,#e3e8ec);border-radius:12px;padding:10px 12px}.cm2-t:not(.cm2-ct) tfoot td:first-child{grid-column:1/-1;font-size:13px}.cm2-t:not(.cm2-ct) tfoot td{border:0;padding:0}.cm2-t:not(.cm2-ct) tfoot td:empty{display:none}
 .cm2-prv tfoot td:nth-child(2)::before{content:'Média ';color:var(--muted);font-weight:400}.cm2-prv tfoot td:nth-child(4)::before{content:'Sugestão ';color:var(--muted);font-weight:400}.cm2-prv tfoot td:nth-child(5)::before{content:'Previsão ';color:var(--muted);font-weight:400}.cm2-prv tfoot td:nth-child(3){display:none}
 .cm2-ct{font-size:12px}.cm2-ct td,.cm2-ct th{padding:5px}.cm2-tw:has(.cm2-ct){overflow-x:auto;background:var(--surface);border:1px solid var(--line,#e3e8ec)}
 .head:has(.cm2-ab){flex-wrap:wrap}.cm2-ab{width:100%}.cm2-ab button{flex:1}
+.head:has(.cm2-mn){flex-wrap:wrap}.cm2-mn{width:100%}.cm2-mn span{flex:1}.cm2-st{flex-direction:column}.cm2-ps li{padding-right:14px;font-size:11.5px}.cm2-ps li:not(:last-child)::after{display:none}.cm2-fbi{grid-template-columns:90px 1fr}.cm2-fbv{grid-column:1/-1}.cm2-rod{flex-direction:column}
+.cm2-tl2{grid-template-columns:1fr}.cm2-bar .cm2-chips{flex:1 1 100%;min-width:0;flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.cm2-chip{flex:none}.cm2-bar #cm2-aq{flex:1 1 60%}
+.cm2-ac tbody tr[data-b] td:nth-child(3)::before{content:'Previsto'}.cm2-ac tbody tr[data-b] td:nth-child(4)::before{content:'Vendido'}.cm2-ac tbody tr[data-b] td:nth-child(5)::before{content:'% previsto'}.cm2-ac tbody tr[data-b] td:nth-child(6){grid-column:1/-1}.cm2-ac tbody tr[data-b] td:nth-child(7)::before{content:'Se continuar'}.cm2-ac tbody tr[data-b] td:nth-child(8)::before{content:'Estoque'}.cm2-ac tbody tr[data-b] td:nth-child(9)::before{content:'Pedidos'}.cm2-ac tbody tr[data-b] td:empty{display:none}.cm2-ac tr.cm2-fh td:nth-child(n+2):not(:nth-child(4)){display:none}
 }`;
   document.head.appendChild(css);
 
-  const TELAS_C={ comprev:{ nome:'Previsão de venda', mob:'Previsão', render:vTela },
-    compxf:{ nome:'Previsto × faturado', mob:'Prev.×Fat.', render:()=>vAnl('anlmes') }, comcons:{ nome:'Consulta', mob:'Consulta', render:vCons },
-    comcom:{ nome:'Produção × Comercial', mob:'Mês', render:()=>vAnl('anlcom') }, comdia:{ nome:'Como foi o dia', mob:'Dia', render:()=>vAnl('anlcomdia') },
+  const relAbas=v=>`<div class="cm2-ab cm2-relab">${[['comcom','Produção × Comercial (mês)'],['comdia','Como foi o dia']].map(([k,t])=>`<button class="${v===k?'on':''}" data-act="cm2-rel" data-v="${k}">${t}</button>`).join('')}</div>`;
+  const TELAS_C={ cominicio:{ nome:'Início', mob:'Início', render:vInicio }, comprev:{ nome:'Fazer a previsão', mob:'Previsão', render:vTela },
+    compxf:{ nome:'Acompanhar o mês', mob:'Mês', render:vAcomp }, comcons:{ nome:'Consultar vendas', mob:'Consulta', render:vCons },
+    comcom:{ nome:'Relatórios', mob:'Relatórios', render:()=>vAnl('anlcom',relAbas('comcom')) }, comdia:{ nome:'Como foi o dia', mob:'Dia', menu:false, render:()=>vAnl('anlcomdia',relAbas('comdia')) },
     comimp:{ nome:'Importar do Focco', mob:'Importar', render:vImp } };
   Object.values(TELAS_C).forEach(t=>{ const r=t.render; t.render=()=>{ queueMicrotask(navCom); return r(); }; });
   P.registrarModulo({ id:'comercial', nome:'Comercial', ic:'grafico', telas:TELAS_C, iniciar:()=>{} });

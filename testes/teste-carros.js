@@ -50,7 +50,10 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!
  const f=await pb.evaluate(()=>({t:(document.querySelector('.cv-fl')||{}).innerText||'',ops:[...document.querySelectorAll('#cv-mot .cv-mt b')].map(o=>o.textContent),km:(document.getElementById('cv-km')||{}).value}));
  ok('QR do carro abre a saída com placa, último km e só motoristas liberados', /Registrar saída/.test(f.t)&&/ABC1D23/.test(f.t)&&/45\.230/.test(f.t)&&f.km==='45230'&&f.ops.includes('Carlos Bento')&&!f.ops.includes('Joana Prado'), JSON.stringify(f).slice(0,300));
  await pb.click('[data-act="cv-saida"]'); await H.dorme(300); ok('Sem motorista não registra', await pb.evaluate(()=>/Escolha o motorista/.test(document.body.innerText)));
- await pb.click('#cv-mot .cv-mt:has-text("Carlos Bento")'); await H.dorme(200); await pb.fill('#cv-km','45200'); await pb.click('[data-act="cv-saida"]'); await H.dorme(300);
+ await pb.click('#cv-mot .cv-mt:has-text("Carlos Bento")'); await H.dorme(200); await pb.fill('#cv-km','45250'); await pb.click('[data-act="cv-saida"]'); await H.dorme(300);
+ ok('Motorista com login no celular: a portaria não registra a saída direto (ele faz o checklist e pede pelo celular)', await pb.evaluate(()=>/usa o painel no celular: ele faz o checklist/.test(document.body.innerText)));
+ /* daqui em diante o teste segue o caminho antigo (portaria registra, motorista confirma depois), que continua no código só para os testes */
+ await pb.evaluate(()=>{ __carros.testeAntigo=true; }); await pb.fill('#cv-km','45200'); await pb.click('[data-act="cv-saida"]'); await H.dorme(300);
  ok('Km menor que o último é recusado', await pb.evaluate(()=>/não pode ser menor que o último registrado \(45\.230 km\)/.test(document.body.innerText)));
  await pb.fill('#cv-km','45250'); await pb.fill('#cv-obs','Vai ao banco'); await pb.click('[data-act="cv-saida"]'); await H.dorme(300);
  ok('Km diferente do último pede confirmação', await pb.evaluate(()=>/20 km sem registro/.test(document.body.innerText)&&/Confirmar saída/.test(document.body.innerText)));
@@ -97,7 +100,7 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!
  await pb.evaluate(x=>{ const o=JSON.parse(localStorage.getItem('__srv')); o.docs=x; localStorage.setItem('__srv',JSON.stringify(o)); },sm); await pb.reload(); await H.dorme(3500); await pb.evaluate(()=>{ if(__T.S().view!=='portaria') __T.go('portaria'); }); await H.dorme(800);
  const t1=await pb.evaluate(()=>document.body.innerText);
  ok('Depois da confirmação o carro aparece em "Fora agora" com o motorista', /Fora agora\s*1/i.test(t1)&&/Registrar volta/.test(t1)&&/Carlos Bento/.test(t1), t1.slice(0,300).replace(/\n/g,' | '));
- await pb.click(`[data-act="cv-abre"][data-v="${cid}"]`); await H.dorme(400);
+ await pb.evaluate(()=>{ __carros.testeAntigo=true; }); await pb.click(`[data-act="cv-abre"][data-v="${cid}"]`); await H.dorme(400);
  const fv=await pb.evaluate(()=>(document.querySelector('.cv-fl')||{}).innerText||'');
  ok('Tocar no carro fora abre a volta (saiu com, km da saída, frota e o que o motorista confirmou)', /Registrar volta/.test(fv)&&/Carlos Bento/.test(fv)&&/45\.250/.test(fv)&&/Frota 12/.test(fv)&&/carro limpo · avaria antes da saída: Risco na porta direita/.test(fv), fv.replace(/\n/g,' | ').slice(0,200));
  await pb.fill('#cv-km','45240'); await pb.click('[data-act="cv-volta"]'); await H.dorme(300);

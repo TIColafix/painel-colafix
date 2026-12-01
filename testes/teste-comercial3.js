@@ -19,11 +19,14 @@ const H=require('./harness'); const fs=require('fs'); const res=[]; const ok=(n,
   await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'ana','ana123'); await H.dorme(3000);
   await p.evaluate(()=>__T.go('comprev')); await H.dorme(2500);
   const tabs=await p.evaluate(()=>document.body.innerText);
-  ok('Abas do Comercial', ['Previsão de venda','Previsto × faturado','Consulta','Produção × Comercial','Como foi o dia','Importar do Focco'].every(t=>tabs.includes(t)), '');
+  ok('Abas do Comercial', ['Início','Fazer a previsão','Acompanhar o mês','Consultar vendas','Relatórios','Importar do Focco'].every(t=>tabs.includes(t)), '');
   const lat=await p.evaluate(()=>[...document.querySelectorAll('#navlist [data-go]')].map(b=>b.dataset.go).join());
-  ok('As telas ficam na lateral, embaixo de Comercial', lat==='comprev,compxf,comcons,comcom,comdia,comimp', lat);
-  let fx=await p.evaluate(()=>(document.querySelector('.cm2-fx')||{}).innerText||'');
-  ok('Faixa mostra o faturamento atrasado e o botão de importar', /Faturamento \(Extrato\)/.test(fx)&&/Importar do Focco/.test(fx), fx.replace(/\s+/g,' '));
+  ok('As telas ficam na lateral, embaixo de Comercial', lat==='cominicio,comprev,compxf,comcons,comcom,comimp', lat);
+  let fx=await p.evaluate(()=>(document.querySelector('.cm2-ad')||{}).innerText||'');
+  ok('Aviso de dados atrasados com o atalho para importar', /Faturamento \(Extrato\)/.test(fx)&&/Importar do Focco/.test(fx), fx.replace(/\s+/g,' '));
+  await p.evaluate(()=>__T.go('cominicio')); await H.dorme(1500);
+  const ini=await p.evaluate(()=>document.getElementById('view').innerText.replace(/\s+/g,' '));
+  ok('Início: o que fazer agora, vendas do mês, previsão e dados do Focco', /O que fazer agora/i.test(ini)&&/Como funciona o Comercial/i.test(ini)&&/Preencher a previsão/.test(ini)&&/Faturamento \(Extrato\)/.test(ini)&&/Dados do Focco/i.test(ini), ini.slice(0,300));
   const av=await p.evaluate(()=>__comercial.frescor().map(x=>x.k+':'+x.tom).join(','));
   ok('Extrato velho = vermelho; previsão do mês atual não importada = atenção', /ext:crit/.test(av)&&/prev:warn/.test(av), av);
   await p.evaluate(()=>__T.go('comimp')); await H.dorme(1500);
@@ -48,7 +51,13 @@ const H=require('./harness'); const fs=require('fs'); const res=[]; const ok=(n,
   await p.fill('#cm2-mq','ac2'); await H.dorme(300);
   const vis=await p.evaluate(()=>[...document.querySelectorAll('.cm2-t tbody tr[data-b]')].filter(r=>!r.hidden).length);
   ok('Procurar item dentro do mês', vis===1, vis);
-  for(const [v,t] of [['compxf',/Previsão Mensal/],['comcom',/Produção × Comercial/],['comdia',/Como foi o dia/]]){ await p.evaluate(v=>__T.go(v),v); await H.dorme(2000);
+  await p.evaluate(()=>{ __comercial.O.acp=null; __T.go('compxf'); }); await H.dorme(1200); await p.click('[data-act="cm2-acm"]'); await H.dorme(800); await p.click('[data-act="cm2-acm"]'); await H.dorme(1000);
+  const ac=await p.evaluate(()=>document.getElementById('view').innerText.replace(/\s+/g,' '));
+  ok('Acompanhar o mês: previsto × vendido por item e família, com a situação', /Por família/i.test(ac)&&/1\.200/.test(ac)&&/Vendeu abaixo|Dentro do previsto/.test(ac), ac.slice(0,300));
+  await p.click('[data-act="cm2-acpcp"]'); await H.dorme(1200);
+  ok('Tabela detalhada do PCP dentro do acompanhamento', await p.evaluate(()=>/Previsão Mensal/i.test(document.getElementById('view').innerText)), '');
+  await p.click('[data-act="cm2-acpcp"]'); await H.dorme(500);
+  for(const [v,t] of [['comcom',/Produção × Comercial/],['comdia',/Como foi o dia/]]){ await p.evaluate(v=>__T.go(v),v); await H.dorme(2000);
     const h=await p.evaluate(()=>document.getElementById('view').innerText); ok('Abre '+v+' dentro do Comercial', t.test(h)&&!/Não foi possível|Sem acesso/.test(h)&&!/ANÁLISE PCP/.test(h), h.slice(0,160).replace(/\s+/g,' ')); }
   if(process.env.SHOT){ await p.evaluate(()=>__T.go('comimp')); await H.dorme(800); await p.screenshot({path:'/tmp/com-imp.png',fullPage:true}); await p.evaluate(()=>{ __comercial.O.cs='prod'; __T.go('comcons'); }); await H.dorme(1000); await p.screenshot({path:'/tmp/com-cons.png',fullPage:true}); await p.evaluate(()=>__T.go('compxf')); await H.dorme(1500); await p.screenshot({path:'/tmp/com-pxf.png',fullPage:true}); }
   ok('Sem erros', !er.length, er.join(' | '));

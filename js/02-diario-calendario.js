@@ -1438,18 +1438,37 @@ document.head.insertAdjacentHTML('beforeend','<style>.cal-lst .cal-lg{display:gr
 const AJ_GRUPOS=[['prod','Produção',/Sequência de cores|Linhas de produção|Motivos de parada|Ordens de produção/],['silos','Silos e cimento',/Silos e capacidades|Produtos|Limites de cor|WhatsApp/],
   ['almox','Almoxarifado',/almoxarifado/i],['dados','Backup e dados',/Backup|Trazer os dados|Erros do painel/]];
 let ajGrupo=(()=>{ try{ return localStorage.getItem('aj-grupo')||'prod'; }catch(e){ return 'prod'; } })();
+/* 01/12/2026 ("organizar melhor, está muito bagunçado"): menu à esquerda por assunto, todas as seções dentro do assunto (antes
+   algumas ficavam em cima das abas), ordem fixa dentro de cada assunto e o "Salvar ajustes" preso embaixo da tela. */
+const AJ_DESC={prod:'Linhas, motivos de parada, ordens e sequência de cores',silos:'Capacidade dos silos, produtos, cores e WhatsApp',almox:'E-mail dos ranchos do dia',dados:'Cópia de segurança, arquivo e erros',aparencia:'Letra do painel',outros:'Demais configurações'};
+const AJ_ORDEM=['Linhas de produção','Motivos de parada','Ordens de produção','Sequência de cores','Silos e capacidades','Produtos','Limites de cor','WhatsApp','E-mail do almoxarifado','Backup','Trazer os dados','Erros do painel','Aparência'];
 function ajSeparar(){ if(S.view!=='ajustes') return; const v=document.getElementById('view'); if(!v) return; const abas=v.querySelector(':scope > .chips'); if(!abas) return;
-  const secs=[...v.children].filter(e=>e!==abas&&!e.classList.contains('head')&&!e.classList.contains('aj-sub')&&!e.classList.contains('banner'));
-  const tem=new Set(); let salvar=null;
-  secs.forEach(e=>{ if(e.querySelector('[data-act="aj-salvar"]')&&!e.querySelector('h2')){ salvar=e; return; } const t=(e.querySelector('h2')||{}).innerText||''; const g=(AJ_GRUPOS.find(x=>x[2].test(t))||['outros'])[0]; e.dataset.ajg=g; tem.add(g); });
+  let lay=v.querySelector(':scope > .aj-lay'); if(!lay){ lay=document.createElement('div'); lay.className='aj-lay'; lay.innerHTML='<nav class="aj-nav" aria-label="Assunto"></nav><div class="aj-cont"></div>'; abas.after(lay); }
+  const nav=lay.querySelector('.aj-nav'), cont=lay.querySelector('.aj-cont');
+  const soltos=[...v.children].filter(e=>e!==abas&&e!==lay&&!e.classList.contains('head')&&!e.classList.contains('aj-sub')&&!e.classList.contains('banner')&&e.tagName!=='STYLE'&&e.tagName!=='SCRIPT');
+  const pos=e=>{ const t=(e.querySelector('h2')||{}).innerText||''; const i=AJ_ORDEM.findIndex(x=>t.indexOf(x)===0||t.indexOf(x)>=0); return i<0?99:i; };
+  if(soltos.length){ const todos=[...cont.children].concat(soltos); todos.sort((a,b)=>{ const sa=a.querySelector('[data-act="aj-salvar"]')&&!a.querySelector('h2'), sb=b.querySelector('[data-act="aj-salvar"]')&&!b.querySelector('h2'); return (sa?1:0)-(sb?1:0)||pos(a)-pos(b); }); todos.forEach(e=>cont.appendChild(e)); }
+  const secs=[...cont.children]; const tem=new Map(); let salvar=null;
+  secs.forEach(e=>{ if(e.querySelector('[data-act="aj-salvar"]')&&!e.querySelector('h2')){ salvar=e; e.classList.add('aj-salv'); return; } const t=(e.querySelector('h2')||{}).innerText||''; const g=(AJ_GRUPOS.find(x=>x[2].test(t))||['outros'])[0]; e.dataset.ajg=g; tem.set(g,(tem.get(g)||[]).concat([t.split('\n')[0]])); });
   if(!tem.has(ajGrupo)) ajGrupo=[...AJ_GRUPOS.map(x=>x[0]),'outros'].find(g=>tem.has(g))||'prod';
-  secs.forEach(e=>{ if(e===salvar) e.style.display=['prod','silos','almox'].includes(ajGrupo)?'':'none'; else e.style.display=e.dataset.ajg===ajGrupo?'':'none'; });
-  let sub=v.querySelector('.aj-sub'); const html=[...AJ_GRUPOS,['outros','Outros']].filter(g=>tem.has(g[0])).map(([k,l])=>`<button class="chip" data-act="aj-grupo" data-v="${k}" aria-pressed="${ajGrupo===k}">${l}</button>`).join('');
-  if(!sub){ sub=document.createElement('div'); sub.className='chips aj-sub'; sub.setAttribute('aria-label','Assunto'); abas.after(sub); }
-  if(sub.innerHTML!==html) sub.innerHTML=html; }
+  const comSalvar=['prod','silos','almox'].includes(ajGrupo);
+  secs.forEach(e=>{ if(e===salvar) e.style.display=comSalvar?'':'none'; else e.style.display=e.dataset.ajg===ajGrupo?'':'none'; });
+  if(salvar&&!salvar.querySelector('.aj-sdica')) salvar.insertAdjacentHTML('afterbegin','<span class="aj-sdica">Produção, Silos e cimento e Almoxarifado são salvos juntos neste botão.</span>');
+  const html=[...AJ_GRUPOS,['outros','Outros']].filter(g=>tem.has(g[0])).map(([k,l])=>`<button type="button" class="aj-ni${ajGrupo===k?' on':''}" data-act="aj-grupo" data-v="${k}" aria-current="${ajGrupo===k?'page':'false'}"><b>${l}</b><small>${(tem.get(k)||[]).join(' · ')}</small></button>`).join('');
+  if(nav.dataset.h!==html){ nav.dataset.h=html; nav.innerHTML=html; } }
 { let pend=false; new MutationObserver(()=>{ if(!pend){ pend=true; requestAnimationFrame(()=>{ pend=false; ajSeparar(); }); } }).observe(document.body,{childList:true,subtree:true}); }
 document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="aj-grupo"]'); if(!b) return; ajGrupo=b.dataset.v; try{ localStorage.setItem('aj-grupo',ajGrupo); }catch(e){} ajSeparar(); });
-document.head.insertAdjacentHTML('beforeend','<style>.aj-sub{margin:-6px 0 16px;padding:10px 12px;background:var(--surface);border-radius:12px;border:1px solid var(--line)}.aj-sub .chip{height:36px}</style>');
+document.head.insertAdjacentHTML('beforeend',`<style>.aj-sub{display:none}
+.aj-lay{display:grid;grid-template-columns:250px minmax(0,1fr);gap:22px;align-items:start;margin-top:4px}
+.aj-nav{position:sticky;top:76px;display:flex;flex-direction:column;gap:4px;background:var(--surface);border:1px solid var(--line);border-radius:16px;padding:8px}
+.aj-ni{display:flex;flex-direction:column;align-items:flex-start;gap:2px;text-align:left;border:0;background:transparent;border-radius:11px;padding:10px 12px;font:inherit;cursor:pointer;color:var(--ink)}
+.aj-ni b{font-weight:600;font-size:14.5px}.aj-ni small{font-size:11.5px;color:var(--muted);line-height:1.35}.aj-ni:hover{background:var(--surface-2)}
+.aj-ni.on{background:var(--teal-wash,#e8f1f4);box-shadow:inset 3px 0 0 var(--teal-strong,#143f54)}.aj-ni.on b{color:var(--teal-strong,#143f54)}
+.aj-cont{display:flex;flex-direction:column;gap:16px;min-width:0}.aj-cont>section,.aj-cont>.two{margin:0!important}
+.aj-cont>.aj-salv{position:sticky;bottom:12px;z-index:5;display:flex!important;justify-content:flex-end;align-items:center;gap:16px;background:color-mix(in srgb,var(--surface) 92%,transparent);backdrop-filter:blur(6px);border:1px solid var(--line);border-radius:14px;padding:10px 12px 10px 18px;box-shadow:0 6px 20px rgba(0,0,0,.08)}
+.aj-cont>.aj-salv[style*="none"]{display:none!important}.aj-sdica{flex:1;font-size:12.5px;color:var(--muted)}
+@media(max-width:900px){.aj-lay{grid-template-columns:1fr}.aj-nav{position:static;flex-direction:row;overflow-x:auto;padding:6px}.aj-ni{flex:none}.aj-ni small{display:none}.aj-cont>.aj-salv{bottom:70px}}
+</style>`);
 /* aviso das ordens que continuam de dias anteriores (escondidas do diário) */
 { const _vd=vDiario; vDiario=function(){ let h=_vd.apply(this,arguments); try{ const D=S.dbo, n=D._contN||0; if((!n&&!D.cont)||D.modo==='monitor'||typeof h!=='string') return h;
     const av=`<div class="dbcont">${D.cont?'Mostrando também as ordens que continuam de dias anteriores.':`${n} ${n===1?'ordem continua':'ordens continuam'} de dias anteriores (passou para hoje) e não ${n===1?'aparece':'aparecem'} aqui: o rancho já foi para a linha.`} <button class="lnk" data-act="db-cont">${D.cont?'Esconder':'Mostrar'}</button></div>`;

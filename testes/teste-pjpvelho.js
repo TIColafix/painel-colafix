@@ -1,0 +1,35 @@
+/* Fechado com horas antigas (01/12, "não está contabilizando a hora extra no feriado"). Base do teste-pjpfds (11/11): conferido com a planilha de 16 a 30/10 — sábado e domingo valem ×1,5 e acréscimos (vale-transporte).
+   Horários de uma pessoa da planilha (só as horas), nome inventado. Planilha: 81,57 h × 28,41 − 32,90 = R$ 2.284,60. */
+const H=require('./harness'); const {seedManut}=require('./manut-seed');
+const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+(async()=>{ const {d}=seedManut(); const D=d.docs;
+  d.users['rh@painel-colafix.app']={uid:'uRH',pass:'rh1234',nome:'Stefani RH'}; D['perfis/uRH']={nome:'Stefani RH',usuario:'rh'}; D['acessos/uRH']={perfil:'rh',mods:['rh'],locais:[],ativo:true};
+  D['rh/config']={setores:['Manutenção'],pjPag:{ini:'08:00',fim:'18:00',intv:72,tol:5}};
+  D['rh/dados/funcionarios/f1']={nome:'MARCOS TESTE DA SILVA',tipo:'PJ',empresa:'NEXUS',cpf:'11122233344',cnpj:'12345678000190',setor:'Manutenção',funcao:'Mecânico',status:'Ativo',admissao:'2025-01-10',pjPag:{vh:28.41}};
+  const H0={'2026-10-19':['07:55:00','17:17:00'],'2026-10-20':['07:55:00','17:35:00'],'2026-10-21':['07:55:00','18:03:00'],'2026-10-23':['07:56:00','17:48:24'],'2026-10-24':['08:09:00','17:41:00'],'2026-10-27':['07:58:00','18:01:00'],'2026-10-28':['07:57:00','17:58:00'],'2026-10-29':['07:58:00','18:00:51'],'2026-10-30':['08:00:00','18:00:00']};
+  const dias={}; Object.entries(H0).forEach(([k,[e,s]])=>{ dias[k]={'11122233344':{p:1,t:[e+' PORTARIA',s+' PORTARIA']}}; });
+  D['rh/dados/almoco/2026-10']={mes:'2026-10',dias,pessoas:{'11122233344':{n:'MARCOS TESTE DA SILVA',e:'NEXUS'}},imp:[]};
+  D['rh/dados/pjpag/2026-10-2']={pid:'2026-10-2',pes:{f1:{st:'fechado',fech:{min:4600,vh:28.41,bruto:2178.1,desc:32.9,valor:2145.2,descs:[{t:'Uniforme',v:32.9}],em:'2026-11-01T10:00:00Z',por:'rh'},dsc:{x:[{id:'d1',t:'Uniforme',v:32.9}]}}}};
+  const B=await H.abrir({viewport:{width:1440,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'rh','rh1234'); await H.dorme(3000);
+  await p.evaluate(()=>{ const J=window.RHPJPag._J; J.per='2026-10-2'; J.aba='lista'; __T.go('rhpjpag'); window.Painel.render(); }); await H.dorme(2500);
+  await p.evaluate(()=>{ const J=window.RHPJPag._J; J.ab='f1'; J.tab='horas'; window.Painel.render(); }); await H.dorme(1200);
+  await p.evaluate(()=>{ window.RHPJPag._J.ab=''; window.Painel.render(); }); await H.dorme(800);
+  const lin=await p.evaluate(()=>[...document.querySelectorAll('tr')].map(t=>t.innerText).find(t=>/Marcos Teste/i.test(t))||'');
+  ok('Lista avisa que as horas mudaram depois de fechar e oferece atualizar', /Horas mudaram depois de fechar/.test(lin)&&/Atualizar o valor fechado/.test(lin), lin.replace(/\n/g,' | ').slice(0,250));
+  await p.evaluate(()=>{ window.RHPJPag._J.aba='pv'; window.Painel.render(); }); await H.dorme(800);
+  const pv=await p.evaluate(()=>(document.querySelector('.pjp-pvg.crit')||{}).innerText||'');
+  ok('Precisa de você mostra fechado 76h40 × agora 81h34', /fechado 76h40, agora 81h34/.test(pv), pv.replace(/\n/g,' | ').slice(0,250));
+  await p.evaluate(()=>{ window.RHPJPag._J.aba='lista'; window.Painel.render(); }); await H.dorme(800);
+  await p.evaluate(()=>{ window.__toast=[]; const t0=window.Painel.toast; window.Painel.toast=m=>{ window.__toast.push(m); return t0(m); }; });
+  await p.evaluate(()=>{ const b=document.querySelector('[data-act=pjp-relpjs]'); b&&b.click(); }); await H.dorme(2000);
+  const ts=await p.evaluate(()=>(window.__toast||[]).join(' | '));
+  ok('Relatório do PJ não sai com o fechado desatualizado (avisa)', /mudaram depois de fechar/.test(ts), ts);
+  p.on('dialog',d=>d.accept());
+  await p.click('[data-act=pjp-refech]'); await H.dorme(1800);
+  const S=JSON.parse(await p.evaluate(()=>localStorage.getItem('__srv'))).docs, fe=(((S['rh/dados/pjpag/2026-10-2']||{}).pes||{}).f1||{}).fech||{};
+  ok('"Atualizar o valor fechado" grava as horas e o valor de agora', fe.min===4894&&Math.abs(fe.valor-2284.41)<0.6, JSON.stringify({min:fe.min,valor:fe.valor}));
+  const lin2=await p.evaluate(()=>[...document.querySelectorAll('tr')].map(t=>t.innerText).find(t=>/Marcos Teste/i.test(t))||'');
+  ok('Depois de atualizar, o aviso some', !/mudaram depois/.test(lin2), lin2.replace(/\n/g,' | ').slice(0,200));
+  ok('Sem erros', !er.length, er.join(' | '));
+  const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); await B.browser.close(); process.exit(fl?1:0); })();

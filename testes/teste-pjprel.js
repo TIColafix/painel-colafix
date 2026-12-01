@@ -18,16 +18,17 @@ const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHO
     await p.evaluate(()=>{ const J=window.jspdf&&window.jspdf.jsPDF; if(J&&!J.prototype.__pt){ J.prototype.__pt=1; const t0=J.prototype.text; J.prototype.text=function(t){ window.__txt=(window.__txt||[]).concat([].concat(t)); return t0.apply(this,arguments); }; const s0=J.prototype.save; J.prototype.save=function(n){ window.__pgs=(this.pages||[]).map(c=>c.toDataURL('image/png')); return s0.apply(this,arguments); }; } window.__txt=[]; });
     await p.click(sel); await H.dorme(1800); return p.evaluate(()=>({t:(window.__txt||[]).join(' | '),arq:window.__pjpRelArq,pgs:window.__pgs||[]})); };
   const r=await pegaPdf('.pjp-g [data-act=pjp-relpj]');
-  ok('Gaveta da pessoa tem "Relatório para o PJ" e baixa o PDF', /^Horas-Marcos-Teste-2026-10-2\.pdf$/.test(r.arq||''), r.arq);
-  ok('PDF tem o horário combinado e a tolerância', /08:00 às 18:00/.test(r.t)&&/intervalo de 72 min/.test(r.t)&&/tolerância de 5 min/.test(r.t), r.t.slice(0,300));
-  ok('Dia a dia com entrada e saída (sábado 24/10: 08:09 – 17:41, 12h30 com hora extra)', /Sáb 24\/10 \| 08:09 \| 17:41/.test(r.t)&&/8h20 × 1,5 \(hora extra\)/.test(r.t), (r.t.match(/Sáb 24\/10.{0,120}/)||[''])[0]);
-  ok('Dia sem marcação aparece', /Qui 22\/10 \| — \| — \| — \| Sem passagem/.test(r.t), (r.t.match(/Qui 22\/10.{0,80}/)||[''])[0]);
-  ok('Só horas: nenhum valor em reais no relatório', !/R\$/.test(r.t)&&!/Cálculo|Total a receber|Valor da hora/i.test(r.t)&&/81h34/.test(r.t)&&/SEM MARCAÇÃO|Sem marcação/.test(r.t), r.t.slice(0,300));
-  ok('Linhas de assinatura', /Conferido por Marcos Teste da Silva \(PJ\)/.test(r.t), '');
+  ok('Gaveta da pessoa tem "Acessos para o PJ" e baixa o PDF', /^Acessos-Marcos-Teste-2026-10-2\.pdf$/.test(r.arq||''), r.arq);
+  ok('Cabeçalho: registro de acessos, prestador com CNPJ e período', /Registro de acessos às dependências/.test(r.t)&&/Marcos Teste da Silva · CNPJ 12\.345\.678\/0001-90/.test(r.t)&&/16\/10\/2026 a 31\/10\/2026/.test(r.t), r.t.slice(0,250));
+  ok('Acessos e as horas do pagamento (sábado 24/10: 08:09 · 17:41 · 12h30; sexta 23/10: 8h36)', /24\/10 \| sábado \| 08:09 \| 17:41 \| 12h30/.test(r.t)&&/23\/10 \| sexta \| 07:56 \| 17:48 \| 8h36/.test(r.t), (r.t.match(/23\/10.{0,90}/)||[''])[0]);
+  ok('Juridicamente enxuto: sem horário combinado, tolerância, hora extra, correções, valores nem CPF', !/combinado|toler|hora extra|× 1,5|Conta como|Corrigido|R\$|11122233344|111\.222/i.test(r.t), r.t.slice(0,300));
+  ok('Só dias com registro (22/10 sem acesso não aparece) e o total igual ao pagamento (81h34)', !/22\/10/.test(r.t)&&/Dias com registro: 9/.test(r.t)&&/Total: 81h34 \(81,57 h\)/.test(r.t), (r.t.match(/Dias com registro.{0,60}/)||[''])[0]);
+  ok('Linha de ciente do PJ', /Ciente: Marcos Teste da Silva/.test(r.t), '');
+  const lg=await p.evaluate(()=>(window.__img||0)); 
   if(process.env.SHOT){ const fs=require('fs'); r.pgs.forEach((u,k)=>fs.writeFileSync('/tmp/pjrel-'+(k+1)+'.png',Buffer.from(u.split(',')[1],'base64'))); }
   await p.evaluate(()=>{ window.RHPJPag._J.ab=''; window.Painel.render(); }); await H.dorme(800);
   const dbg=await p.evaluate(()=>({n:document.querySelectorAll('[data-act=pjp-relpjs]').length,rs:(window.RHPJPag._J._rsT||[]).length}));
   const r2=await pegaPdf('[data-act=pjp-relpjs]');
-  ok('"Horas para os PJ" no topo baixa o relatório de todos da lista', /^Horas-.*2026-10-2\.pdf$/.test(r2.arq||'')&&r2.pgs.length>=1&&/Marcos Teste da Silva/.test(r2.t), r2.arq);
+  ok('"Acessos dos PJ" no topo baixa o relatório de todos da lista', /^Acessos-.*2026-10-2\.pdf$/.test(r2.arq||'')&&r2.pgs.length>=1&&/Marcos Teste da Silva/.test(r2.t), r2.arq);
   ok('Sem erros', !er.length, er.join(' | '));
   const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); await B.browser.close(); process.exit(fl?1:0); })();

@@ -15,8 +15,10 @@ const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHO
   await p.evaluate(()=>{ const J=window.RHPJPag._J; J.per='2026-10-2'; J.aba='lista'; __T.go('rhpjpag'); window.Painel.render(); }); await H.dorme(2500);
   await p.evaluate(()=>{ const J=window.RHPJPag._J; J.ab='f1'; J.tab='horas'; window.Painel.render(); }); await H.dorme(1200);
   await p.evaluate(()=>{ window.RHPJPag._J.ab=''; window.Painel.render(); }); await H.dorme(800);
-  const lin=await p.evaluate(()=>[...document.querySelectorAll('tr')].map(t=>t.innerText).find(t=>/Marcos Teste/i.test(t))||'');
+  const lin=await p.evaluate(()=>[...document.querySelectorAll('tr')].filter(t=>!t.closest('.pjp-velho')).map(t=>t.innerText).find(t=>/Marcos Teste/i.test(t))||'');
   ok('Lista avisa que as horas mudaram depois de fechar e oferece atualizar', /Horas mudaram depois de fechar/.test(lin)&&/Atualizar o valor fechado/.test(lin), lin.replace(/\n/g,' | ').slice(0,250));
+  const bn=await p.evaluate(()=>(document.querySelector('.pjp-velho')||{}).innerText||'');
+  ok('Quadro no alto: quais PJ estão errados e quanto falta', /1 PJ com o valor fechado errado/.test(bn)&&/faltam R\$\s?139,21/.test(bn)&&/Marcos Teste da Silva/.test(bn)&&/76h40 → 81h34/.test(bn)&&/Atualizar o valor/.test(bn), bn.replace(/\n/g,' | ').slice(0,300));
   await p.evaluate(()=>{ window.RHPJPag._J.aba='pv'; window.Painel.render(); }); await H.dorme(800);
   const pv=await p.evaluate(()=>(document.querySelector('.pjp-pvg.crit')||{}).innerText||'');
   ok('Precisa de você mostra fechado 76h40 × agora 81h34', /fechado 76h40, agora 81h34/.test(pv), pv.replace(/\n/g,' | ').slice(0,250));
@@ -26,10 +28,10 @@ const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHO
   const ts=await p.evaluate(()=>(window.__toast||[]).join(' | '));
   ok('Relatório do PJ não sai com o fechado desatualizado (avisa)', /mudaram depois de fechar/.test(ts), ts);
   p.on('dialog',d=>d.accept());
-  await p.click('[data-act=pjp-refech]'); await H.dorme(1800);
+  await p.click('[data-act=pjp-refechtodos]'); await H.dorme(1800);
   const S=JSON.parse(await p.evaluate(()=>localStorage.getItem('__srv'))).docs, fe=(((S['rh/dados/pjpag/2026-10-2']||{}).pes||{}).f1||{}).fech||{};
-  ok('"Atualizar o valor fechado" grava as horas e o valor de agora', fe.min===4894&&Math.abs(fe.valor-2284.41)<0.6, JSON.stringify({min:fe.min,valor:fe.valor}));
-  const lin2=await p.evaluate(()=>[...document.querySelectorAll('tr')].map(t=>t.innerText).find(t=>/Marcos Teste/i.test(t))||'');
-  ok('Depois de atualizar, o aviso some', !/mudaram depois/.test(lin2), lin2.replace(/\n/g,' | ').slice(0,200));
+  ok('"Atualizar" no quadro grava as horas e o valor de agora', fe.min===4894&&Math.abs(fe.valor-2284.41)<0.6, JSON.stringify({min:fe.min,valor:fe.valor}));
+  const lin2=await p.evaluate(()=>[...document.querySelectorAll('tr')].filter(t=>!t.closest('.pjp-velho')).map(t=>t.innerText).find(t=>/Marcos Teste/i.test(t))||'');
+  ok('Depois de atualizar, o aviso e o quadro somem', !/mudaram depois/.test(lin2)&&!(await p.evaluate(()=>!!document.querySelector('.pjp-velho'))), lin2.replace(/\n/g,' | ').slice(0,200));
   ok('Sem erros', !er.length, er.join(' | '));
   const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); await B.browser.close(); process.exit(fl?1:0); })();

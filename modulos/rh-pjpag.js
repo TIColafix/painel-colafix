@@ -254,7 +254,9 @@
       const r=contaDia(e,s,h), dw=new Date(d+'T12:00:00').getDay(); let fl='', info='', m=r.m;
       let ausK=''; const sp=!cor&&!fil&&hs.length>=2?suspDia(ps,h,r.E,r.S):null, descF=a&&+a.descF>0?+a.descF:0, okFora=!!(a&&a.okFora);
       if(descF&&!cor) m=Math.max(0,m-descF);
-      if(fer&&fer.pago) m=Math.max(m,escM);
+      /* 01/12 ("no feriado de 20/11 ele trabalhou 3h17 e o painel contou 13h12"): "pagar o dia" do feriado é para quem NÃO veio.
+         Se passou no Face ID, valem as horas trabalhadas (com o ×) e a marca de "pago" é ignorada — antes somava o dia cheio e ainda multiplicava. */
+      if(fer&&fer.pago&&!hs.length&&!cor) m=Math.max(m,escM);
       const dFil=fil&&!cor&&!fer&&h.dias.includes(dw); if(dFil){ m=escM; info='Fixcol · sem Face ID · dia cheio da escala'; }
       /* 13/11/2026 ("trabalhou na Colafix e na Fixcol, como fazer?"): pessoa da Fixcol que passou no Face ID daqui no dia = "Fixcol + Colafix · confira";
          o RH confirma o dia cheio (aj[d].okFix) ou corrige. Só na tela do RH: relatórios, Excel e e-mail não mudam. */
@@ -427,8 +429,18 @@
   /* 01/12/2026 ("está dando divergência no valor total das horas, não está contabilizando a hora extra no feriado"): o valor foi
      fechado ANTES de o painel contar o × do feriado (30/11) ou de uma correção; o fechado ficou com as horas antigas. Compara as
      horas fechadas com a conta de agora e avisa (lista, Precisa de você, relatório do PJ); "Atualizar o valor fechado" refecha. */
-  function velhoDe(x,r0){ const st=x&&x.st||''; if(!st||st==='pago'||!x.fech||r0.fixo) return null; const a=+x.fech.min||0, b=+r0.min||0; if(Math.abs(b-a)<1) return null;
+  function velhoDe(x,r0,comPago){ const st=x&&x.st||''; if(!st||(st==='pago'&&!comPago)||!x.fech||r0.fixo) return null; const a=+x.fech.min||0, b=+r0.min||0; if(Math.abs(b-a)<1) return null;
     return {antes:a,agora:b,vAntes:x.fech.calc!=null?+x.fech.calc:+x.fech.valor,vAgora:r0.valor,dif:!!x.fech.dif,st}; }
+  /* 01/12 ("ele pode avisar quais são os PJ que estão errados e quanto falta?"): quadro no alto com todos os PJ cujo valor
+     fechado ficou com horas antigas, quanto falta (ou sobra) de cada um e no total; "Atualizar os N" refecha de uma vez.
+     Quem já foi pago aparece também, com a diferença a acertar à parte (não refecha). */
+  function velhoBanner(c,rsT,pid){ const xs=rsT.map(o=>{ const v=o.r.velho||(o.x.st==='pago'?velhoDe(o.x,calcPessoa(c,o.f,perDe(pid),o.x),true):null); return v?{o,v}:null; }).filter(Boolean);
+    if(!xs.length) return ''; const dV=z=>Math.round(((+z.v.vAgora||0)-(+z.v.vAntes||0))*100)/100, tot=xs.reduce((a,z)=>a+dV(z),0), tm=xs.reduce((a,z)=>a+(z.v.agora-z.v.antes),0);
+    const atu=xs.filter(z=>!z.v.dif&&['fechado','pedido'].includes(z.v.st));
+    const stT={fechado:'valor fechado',pedido:'nota pedida',chegou:'nota chegou',conferida:'nota conferida',pago:'já pago'};
+    const rows=xs.map(z=>{ const d=dV(z); return `<tr><td><b>${c.esc(c.titulo(z.o.f.nome))}</b><small>${c.esc(String(z.o.f.empresa||'').toUpperCase())} · ${stT[z.v.st]||z.v.st}</small></td><td class="n">${hTxt(z.v.antes)} → <b>${hTxt(z.v.agora)}</b></td><td class="n">${R$(z.v.vAntes)} → <b>${R$(z.v.vAgora)}</b></td><td class="n ${d>0?'pjp-vf':'pjp-vs'}"><b>${d>0?'faltam ':'sobram '}${R$(Math.abs(d))}</b></td><td>${z.v.st==='pago'?'<small>pagar a diferença à parte</small>':z.v.dif?'<small>fechado com outro valor: use "mudar o valor"</small>':['chegou','conferida'].includes(z.v.st)?'<small>a nota veio com o valor antigo</small>':`<button class="lnk" data-act="pjp-refech" data-f="${c.esc(z.o.f._id)}">atualizar</button>`}</td></tr>`; }).join('');
+    return `<section class="pjp-velho" role="alert"><div class="pjp-velhoh"><div><b>${xs.length} PJ com o valor fechado errado</b><span>As horas mudaram depois de fechar (ex.: hora extra do feriado). No total ${tot>=0?'faltam':'sobram'} <b>${R$(Math.abs(tot))}</b> (${tm>=0?'+':'−'}${hTxt(Math.abs(tm))}).</span></div>${atu.length?`<button class="btn" data-act="pjp-refechtodos">Atualizar ${atu.length===1?'o valor':'os '+atu.length}</button>`:''}</div>
+      <div class="pjp-velhot"><table><thead><tr><th>PJ</th><th class="n">Horas</th><th class="n">Valor</th><th class="n">Diferença</th><th></th></tr></thead><tbody>${rows}</tbody></table></div></section>`; }
   const velhoTxt=v=>'As horas mudaram depois de fechar: fechado '+hTxt(v.antes)+', agora '+hTxt(v.agora)+' ('+(v.agora>v.antes?'+':'−')+hTxt(Math.abs(v.agora-v.antes))+')';
   function situ(c,x,r,f){ f=f||{}; const st=x.st||'', i=etIdx(st); let s=r.velho?selo('Horas mudaram depois de fechar','crit'):'';
     const sDs=r.saiu?selo('Desligado em '+brc(r.saiu)+' · conta até esse dia','warn'):'';
@@ -556,7 +568,7 @@
           :d.fer?`<div class="pjp-chips"><span>não trabalhou</span></div><span class="pg-tag pg-f">Feriado · ${esc(d.fer.nome)}</span>`
           :d.aus?`<div class="pjp-chips"><span>sem passagem no Face ID</span></div><span class="pg-tag pg-aus pg-aus-${d.aus}">${esc(d.info)}</span>`
           :`<div class="pjp-chips"><span>sem passagem no Face ID</span></div>`;
-        const ferL=d.fer&&ed?`<small class="pg-fl">${d.fer.pago?`feriado pago (${hTxt(escM)}) · <button class="lnk" data-act="pjp-dferp" data-v="0" data-d="${d.d}" ${fa}>não pagar</button>`:(d.hs.length?'':`<button class="lnk" data-act="pjp-dferp" data-v="1" data-d="${d.d}" ${fa}>pagar o dia (${hTxt(escM)})</button>`)}${d.fer.rh?` · <button class="lnk" data-act="pjp-dferx" data-d="${d.d}" ${fa}>não é feriado</button>`:''}</small>`:d.fer&&d.fer.pago?`<small class="pg-fl">feriado pago</small>`:'';
+        const ferL=d.fer&&ed?`<small class="pg-fl">${d.fer.pago&&(d.hs.length||d.aj)?`marcado como “feriado pago”, mas trabalhou: contam as horas trabalhadas · <button class="lnk" data-act="pjp-dferp" data-v="0" data-d="${d.d}" ${fa}>tirar a marca</button>`:d.fer.pago?`feriado pago (${hTxt(escM)}) · <button class="lnk" data-act="pjp-dferp" data-v="0" data-d="${d.d}" ${fa}>não pagar</button>`:(d.hs.length?'':`<button class="lnk" data-act="pjp-dferp" data-v="1" data-d="${d.d}" ${fa}>pagar o dia (${hTxt(escM)})</button>`)}${d.fer.rh?` · <button class="lnk" data-act="pjp-dferx" data-d="${d.d}" ${fa}>não é feriado</button>`:''}</small>`:d.fer&&d.fer.pago&&!d.hs.length&&!d.aj?`<small class="pg-fl">feriado pago</small>`:'';
         const edit=J.edDia===d.d?`<div class="pjp-ed"><label>Entrada<input type="time" id="pjp-ce" value="${esc(d.zero?'':d.e)}"></label><label>Saída<input type="time" id="pjp-cs" value="${esc(d.zero?'':d.s)}"></label>
             <label class="pg-mot">Motivo<input id="pjp-cm" list="pjp-mots" value="${esc(d.mot&&d.aj?d.mot:d.fl?'Esqueceu de passar no Face ID':'')}" maxlength="80" placeholder="por que corrigiu"></label>
             <datalist id="pjp-mots">${MOTS.map(m=>`<option value="${esc(m)}">`).join('')}</datalist>
@@ -1056,6 +1068,7 @@
     const topoAc=`<div class="pjp-tbt">${btn('pjp-xls','Excel')}${btn('pjp-pdf','PDF')}<button class="btn sec" data-act="pjp-relpjs" type="button" title="Registro de acessos de cada PJ da lista, uma página por PJ">Acessos dos PJ</button><button class="btn sec" data-act="pjp-cfg" type="button">${U?U.ic('ajuste',15):''} Parâmetros</button></div>${quin}`;
     return css+css3+c.topo('Pagamento dos PJ','Horas de cada PJ pelo Face ID, o valor a pagar e a nota fiscal.',topoAc,'RH · PAGAMENTO DOS PJ')+
       `<div class="pjp">${barra}${avFid}
+${velhoBanner(c,rsT,pid)}
       <div class="pjp-abas" role="tablist" aria-label="Partes da tela">${[['pv','Precisa de você',pv.length,'alerta'],['kb','Onde cada PJ está',null,'grid'],['lista','Todos os PJ',rsF.length,'lista']].map(([k,t,n,ic])=>`<button type="button" role="tab" class="pjp-aba" data-act="pjp-aba" data-v="${k}" aria-selected="${aba===k}">${icn(ic,18)}<span>${t}</span>${n!=null?`<b class="${k==='pv'&&n?'al':''}">${n}</b>`:''}</button>`).join('')}</div>
       ${aba==='pv'?`
 
@@ -1242,6 +1255,8 @@
   @media(max-width:1180px){.pjp-2c{grid-template-columns:1fr}.pjp-esq{position:static}.pjp-esq .pjp-pp{flex-direction:row;flex-wrap:wrap;align-items:center}.pjp-esq .pjp-pp .btn{width:auto}.pjp-esq .pjp-pp>div{flex:1 1 240px;min-width:0}}
   /* abas (10/11, "a primeira visão do Precisa de você e um botão lá em cima com Precisa de você / Onde cada PJ está / Todos os PJ") */
   .pjp-tbt{display:flex;gap:8px;flex-wrap:wrap}
+  .pjp-velho{background:var(--surface);border:1px solid var(--line,#E1E7EB);border-left:6px solid var(--pc-crit,#c0392b);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}.pjp-velhoh{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.pjp-velhoh>div{flex:1 1 320px}.pjp-velhoh b{font-size:16px;color:var(--pc-crit,#c0392b)}.pjp-velhoh span{display:block;color:var(--muted);font-size:13px;margin-top:2px}.pjp-velhoh span b{font-size:13px}
+  .pjp-velhot{overflow-x:auto;margin-top:10px}.pjp-velhot table{width:100%;border-collapse:collapse;font-size:13px}.pjp-velhot th{text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--line,#E1E7EB)}.pjp-velhot td{padding:7px 8px;border-bottom:1px solid var(--line,#EEF1F3);vertical-align:top}.pjp-velhot .n{text-align:right;white-space:nowrap}.pjp-velhot small{display:block;color:var(--muted);font-size:11px}.pjp-vf{color:var(--pc-crit,#c0392b)}.pjp-vs{color:var(--pc-warn,#b7791f)}
   .pjp-abas{display:flex;gap:6px;background:var(--surface);border:1px solid var(--line,#E1E7EB);border-radius:16px;padding:6px;box-shadow:var(--shadow);overflow-x:auto}
   .pjp-aba{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:10px;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--muted);padding:12px 16px;border-radius:12px;cursor:pointer;white-space:nowrap;min-width:max-content}
   .pjp-aba:hover{background:var(--surface-2,#F6F8FA);color:var(--ink,inherit)}
@@ -1777,6 +1792,10 @@
         if(id==='leg'){ await grava(c,J.per,f._id,{desc:0,descMot:''},'Desconto tirado: '+(x.descMot||'desconto lançado')+' '+R$(x.desc)); P.render(); return; }
         const z=((x.dsc&&x.dsc.x)||[]).find(y=>y.id===id), xs=((x.dsc&&x.dsc.x)||[]).filter(y=>y.id!==id); await grava(c,J.per,f._id,{dsc:Object.assign({},x.dsc||{},{x:xs})},'Desconto tirado: '+(z?z.t+' '+R$(z.v):'')); P.render(); return; }
       if(a==='pjp-diax'){ const f=fDe(b.dataset.f), x=pesDe(J.per,f._id), aj=Object.assign({},x.aj||{}), o=aj[b.dataset.d]; aj[b.dataset.d]=o&&o.fer?{fer:true,ferNome:o.ferNome,pago:!!o.pago}:null; await grava(c,J.per,f._id,{aj}); P.render(); return; }
+      if(a==='pjp-refechtodos'){ const p=perDe(J.per), D=docP(J.per), fs=pjs(c,p).filter(f=>{ const x=(D.pes||{})[f._id]||{}, v=velhoDe(x,calcPessoa(c,f,p,x)); return v&&!v.dif&&['fechado','pedido'].includes(v.st); });
+        if(!fs.length) return P.render(); const ped=fs.filter(f=>((D.pes||{})[f._id]||{}).st==='pedido').length;
+        if(!confirm('Atualizar o valor fechado de '+fs.length+' PJ com as horas de agora?'+(ped?'\n\n'+ped+' já tinha(m) a nota pedida com o valor antigo: depois, peça a nota de novo.':''))) return;
+        for(const f of fs) await fechar(c,f); P.toast(fs.length+' valor(es) atualizado(s).'); P.render(); return; }
       if(a==='pjp-refech'){ const f=fDe(b.dataset.f), x=pesDe(J.per,f._id), v=velhoDe(x,calcPessoa(c,f,perDe(J.per),x)); if(!v) return P.render();
         if(!confirm(c.titulo(f.nome)+'\n\n'+velhoTxt(v)+'.\nValor: '+R$(v.vAntes)+' → '+R$(v.vAgora)+'.'+(x.st==='pedido'?'\n\nA nota já foi pedida com o valor antigo: depois de atualizar, peça a nota de novo.':'')+'\n\nAtualizar o valor fechado?')) return;
         await fechar(c,f); P.toast('Valor atualizado: '+hTxt(v.agora)+' · '+R$(v.vAgora)); P.render(); return; }

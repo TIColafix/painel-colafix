@@ -60,7 +60,7 @@ function cmCarrega(cp){ const D=S.cm.dados; if(D[cp]||S.cm.lendo[cp]||!S.db) ret
     try{ const q=await S.db.collection('pcpsnap').where('data','>=',ini).where('data','<=',fim).get(); out.snaps=q.docs.map(d=>d.data()).filter(x=>x&&x.data).sort((a,b)=>a.data.localeCompare(b.data)); }catch(e){ console.warn('[comercial] snaps',e); }
     try{ const q=await S.db.collection('pcpcart').where('dia','>=',ini).where('dia','<=',fim).get(); out.carts=q.docs.map(d=>d.data()).filter(x=>x&&x.dia).sort((a,b)=>a.dia.localeCompare(b.dia)); }catch(e){ console.warn('[comercial] carteira',e); }
     try{ const q=await S.db.collection('pcpprevver').where('cp','==',cp).limit(30).get(); out.vers=q.docs.map(d=>d.data()).sort((a,b)=>(a.ant?'':String(a.em)).localeCompare(b.ant?'':String(b.em))); }catch(e){ console.warn('[comercial] versões',e); }
-    D[cp]=out; S.cm.lendo[cp]=false; if(S.view==='anlcom') rerenderSeguro(); })();
+    D[cp]=out; S.cm.lendo[cp]=false; if(S.view==='anlcom'||S.view==='comcom') rerenderSeguro(); })();
   return null; }
 
 /* ---------- contas ---------- */

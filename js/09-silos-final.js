@@ -366,5 +366,13 @@ window.Painel.envolverOrdem=(fr,fm)=>{ if(typeof fr==='function'){ const a=ordRo
 window.Painel.envolver=(nome,fn)=>{ if(typeof fn!=='function') return false; const emb=f=>function(){ const h=f.apply(this,arguments); try{ return fn(h); }catch(e){ return h; } };
   if(nome==='impPainel'){ impPainel=emb(impPainel); return true; } if(nome==='divPainel'){ divPainel=emb(divPainel); return true; } return false; };
 window.Painel.importarTexto=(texto,nome)=>{ S.imp={aberto:true,texto:String(texto||''),nome:nome||'',prev:null}; previaImp(); render(); return S.imp.prev; };
+/* 01/12/2026: família do item (mesma regra do "O que precisa produzir") para o módulo Comercial */
+window.Painel.famDe=(d,c)=>{ try{ return eswFam(d,c); }catch(e){ return 'Outros'; } }; window.Painel.famNome=k=>{ try{ return eswFamN(k); }catch(e){ return k; } };
+
+/* 01/12/2026: módulo Comercial usa a base do Focco e as telas da análise (Previsto × faturado, Produção × Comercial, Como foi o dia) e importa a previsão e o extrato */
+window.Painel.anl={ assinar(){ if(_leit.anl) return; _leit.anl=true; try{ anlAssinar(S.db); }catch(e){ _leit.anl=false; } },
+  base:()=>S.anl.base, lidos:()=>S.anl.lidos, docs:()=>ANL_DOCS.slice(), imp:()=>S.anl.imp, util:d=>anlUtil(d), uteis:(a,b)=>anlUteisEntre(a,b),
+  tela(v){ let h=''; try{ h=v==='anlmes'?anlView('anlmes'):(S.extViews[v]?S.extViews[v]():''); }catch(e){ console.warn('[anl tela]',e); h='<div class="empty">Não foi possível abrir.</div>'; }
+    return String(h).replace(/ANÁLISE PCP · COMERCIAL/g,'COMERCIAL').replace(/ANÁLISE PCP/g,'COMERCIAL').replace(/data-go="anlbase"/g,'data-go="comimp"'); } };
 
 iniciar();

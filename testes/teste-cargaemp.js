@@ -10,6 +10,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  D['bordo/b1']={dia:HJ,ord:7,placa:'IHE3382',mot:'LUCAS MACIEL',peds:['700001'],cheg:new Date().toISOString(),et:{},agKind:'sem'};
  D['bordo/b2']={dia:HJ,ord:8,placa:'RWF3D34',mot:'JAIRTON',peds:['600009'],cheg:new Date().toISOString(),et:{},agKind:'sem'};
  D['agendamentos/p600009']={pedido:'600009',carga:'0212202699',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLIENTE AG',status:'agendado',aberto:true,data:HJ,itens:[{cod:'AC0001',desc:'ARGAMASSA CINZA AC1 EMB PAPEL 20 KG',un:'SC',qtd:50,pend:50}],hist:[]};
+ D['config/agendamentos']=Object.assign({},D['config/agendamentos']||{},{pp:{AC0001:48}});
  D['config/bordo']={reps:[{id:'r1',nome:'Rep Teste',tok:'tok-teste-0000000000001',ativo:true}]};
  D['bordosol/s1']={peds:['700001'],cli:'CLIENTE FIXCOL',repId:'r1',repNome:'Rep Teste',st:'recebido',aberto:true,origem:'painel',recebido:t,prazoConf:HJ+'T23:00:00',prazoCarr:D2,quer:{dia:D2},hist:[]};
  d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
@@ -58,6 +59,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.click('[data-act="bd-ib"]'); await H.dorme(400); await p.keyboard.type('ac1'); await H.dorme(400);
  let ib=await p.evaluate(()=>document.getElementById('bd-ib-res').innerText);
  ok('Buscar item: AC1 mostra o total e em qual carga', /AC0001/.test(ib)&&/50 sc/.test(ib)&&/0212202699/.test(ib)&&/JAIRTON/.test(ib), ib.replace(/\n/g,' | ').slice(0,250));
+ ok('Paletes fechados e sacos soltos (50 sc com 48 por palete = 1 palete + 2 sc)', /1 palete \+ 2 sc/.test(ib), ib.replace(/\n/g,' | ').slice(0,250));
  await p.fill('#bd-ib-q','fx1'); await H.dorme(300); ib=await p.evaluate(()=>document.getElementById('bd-ib-res').innerText);
  ok('Buscar item pelo código curto (FX1 = FX0001)', /FX0001/.test(ib)&&/96 sc/.test(ib)&&/LUCAS/.test(ib), ib.replace(/\n/g,' | ').slice(0,200));
  console.log('erros:',er); console.log(res.every(r=>r.ok)?'TODOS PASSARAM ('+res.length+')':'FALHOU ('+res.filter(r=>!r.ok).length+')'); await B.browser.close(); process.exit(0); })().catch(e=>{ console.error('ERRO',e); process.exit(1); });

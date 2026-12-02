@@ -41,8 +41,10 @@
   const proxUtil=(d,n)=>{ let x=d,k=0; while(k<(n||1)){ x=addD(x,1); if(util(x)) k++; } return x; };
   const eu=()=>(S.nomes||{})[S.uid]||P.nomeDe(S.uid)||'';
   const novoId=p=>(p||'')+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-  const pode=()=>!P.soVer();
-  const adm=()=>P.dono()||((P.viewOk('bordosol')||P.viewOk('agsol'))&&!P.soVer());
+  /* 02/12/2026: "só ver" por pessoa (Ajustar acesso › soVerMods com 'bordo') também trava o diário (ex.: analista comercial só com a TV) */
+  const soVerBordo=()=>{ try{ const A=S.acs; return !!(A&&!A.dono&&A.doc&&(A.doc.soVerMods||[]).includes('bordo')); }catch(e){ return false; } };
+  const pode=()=>!P.soVer()&&!soVerBordo();
+  const adm=()=>P.dono()||((P.viewOk('bordosol')||P.viewOk('agsol'))&&!P.soVer()&&!soVerBordo());
   const norm=s=>String(s||'').normalize('NFD').replace(/[̀-ͯ]/g,'').toLowerCase();
   const plN=p=>String(p||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
   const pedLimpo=s=>(String(s||'').match(/\d{4,8}/g)||[]);

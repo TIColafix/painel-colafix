@@ -1,0 +1,27 @@
+/* 02/12/2026 (noite) · cartão da carga na aba Agendados: cliente em destaque, Focco vermelho só no dia, menu "Mais". Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!!c}); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T0=new Date().toISOString(); let a=new Date(); do{ a=new Date(a.getTime()+864e5); }while([0,6].includes(a.getDay())); const AM=ymd(a);
+ const ag=(id,ped,carga,cli,dia)=>D['agendamentos/'+id]={pedido:ped,carga,empresa:{cod:'1',nome:'COLAFIX'},cliente:cli,transp:'TRANSPORTES TESTE',status:'agendado',aberto:true,data:dia,itens:[{cod:'AC0001',desc:'ARGAMASSA',un:'SC',qtd:96,pend:96}],hist:[],criadoEm:T0};
+ ag('a1','600001','1111111','CLIENTE HOJE',HJ); ag('a2','600002','2222222','CLIENTE AMANHA UM',AM); ag('a3','600003','2222222','CLIENTE AMANHA DOIS',AM);
+ const it=[{c:'AC0001',d:'ARGAMASSA',um:'SC',q:96,at:0,sd:96,ca:0}];
+ D['cargasfocco/'+HJ]={dia:HJ,lido:T0,em:T0,cargas:{'1111111':{emp:'Empresa 1 - COLAFIX',sit:'Fechada',it}}};
+ D['cargasfocco/'+AM]={dia:AM,lido:T0,em:T0,cargas:{'2222222':{emp:'Empresa 1 - COLAFIX',sit:'Fechada',it:it.concat(it)}}};
+ D['config/agendamentos']=Object.assign({},D['config/agendamentos']||{},{pp:{AC0001:48}});
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1500,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>{ window.__agend.aba='agendado'; __T.go('agendamentos'); }); await H.dorme(1500);
+ const card=n=>p.evaluate(n=>{ const c=[...document.querySelectorAll('.ag-cc')].find(x=>x.innerText.includes('Carga '+n)); return c?{t:c.innerText.replace(/\s+/g,' '),cli:(c.querySelector('.ag-ccl')||{}).innerText||'',foc:(c.querySelector('.ag-foc')||{}).className||''}:null; },n);
+ const c1=await card('1111111'), c2=await card('2222222');
+ ok('Cliente em destaque no cabeçalho, com "+1 cliente"', c1&&c1.cli==='CLIENTE HOJE'&&/CLIENTE AMANHA UM\s*\+1 cliente/.test(c2.cli), JSON.stringify([c1&&c1.cli,c2&&c2.cli]));
+ ok('Focco fechada sem atendimento: vermelho só para hoje', /crit/.test(c1.foc)&&!/crit/.test(c2.foc)&&/pronta para carregar/.test(c2.t), JSON.stringify([c1.foc,c2.foc]));
+ ok('Pedido dentro da carga sem repetir a empresa', !/Empresa 1 \(Colafix\)/.test(c2.t), c2.t.slice(0,300));
+ ok('Etapas numeradas e "Ver itens" e "PDF de separação" à vista', /1\s*Separado/.test(c1.t)&&/4\s*Carregou/.test(c1.t)&&/Ver itens/.test(c1.t)&&/PDF de separação/.test(c1.t));
+ const vis=await p.evaluate(()=>{ const b=document.querySelector('.ag-cc .ag-maisl [data-act="ag-reag"]'); return b?b.checkVisibility():null; }); ok('Reagendar fica escondido no "Mais"', vis===false, String(vis));
+ await p.click('.ag-cc .ag-mais summary'); await H.dorme(300);
+ const vis2=await p.evaluate(()=>{ const b=document.querySelector('.ag-cc .ag-maisl [data-act="ag-reag"]'); return b&&b.checkVisibility(); }); ok('Abre o "Mais" com Reagendar, Copiar e Editar', vis2);
+ await p.mouse.click(5,5); await H.dorme(300); ok('Toque fora fecha o "Mais"', await p.evaluate(()=>!document.querySelector('details.ag-mais[open]')));
+ await p.screenshot({path:'/tmp/agcartao.png'});
+ ok('Sem erros no console', !er.length, er.join(' | ')); await B.browser.close();
+ const f=res.filter(r=>!r.ok).length; console.log('\n'+(res.length-f)+'/'+res.length+' passaram'); process.exit(f?1:0); })();

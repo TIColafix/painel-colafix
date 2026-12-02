@@ -14,16 +14,19 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); c
   await p.evaluate(()=>__T.go('comprev')); await H.dorme(2500);
   const lin=c=>p.evaluate(c=>{ const r=[...document.querySelectorAll('.cm2-t tbody tr[data-b]')].find(t=>t.dataset.b.startsWith(c.toLowerCase())); return r?r.innerText.replace(/\s+/g,' '):''; },c);
   let ra=await lin('RA9001'), ac=await lin('AC9002'), pm=await lin('M09003');
-  ok('Sugestão do rejunte: média 200 × índice 1,5 (mesmo mês do ano passado) = 300', /\b200\b/.test(ra)&&/\b300\b/.test(ra)&&/× 1,5/.test(ra), ra);
-  ok('Sugestão da argamassa sem histórico do ano passado: média 1.000', /1\.000/.test(ac)&&/média dos 3 últimos meses|× 1/.test(ac), ac);
+  /* 02/12/2026: sugestão por dia útil = venda/dia do último mês fechado × (como o mês-alvo vendeu por dia em relação a ele no ano passado) × dias úteis do mês-alvo */
+  const esp=await p.evaluate(([bm,cp,a0,b0])=>{ const du=window.__comercial.duM; const fat=(150/du(a0))/(100/du(b0)); return {ra:Math.round(300/du(bm)*Math.max(.5,Math.min(2,fat))*du(cp)),ac:Math.round(1000/du(bm)*du(cp))}; },[u3[2],cp,ano,add(-13)]);
+  ok('Sugestão do rejunte: venda por dia útil × como o mês vendeu no ano passado × dias úteis = '+esp.ra, new RegExp('\\b'+esp.ra.toLocaleString('pt-BR').replace('.','\\.')+'\\b').test(ra)&&/\/dia em/.test(ra)&&/%/.test(ra), ra);
+  ok('Sugestão da argamassa sem histórico do ano passado: só a venda por dia útil = '+esp.ac, new RegExp(esp.ac.toLocaleString('pt-BR').replace('.','\\.')).test(ac)&&/\/dia em/.test(ac), ac);
   ok('Premix não entra', !pm, pm);
   await p.click('[data-act=cm2-usavaz]'); await H.dorme(1500);
   await p.fill('.cm2-in[data-c="AC9002"]','1200'); await p.press('.cm2-in[data-c="AC9002"]','Tab'); await H.dorme(1500);
   await p.fill('.cm2-ob[data-c="AC9002"]','Aumentar o AC2'); await p.press('.cm2-ob[data-c="AC9002"]','Tab'); await H.dorme(1500);
   let S=JSON.parse(await p.evaluate(()=>localStorage.getItem('__srv'))).docs, pv=S['comercial/prev-'+cp]||{};
-  ok('Analista preenche com a sugestão e ajusta (grava no banco)', pv.itens&&pv.itens.RA9001&&pv.itens.RA9001.v===300&&pv.itens.AC9002.v===1200&&pv.itens.AC9002.o==='Aumentar o AC2', JSON.stringify(pv.itens));
+  ok('Analista preenche com a sugestão e ajusta (grava no banco)', pv.itens&&pv.itens.RA9001&&pv.itens.RA9001.v===esp.ra&&pv.itens.AC9002.v===1200&&pv.itens.AC9002.o==='Aumentar o AC2', JSON.stringify(pv.itens));
   const tot=await p.evaluate(()=>(document.querySelector('.cm2-t tfoot')||{}).innerText||'');
-  ok('Total da previsão 1.500 e da sugestão 1.300', /1\.300/.test(tot)&&/1\.500/.test(tot), tot.replace(/\s+/g,' '));
+  const fmt=v=>v.toLocaleString('pt-BR');
+  ok('Total da previsão e da sugestão', tot.includes(fmt(esp.ra+1200))&&tot.includes(fmt(esp.ra+esp.ac)), tot.replace(/\s+/g,' ')+' · esperado '+fmt(esp.ra+1200)+' e '+fmt(esp.ra+esp.ac));
   if(process.env.SHOT) await p.screenshot({path:'/tmp/com-ana.png',fullPage:true});
   await p.click('[data-act=cm2-env]'); await H.dorme(1500);
   S=JSON.parse(await p.evaluate(()=>localStorage.getItem('__srv'))).docs; pv=S['comercial/prev-'+cp]||{};

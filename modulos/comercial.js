@@ -40,8 +40,8 @@
   const ehInt=(c,d)=>/^M\d/i.test(c)||/ENSACAD|PREMIX/i.test(d);
 
   /* ---------- sugestão ---------- */
-  function calc(cp){ const k=cp+'|'+(O.b.vendas?((O.b.vendas.em||'')+(O.b.vendas.ate||'')):0)+'|'+JSON.stringify(((O.b.prev||{}).mesEm)||{})+'|'+(O.hist&&O.hist.em||'')+'|'+((O.b.prev||{}).em||''); if(O._c&&O._c.k===k) return O._c;
-    const h=hojeM(), u3=[1,2,3].map(i=>addM(h,-i)).reverse(), anos=[1,2,3].map(a=>addM(cp,-12*a)).filter(temMes);
+  function calc(cp){ const k=cp+'|'+(((O.b.itens||{}).atual)||'')+'|'+(O.b.vendas?((O.b.vendas.em||'')+(O.b.vendas.ate||'')):0)+'|'+JSON.stringify(((O.b.prev||{}).mesEm)||{})+'|'+(O.hist&&O.hist.em||'')+'|'+((O.b.prev||{}).em||''); if(O._c&&O._c.k===k) return O._c;
+    const h=hojeM(), u3=[1,2,3].map(i=>addM(h,-i)).reverse(), anos=[1,2,3].map(a=>addM(cp,-12*a)).filter(temMes), bm=baseDe(cp);
     const PM=((O.b.prev||{}).mes)||{}, prevAnt=PM[addM(cp,-1)]||PM[h]||{}, prevFoc=PM[cp]||null;
     const cods=new Set(); const add=c=>{ if(c) cods.add(c); };
     for(const c in (O.hist&&O.hist.l)||{}) add(c); const V=(O.b.vendas||{}).mensal||{}; for(const c in V) if(u3.concat(anos).some(m=>V[c][m]&&N(V[c][m][1])>0)) add(c);
@@ -53,11 +53,12 @@
       let ind=idxs.length?idxs.reduce((a,x)=>a+x,0)/idxs.length:1; ind=Math.max(.5,Math.min(2,ind));
       let s=Math.round(med*ind), como=idxs.length?'média 3 meses × '+ind.toLocaleString('pt-BR',{maximumFractionDigits:2}):'média dos 3 últimos meses';
       if(!med&&mesmos.length){ s=Math.round(mesmos.reduce((a,z)=>a+N(z.v),0)/mesmos.length); como='média de '+mC(cp).slice(0,3)+' nos anos anteriores'; }
-      if(!s&&!med&&!mesmos.some(z=>z.v>0)&&!N(prevAnt[c])&&!(prevFoc&&N(prevFoc[c]))) return null;
+      const sn=sugNova(c,d,cp,bm,anos); s=sn.s; como=sn.como||como; /* 02/12: sugestão por dia útil */
+      if(!s&&!med&&!mesmos.some(z=>z.v>0)&&!N(prevAnt[c])&&!(prevFoc&&N(prevFoc[c]))&&!sn.vb) return null;
       const fam=P.famDe?P.famDe(d,c):'Outros';
-      return {c,d,fam,famN:P.famNome?P.famNome(fam):fam,v3,med,mesmos,ind,s,como,pa:N(prevAnt[c]),pf:prevFoc?(prevFoc[c]!=null?N(prevFoc[c]):0):null,kg:kgDe(d)}; }).filter(Boolean);
+      return {c,d,fam,famN:tipoDe(c,d),v3,med,mesmos,ind,s,como,pa:N(prevAnt[c]),pf:prevFoc?(prevFoc[c]!=null?N(prevFoc[c]):0):null,kg:kgDe(d),pb:prevF(c,bm),vb:sn.vb,prodB:prodM(c,bm),est:estoq(c),vpd:sn.vpd,fat:sn.fat}; }).filter(Boolean);
     xs.sort((a,b)=>a.famN.localeCompare(b.famN,'pt-BR')||(b.med-a.med)||a.c.localeCompare(b.c));
-    O._c={k,cp,u3,anos,xs,prevFoc:!!prevFoc}; return O._c; }
+    O._c={k,cp,u3,anos,xs,prevFoc:!!prevFoc,bm}; return O._c; }
   function monthsBetween(a,b){ return (+b.slice(0,4)-+a.slice(0,4))*12+(+b.slice(5,7)-+a.slice(5,7)); }
 
   /* ---------- estado do mês ---------- */
@@ -73,10 +74,14 @@
       if(!n) return; const st=D.st||''; try{ await grava(cp,{itens:it,st:st||'rascunho'},null); for(const k in O.ed) if(k.startsWith(cp+'|')) delete O.ed[k]; }catch(e){ P.erro(e); } },700); }
 
   /* ---------- tela ---------- */
-  function vTela(){ liga(); const cp=alvo(); ligaPrev(cp);
-    const cur=hojeM(), topo=`<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>Previsão de venda</h1><div class="sub">O painel sugere, a analista ajusta, o gestor aprova e a analista lança no Focco.</div></div>${mesNav(cp,'cm2-mesv',addM(cur,-1),addM(cur,3))}</div>`;
+  function vTela(){ liga(); const cur=hojeM();
+    if(!O.cp){ ligaPrev(cur); const Dc=O.prev[cur]; if(Dc===null||Dc===undefined||!baseOk()) return '<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>Previsão de venda</h1></div></div><section class="card"><div class="empty">Carregando…</div></section>';
+      /* 02/12: abre no mês que ainda falta montar (o atual, se ainda não foi aprovado nem importado do Focco até o dia 20; senão o próximo) */
+      const feita=['aprovada','lancada'].includes(Dc.st)||!!((((O.b.prev||{}).mes)||{})[cur]); O.cp=!feita&&+P.hojeStr().slice(8,10)<=20?cur:addM(cur,1); }
+    const cp=alvo(); ligaPrev(cp);
+    const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL · PREVISÃO DE VENDA</div><h1>${esc(mL(cp).replace(/^./,x=>x.toUpperCase()))}</h1></div>${mesNav(cp,'cm2-mesv',addM(cur,-12),addM(cur,3))}</div>`;
     if(!(baseOk()&&O.histOk)) return topo+'<section class="card"><div class="empty">Carregando…</div></section>';
-    return topo+avisoDados()+vPrev(cp); }
+    return topo+(perfil()==='comgestor'?'':avisoDados())+vPrev3(cp); }
 
   function vPrev(cp){ const D=O.prev[cp]; if(D===null||D===undefined) return '<section class="card"><div class="empty">Carregando…</div></section>';
     const C=calc(cp), st=D.st||'', ed=podeEd(D), [stT,stC]=ST[st]||ST[''], q=O.q.trim().toLowerCase();
@@ -110,9 +115,9 @@
   function stInfo(D){ const t=[]; if(D.enviada) t.push('enviada por '+esc(D.enviada.por||'')+' em '+P.dia(D.enviada.em)); if(D.devolvida&&D.st==='devolvida') t.push('devolvida por '+esc(D.devolvida.por||'')+': “'+esc(D.devolvida.mot||'')+'”'); if(D.aprovada&&['aprovada','lancada'].includes(D.st)) t.push('aprovada por '+esc(D.aprovada.por||'')+' em '+P.dia(D.aprovada.em)); if(D.lancada&&D.st==='lancada') t.push('lançada por '+esc(D.lancada.por||'')+' em '+P.dia(D.lancada.em));
     return t.length?`<small>${t.join(' · ')}</small>`:''; }
   function stAcoes(D,cp,C,tot){ const st=D.st||'', b=[];
-    if(analista()&&['','rascunho','devolvida'].includes(st)){ b.push(P.ui.bt('Usar a sugestão nos que estão vazios','cm2-usavaz',{sec:true})); b.push(P.ui.bt('Enviar para aprovação','cm2-env')); }
+    if(analista()&&['','rascunho','devolvida'].includes(st)){ b.push(P.ui.bt('Preencher com a sugestão','cm2-usavaz',{sec:true})); b.push(P.ui.bt('Enviar ao gestor','cm2-env')); }
     if(gestor()&&st==='enviada'){ b.push(P.ui.bt('Devolver','cm2-dev',{sec:true})); b.push(P.ui.bt('Aprovar','cm2-apr')); }
-    if(analista()&&st==='aprovada'){ b.push(P.ui.bt('Já lancei no Focco','cm2-lan')); }
+    if(analista()&&st==='aprovada'){ b.push(P.ui.bt('PDF para lançar no Focco','cm2-pdf',{sec:true})); b.push(P.ui.bt('Excel','cm2-xls',{sec:true})); b.push(P.ui.bt('Já lancei no Focco','cm2-lan')); }
     if(gestor()&&['aprovada','lancada'].includes(st)) b.push(`<button class="lnk" data-act="cm2-reab">reabrir</button>`);
     if(['aprovada','lancada'].includes(st)&&C.prevFoc){ const dif=C.xs.filter(r=>{ const v=val(D,r); return v!=null&&r.pf!==v; }).length; b.unshift(`<span class="cm2-cf ${dif?'w':'ok'}">${dif?dif+' item(ns) diferente(s) do Focco':'Igual à previsão importada do Focco'}</span>`); }
     return b.join(''); }
@@ -192,7 +197,7 @@
   function univ(){ const k='u|'+(((O.b||{}).vendas||{}).em||'')+'|'+((O.hist||{}).em||'')+'|'+JSON.stringify(((O.b||{}).prev||{}).mesEm||{}); if(O._u&&O._u.k===k) return O._u;
     const cods=new Set(), ms=new Set(), Hl=(O.hist||{}).l||{}, V=((O.b||{}).vendas||{}).mensal||{}, PM=((O.b||{}).prev||{}).mes||{};
     for(const c in Hl){ cods.add(c); for(const m in Hl[c]) ms.add(m); } for(const c in V){ cods.add(c); for(const m in V[c]) ms.add(m); } for(const m in PM){ ms.add(m); for(const c in PM[m]) cods.add(c); }
-    const its=[...cods].map(c=>{ const d=descDe(c); if(ehInt(c,d)) return null; const fam=P.famDe?P.famDe(d,c):'Outros'; return {c,d,fam,famN:P.famNome?P.famNome(fam):fam}; }).filter(Boolean).sort((a,b)=>a.c.localeCompare(b.c));
+    const its=[...cods].map(c=>{ const d=descDe(c); if(ehInt(c,d)) return null; const fam=P.famDe?P.famDe(d,c):'Outros'; return {c,d,fam,famN:tipoDe(c,d)}; }).filter(Boolean).sort((a,b)=>a.c.localeCompare(b.c));
     O._u={k,its,ms:[...ms].filter(m=>/^\d{4}-\d{2}$/.test(m)).sort()}; return O._u; }
   const prevF=(c,m)=>{ const pm=((((O.b||{}).prev||{}).mes)||{})[m]; return pm&&pm[c]!=null?N(pm[c]):null; };
   function vCons(){ liga(); const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>Consulta</h1><div class="sub">O que cada produto vendeu mês a mês, em todos os anos, e tudo o que saiu num mês.</div></div>
@@ -269,7 +274,7 @@
     return `<div class="cm2-ad ${F.some(x=>x.tom==='crit')?'crit':''}">${P.ic('alerta',16,2)}<span>${F.map(x=>`<b>${esc(x.t)}</b> ${esc(x.v)}`).join(' · ')}</span><button class="lnk" data-go="comimp">Importar do Focco</button></div>`; }
 
   function vAcomp(){ liga(); const cur=hojeM(); if(!O.acp) O.acp=cur; const cp=O.acp;
-    const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>Acompanhar o mês</h1><div class="sub">Quanto já vendeu de cada item contra a previsão do Focco, no ritmo dos dias úteis.</div></div>${mesNav(cp,'cm2-acm','',cur)}</div>`;
+    const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>Como está o mês</h1></div>${mesNav(cp,'cm2-acm','',cur)}</div>`;
     if(!(baseOk()&&O.histOk)) return topo+'<section class="card"><div class="empty">Carregando…</div></section>';
     if(O.acPcp) return topo+avisoDados()+`<div class="cm2-bar"><button class="btn sec" data-act="cm2-acpcp">‹ Voltar ao acompanhamento</button></div>`+P.anl.tela('anlmes');
     const {R,L}=acomp(cp), tp=L.reduce((a,z)=>a+z.p,0), tv=L.reduce((a,z)=>a+z.v,0), te=L.reduce((a,z)=>a+z.esp,0), tpj=L.reduce((a,z)=>a+N(z.proj),0), tca=L.reduce((a,z)=>a+z.ca,0);
@@ -334,17 +339,142 @@
     return topo+`<div class="cm2 cm2-ini">${guia}${P.ui.cartao({tit:'O que fazer agora',corpo:P.ui.pv(fazer,{vazio:'Tudo em dia. Nada esperando por você.'})})}
       <div class="cm2-g2">${mes}${prv}</div><div class="cm2-g3">${top(L.slice().sort((a,b)=>b.v-a.v).slice(0,6),'Mais vendidos em '+mC(cur),'Sem venda ainda.')}${top(ab.slice().sort((a,b)=>(a.v-a.esp)-(b.v-b.esp)).slice(0,6),'Mais abaixo do ritmo','Nenhum item abaixo do ritmo.')}${dados}</div></div>`; }
 
+  /* ---------- 02/12/2026: previsão de venda nova (protótipo aprovado "Comercial · protótipo"; a referência foi a planilha
+     "previsão ABRIL 26" do comercial) ----------
+     Sugestão = venda por dia útil do último mês fechado × como o mês-alvo vende, por dia útil, em relação a esse mês nos anos
+     anteriores (entre 0,5 e 2) × dias útis do mês-alvo (feriados do painel, P.anl.uteis). Tipos = os da planilha (TIPO_COD);
+     item fora da planilha cai na família do PCP. Analista: herói com o total, dias úteis, "quem erra menos", resumo por tipo
+     e a tabela por tipo com as colunas da planilha. Gestor (perfil comgestor; a administradora em "ver como o gestor"):
+     cartões por tipo → itens com o "por quê", barra Devolver/Aprovar presa embaixo. Mês fechado: previsto × vendido. */
+  const TIPO_COD={"AB0001":"ARG BRANCA","AB0002":"ARG BRANCA","AB0003":"ARG BRANCA","AB0005":"ARG BRANCA","AB0006":"LINHA PRO","AB0009":"ARG BRANCA","AB0010":"LINHA PRO","AC0001":"ARG CINZA","AC0002":"ARG CINZA","AC0003":"ARG CINZA","AC0004":"ARG CINZA","AC0005":"ARG CINZA","AC0007":"ARG CINZA","AC0009":"ARG CINZA","AC0010":"LINHA PRO","AC0011":"LINHA PRO","AC0014":"REFRA","AC0017":"ARG QUERO-QUERO","AC0018":"ARG QUERO-QUERO","AC0019":"ARG QUERO-QUERO","AC0020":"ARG QUERO-QUERO","AC0025":"ARG CINZA","AC0026":"ARG FIXCOL","CL0001":"COLAS","CL0002":"COLAS","IP0001":"COLATOP","IP0002":"COLATOP","NV0001":"NIVEL E CUNHA","NV0002":"NIVEL E CUNHA","NV0003":"NIVEL E CUNHA","NV0004":"NIVEL E CUNHA","NV0005":"NIVEL E CUNHA","RA0003":"REJ ACRILICO","RA0004":"REJ ACRILICO","RA0006":"REJ ACRILICO","RA0007":"REJ ACRILICO","RA0008":"REJ ACRILICO","RA0009":"REJ ACRILICO","RA0011":"REJ ACRILICO","RA0013":"REJ ACRILICO","RA0014":"REJ ACRILICO","RA0015":"REJ ACRILICO","RA0016":"REJ ACRILICO","RA0017":"REJ ACRILICO","RA0018":"REJ ACRILICO","RA0021":"REJ ACRILICO","RA0022":"REJ ACRILICO","RE0003":"PASTINA UY","RE0006":"PASTINA UY","RE0012":"PASTINA UY","RE0017":"PASTINA UY","RE0019":"PASTINA UY","RE0021":"PASTINA UY","RE0025":"PASTINA UY","RE0030":"PASTINA UY","RE0036":"PASTINA UY","RF0001":"REJ FLEX","RF0005":"REJ FLEX","RF0007":"REJ FLEX","RF0008":"REJ FLEX","RF0010":"REJ FLEX","RF0011":"REJ FLEX","RF0012":"REJ FLEX","RF0016":"REJ FLEX","RF0018":"REJ FLEX","RF0021":"REJ FLEX","RF0022":"REJ FLEX","RF0025":"REJ FLEX","RS0003":"REJ SILIC","RS0004":"REJ SILIC","RS0005":"REJ SILIC","RS0006":"REJ SILIC","RS0007":"REJ SILIC","RS0009":"REJ SILIC","RS0011":"REJ SILIC","RS0014":"REJ SILIC","RS0015":"REJ SILIC","RS0016":"REJ SILIC","RS0020":"REJ SILIC","RS0021":"REJ SILIC","FAE007":"LINHA FIXCOL","FAE008":"LINHA FIXCOL","FAR001":"LINHA FIXCOL"};
+  const tipoDe=(c,d)=>TIPO_COD[c]||(P.famDe&&P.famNome?P.famNome(P.famDe(d,c)):'Outros');
+  const duM=m=>{ try{ return P.anl?P.anl.uteis(m+'-01',addM(m,1)+'-01'):22; }catch(e){ return 22; } };
+  const prodM=(c,m)=>{ const V=((O.b.vendas||{}).mensal||{})[c]; return V&&V[m]?N(V[m][0]):null; };
+  const baseDe=cp=>{ const cur=hojeM(), b=addM(cp,-1); return b<cur?b:addM(cur,-1); };
+  const pcT=v=>v==null||!isFinite(v)?'—':Math.round(v*100)+'%';
+  const acTom=a=>a==null?'info':a>1.15?'crit':a<.85?'warn':'ok';
+  const acPill=(v,p)=>p?`<span class="cm3-pl ${acTom(v/p)}">${pcT(v/p)}</span>`:'<span class="cm3-pl info">sem prev.</span>';
+  const kgIt=r=>r.kg||(()=>{ const m=String(r.d||'').match(/(\d+)\s*X\s*(\d+(?:[.,]\d+)?)\s*(?:KG)?\s*$/i); return m?+m[1]*+m[2].replace(',','.'):0; })();
+  const tFmt=kg=>(kg/1000).toLocaleString('pt-BR',{maximumFractionDigits:kg>=100000?0:1});
+  function sugNova(c,d,cp,bm,anos){ const duB=duM(bm), duA=duM(cp), vb=vend(c,bm), off=monthsBetween(bm,cp);
+    const fats=anos.map(m=>{ const mb=addM(m,-off), a=vend(c,m), b=vend(c,mb); return a!=null&&b>0?(a/duM(m))/(b/duM(mb)):null; }).filter(x=>x!=null);
+    let fat=fats.length?fats.reduce((a,x)=>a+x,0)/fats.length:1; fat=Math.max(.5,Math.min(2,fat));
+    const vpd=vb?vb/duB:0; let s=Math.round(vpd*fat*duA), como=vpd?fN(vpd)+'/dia em '+mC(bm)+(fats.length?' × '+pcT(fat):'')+' × '+duA+' dias':'';
+    if(!vpd){ const ms=anos.map(m=>({m,v:vend(c,m)})).filter(z=>z.v!=null&&z.v>0); if(ms.length){ s=Math.round(ms.reduce((a,z)=>a+z.v/duM(z.m),0)/ms.length*duA); como='média de '+MES[+cp.slice(5,7)-1]+' nos anos anteriores × '+duA+' dias'; } }
+    return {s,vb,vpd,fat,temFat:fats.length>0,como}; }
+  /* teste do jeito de sugerir: o mesmo mês do ano passado, com os dados daquela época */
+  function backtest(cp){ const m0=addM(cp,-12); if(!temMes(m0)) return null; const bm0=addM(baseDe(cp),-12), anos0=[1,2].map(a=>addM(m0,-12*a)).filter(temMes);
+    let sv=0,es=0,ep=0,np=0,vt=0; univ().its.forEach(x=>{ const v=vend(x.c,m0); if(v==null) return; const s=sugNova(x.c,x.d,m0,bm0,anos0).s, p=prevF(x.c,m0); vt+=v; sv+=Math.abs(s-v); if(p!=null){ ep+=Math.abs(p-v); np++; } });
+    if(!vt) return null; return {m:m0,erS:sv/vt,erP:np?ep/vt:null}; }
+  const vGestor=()=>perfil()==='comgestor'||(P.dono()&&O.vg);
+
+  function vPrev3(cp){ const D=O.prev[cp]; if(D===null||D===undefined) return '<section class="card"><div class="empty">Carregando…</div></section>';
+    if(cp<hojeM()) return vFechada(cp,D);
+    const C=calc(cp), st=D.st||'', ed=podeEd(D), [stT,stC]=ST[st]||ST[''], bm=C.bm, duA=duM(cp), duB=duM(bm), gest=vGestor();
+    const xs=C.xs.map(r=>{ const v=val(D,r); return {r,v,vv:v!=null?v:r.s,mud:v!=null&&v!==r.s,o:((D.itens||{})[r.c]||{}).o||''}; });
+    const tS=xs.reduce((a,z)=>a+z.r.s,0), tV=xs.reduce((a,z)=>a+(z.v!=null?z.v:0),0), nV=xs.filter(z=>z.v!=null).length, nAj=xs.filter(z=>z.mud).length;
+    const tPb=xs.reduce((a,z)=>a+N(z.r.pb),0), tVb=xs.reduce((a,z)=>a+N(z.r.vb),0), a1=C.anos[0], tA1=a1?xs.reduce((a,z)=>a+N(vend(z.r.c,a1)),0):0;
+    const k=passoDe(D,C);
+    const hero=`<section class="cm2-st cm3-hero ${stC} ${gest&&gestor()&&st==='enviada'?'tem-bf':''}"><div><div class="cm3-big">${fN(nV?tV:tS)}</div><div class="cm3-lb">${nV?'previsão'+(nAj?' · sugestão '+fN(tS):''):'sugestão do painel'}</div>
+      <div class="cm3-tags"><span>${duA} dias úteis</span>${tPb?`<span>${esc(mC(bm))} acertou ${pcT(tVb/tPb)}</span>`:''}${a1&&tA1?`<span>${esc(mC(a1))} vendeu ${fN(tA1)}</span>`:''}</div></div>
+      <div class="cm3-dir"><div class="cm3-dots">${[0,1,2].map(i=>`<i class="${i<=Math.min(k,2)?'on':''}"></i>`).join('')}<span>${esc(stT)}</span></div>${stInfo(D)}<div class="cm2-sta">${stAcoes(D,cp,C,{})}</div></div></section>`;
+    if(gest) return `<div class="cm2 cm3">${hero}${gestorCartoes(cp,D,C,xs)}</div>`;
+    const sem=!C.anos.length?P.ui.aviso({tom:'info',tit:'Sem histórico de '+MES[+cp.slice(5,7)-1]+' dos anos anteriores',txt:'A sugestão usa só a venda por dia útil de '+mC(bm)+'. Importe o histórico em "Importar do Focco" para ela considerar a época do ano.',bts:[`<button class="btn sec" data-go="comimp">Importar histórico</button>`]}):'';
+    const dus=[]; C.anos.slice(0,2).reverse().forEach(m=>{ const mb=addM(m,-monthsBetween(bm,cp)); dus.push([mb,duM(mb),0],[m,duM(m),0]); }); dus.push([bm,duB,0],[cp,duA,1]);
+    const mx=Math.max(...dus.map(x=>x[1]),1);
+    const cDu=P.ui.cartao({tit:'Dias úteis',corpo:dus.map(([m,d,cur])=>`<div class="cm3-db ${cur?'cur':''}"><span>${esc(mC(m))}</span><s style="width:${d/mx*100}%"></s><b>${d}</b></div>`).join('')+'<small class="cm2-mu">Feriados do calendário do painel.</small>'});
+    const bt=backtest(cp);
+    const cErr=bt?P.ui.cartao({tit:'Quem erra menos',acoes:`<small class="cm2-mu">${esc(mL(bt.m))}</small>`,corpo:`<div class="cm3-vs">${bt.erP!=null?`<div><u class="crit" style="height:${Math.min(70,bt.erP*220+6)}px"></u><b class="crit">${pcT(bt.erP)}</b><small>previsão lançada</small></div>`:''}<div><u class="ok" style="height:${Math.min(70,bt.erS*220+6)}px"></u><b class="ok">${pcT(bt.erS)}</b><small>sugestão do painel</small></div></div><small class="cm2-mu">Erro = diferença item a item ÷ o que vendeu.</small>`}):'';
+    const tipos=[...new Set(xs.map(z=>z.r.famN))];
+    const res=tipos.map(t=>{ const g=xs.filter(z=>z.r.famN===t), u=g.reduce((a,z)=>a+z.vv,0), kg=g.reduce((a,z)=>a+z.vv*kgIt(z.r),0); return {t,u,kg,pb:g.reduce((a,z)=>a+N(z.r.pb),0),vb:g.reduce((a,z)=>a+N(z.r.vb),0)}; }).sort((a,b)=>b.kg-a.kg||b.u-a.u);
+    const tKg=res.reduce((a,x)=>a+x.kg,0);
+    const cRes=P.ui.cartao({tit:'Resumo por tipo',acoes:`<small class="cm2-mu">${esc(mL(cp))} · ${duA} dias úteis</small>`,corpo:`<div class="cm3-tw"><table class="cm3-t"><thead><tr><th>Tipo</th><th class="n">Unid.</th><th class="n">Toneladas</th><th class="n cm3-me">t por dia útil</th><th class="n">${esc(mC(bm))}</th></tr></thead><tbody>
+      ${res.map(x=>`<tr><td>${esc(x.t)}</td><td class="n">${fN(x.u)}</td><td class="n">${tFmt(x.kg)}</td><td class="n cm3-me">${(x.kg/1000/duA).toLocaleString('pt-BR',{maximumFractionDigits:1})}</td><td class="n">${acPill(x.vb,x.pb)}</td></tr>`).join('')}</tbody>
+      <tfoot><tr><td>Total</td><td class="n">${fN(res.reduce((a,x)=>a+x.u,0))}</td><td class="n">${tFmt(tKg)}</td><td class="n cm3-me">${(tKg/1000/duA).toLocaleString('pt-BR',{maximumFractionDigits:1})}</td><td class="n">${acPill(tVb,tPb)}</td></tr></tfoot></table></div>`});
+    const q=O.q.trim().toLowerCase();
+    const barra=`<div class="cm2-bar"><input id="cm2-q" class="txt" placeholder="Procurar item…" value="${esc(O.q)}" autocomplete="off"><select id="cm2-fam"><option value="">Todos os tipos</option>${tipos.map(f=>`<option ${O.fam===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
+      <select id="cm2-so"><option value="">Todos os itens</option><option value="alt" ${O.so==='alt'?'selected':''}>Só os ajustados</option><option value="vaz" ${O.so==='vaz'?'selected':''}>Só sem previsão</option></select>
+      <span class="cm2-sp"></span><button class="lnk" data-act="cm3-tga" data-v="1">abrir todos</button><button class="lnk" data-act="cm3-tga" data-v="0">fechar todos</button><button class="btn sec" data-act="cm2-xls">Excel</button><button class="btn sec" data-act="cm2-pdf">PDF</button>${P.dono()?`<button class="lnk" data-act="cm3-vg">ver como o gestor</button>`:''}</div>`;
+    let corpo=''; tipos.filter(t=>!O.fam||O.fam===t).forEach(t=>{ const rs=xs.filter(z=>z.r.famN===t).filter(z=>{ if(O.so==='alt'&&!z.mud) return false; if(O.so==='vaz'&&z.v!=null) return false; return true; }); if(!rs.length) return;
+      const ab=!O.tf[t], s=f=>rs.reduce((a,z)=>a+N(f(z)),0), pb=s(z=>z.r.pb), vb=s(z=>z.r.vb);
+      corpo+=`<tr class="cm2-fh cm3-gh" data-act="cm3-tg" data-v="${esc(t)}"><td>${ab?'▾':'▸'} ${esc(t)} <small>${rs.length} ${rs.length===1?'item':'itens'}</small></td><td class="n cm3-me">${fN(pb)}</td><td class="n">${fN(vb)}</td><td class="n">${acPill(vb,pb)}</td><td class="n cm3-me">${fN(s(z=>z.r.prodB))}</td><td class="n cm3-me">${fN(s(z=>z.r.est))}</td><td class="n cm3-me">${fN(s(z=>z.r.s))}</td><td class="n"><b>${rs.some(z=>z.v!=null)?fN(s(z=>z.v!=null?z.v:0)):'—'}</b></td></tr>`;
+      if(ab) corpo+=rs.map(z=>{ const r=z.r, b=(r.c+' '+r.d).toLowerCase();
+        return `<tr data-b="${esc(b)}" ${q&&!b.includes(q)?'hidden':''}><td class="cm2-d"><code>${esc(r.c)}</code> ${esc(r.d)}<small title="como a sugestão foi calculada">${esc(r.como||'')}</small>${ed&&(z.mud||z.o)?`<input class="cm2-ob" data-c="${esc(r.c)}" value="${esc(z.o)}" placeholder="por que mudou?">`:z.o?`<small class="cm3-mot">${esc(z.o)}</small>`:''}</td>
+          <td class="n cm3-me">${r.pb!=null?fN(r.pb):'—'}</td><td class="n">${r.vb!=null?fN(r.vb):'—'}</td><td class="n">${acPill(N(r.vb),r.pb)}</td><td class="n cm3-me">${r.prodB!=null?fN(r.prodB):'—'}</td><td class="n cm3-me">${fN(r.est)}</td><td class="n cm3-me cm2-sg">${fN(r.s)}</td>
+          <td class="n">${ed?`<input class="cm2-in ${z.mud?'aj':''}" data-c="${esc(r.c)}" inputmode="numeric" value="${z.v==null?'':z.v}" placeholder="${fN(r.s)}">`:`<b>${z.v==null?'—':fN(z.v)}</b>${z.mud?' <span class="cm3-pl warn">ajustado</span>':''}`}${C.prevFoc&&r.pf!=null&&z.v!=null&&r.pf!==z.v&&['aprovada','lancada'].includes(st)?`<small class="cm2-foc">Focco: ${fN(r.pf)}</small>`:''}</td></tr>`; }).join(''); });
+    const tab=`<div class="cm2-tw"><table class="cm2-t cm2-ct cm3-it"><thead><tr><th>Produto</th><th class="n cm3-me">Previsto ${esc(mC(bm))}</th><th class="n">Realizado</th><th class="n">%</th><th class="n cm3-me">Produção</th><th class="n cm3-me">Estoque hoje</th><th class="n cm3-me">Sugestão</th><th class="n">Previsão ${esc(mC(cp))}</th></tr></thead><tbody>${corpo||'<tr><td colspan="8" class="empty">Nenhum item com venda ou previsão.</td></tr>'}</tbody>
+      <tfoot><tr><td>Total</td><td class="n cm3-me">${fN(tPb)}</td><td class="n">${fN(tVb)}</td><td class="n">${acPill(tVb,tPb)}</td><td class="n cm3-me">${fN(xs.reduce((a,z)=>a+N(z.r.prodB),0))}</td><td class="n cm3-me">${fN(xs.reduce((a,z)=>a+N(z.r.est),0))}</td><td class="n cm3-me">${fN(tS)}</td><td class="n"><b>${nV?fN(tV):'—'}</b></td></tr></tfoot></table></div>`;
+    const leg=`<div class="cm3-leg"><span><i class="ok"></i>85% a 115%</span><span><i class="crit"></i>acima de 115%</span><span><i class="warn"></i>abaixo de 85%</span><span>· vazio = usa a sugestão quando você tocar em "Preencher com a sugestão"</span></div>`;
+    return `<div class="cm2 cm3">${hero}${sem}<div class="cm3-g2">${cDu}${cErr}</div>${cRes}${barra}${tab}${leg}</div>`; }
+
+  function gestorCartoes(cp,D,C,xs){ const st=D.st||'', duA=duM(cp), ok=gestor()&&st==='enviada';
+    const L=xs.map(z=>({...z,muda:z.r.vb?Math.abs(z.vv/(z.r.vb/duM(C.bm)*duA)-1)>.2:false}));
+    const nAj=L.filter(z=>z.mud).length, nMu=L.filter(z=>z.muda).length, G=O.gf||'';
+    const bars=(z)=>{ const a1=C.anos[0], va=a1?vend(z.r.c,a1):null, m=Math.max(N(z.r.vb),N(va),z.vv,1);
+      return `<div class="cm3-hb"><span>${esc(mC(C.bm))}</span><s style="width:${N(z.r.vb)/m*100}%"></s><b>${fN(N(z.r.vb))}</b></div>${a1?`<div class="cm3-hb"><span>${esc(mC(a1))}</span><s style="width:${N(va)/m*100}%"></s><b>${va==null?'—':fN(va)}</b></div>`:''}<div class="cm3-hb cur ${z.mud?'aj':''}"><span>${esc(mC(cp))}</span><s style="width:${z.vv/m*100}%"></s><b>${fN(z.vv)}</b></div>`; };
+    const card=z=>`<article class="cm3-gc ${z.mud?'aj':''}"><div class="cm3-gt"><div><b>${esc(z.r.d)}</b><small>${esc(z.r.c)}</small></div><div class="cm3-gv">${fN(z.vv)}<small>${z.v==null?'sugestão':'previsão'}</small></div></div>${bars(z)}
+      ${z.mud?`<div class="cm3-mot">Ajustado: ${esc(z.o||'sem motivo')} (sugestão ${fN(z.r.s)})</div>`:`<div class="cm3-pq">Por quê: ${esc(z.r.como||'sem venda recente')}</div>`}</article>`;
+    const tipos=[...new Set(L.map(z=>z.r.famN))];
+    const chips=`<div class="cm2-chips cm3-ch"><button class="cm2-chip ${!G||G==='tipo'?'on':''}" data-act="cm3-gf" data-v="">Por tipo <b>${tipos.length}</b></button><button class="cm2-chip ${G==='aj'?'on':''}" data-act="cm3-gf" data-v="aj">Ajustados <b>${nAj}</b></button><button class="cm2-chip ${G==='muda'?'on':''}" data-act="cm3-gf" data-v="muda">Muda muito de ${esc(mC(C.bm))} <b>${nMu}</b></button></div>`;
+    let corpo;
+    if(!G) corpo=`<div class="cm3-gcs">${tipos.map(t=>{ const g=L.filter(z=>z.r.famN===t), u=g.reduce((a,z)=>a+z.vv,0), kg=g.reduce((a,z)=>a+z.vv*kgIt(z.r),0), pb=g.reduce((a,z)=>a+N(z.r.pb),0), vb=g.reduce((a,z)=>a+N(z.r.vb),0), na=g.filter(z=>z.mud).length, m=Math.max(u,vb,1);
+        return `<button class="cm3-gc ${na?'aj':''}" data-act="cm3-gt" data-v="${esc(t)}"><div class="cm3-gt"><div><b>${esc(t)}</b><small>${g.length} ${g.length===1?'item':'itens'}${na?' · <em>'+na+' ajustado'+(na>1?'s':'')+'</em>':''}</small></div><div class="cm3-gv">${fN(u)}<small>${tFmt(kg)} t</small></div></div>
+          <div class="cm3-hb"><span>${esc(mC(C.bm))}</span><s style="width:${vb/m*100}%"></s><b>${fN(vb)}</b></div><div class="cm3-hb cur"><span>${esc(mC(cp))}</span><s style="width:${u/m*100}%"></s><b>${fN(u)}</b></div>
+          <div class="cm3-gf"><span>${esc(mC(C.bm))} acertou ${acPill(vb,pb)}</span><span>ver itens ›</span></div></button>`; }).join('')}</div>`;
+    else { const sel=L.filter(z=>(G==='aj'&&z.mud)||(G==='muda'&&z.muda)||(G==='tipo'&&z.r.famN===O.gt));
+      corpo=(G==='tipo'?`<div class="cm2-bar"><button class="btn sec" data-act="cm3-gf" data-v="">‹ Todos os tipos</button><b>${esc(O.gt)}</b></div>`:'')+`<div class="cm3-gcs">${sel.map(card).join('')||'<div class="empty">Nenhum item.</div>'}</div>`; }
+    const bar=ok?`<div class="cm3-bf"><span>${nAj} ajustado(s) pela analista</span>${P.ui.bt('Devolver','cm2-dev',{sec:true})}${P.ui.bt('Aprovar '+MESL[+cp.slice(5,7)-1],'cm2-apr')}</div>`:'';
+    return `${chips}${corpo}${P.dono()?`<div class="cm2-bar"><button class="lnk" data-act="cm3-vg">voltar para a tabela da analista</button></div>`:''}${bar}`; }
+
+  function vFechada(cp,D){ const its=univ().its, L=its.map(x=>{ const it=(D.itens||{})[x.c], p=it&&it.v!=null?N(it.v):prevF(x.c,cp), v=vend(x.c,cp); return {x,t:tipoDe(x.c,x.d),p,v}; }).filter(z=>N(z.p)||N(z.v));
+    const tP=L.reduce((a,z)=>a+N(z.p),0), tV=L.reduce((a,z)=>a+N(z.v),0), du=duM(cp), cert=L.filter(z=>z.p&&N(z.v)/z.p>=.85&&N(z.v)/z.p<=1.15).length, comP=L.filter(z=>z.p).length;
+    const tipos=[...new Set(L.map(z=>z.t))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
+    const hero=`<section class="cm2-st cm3-hero ok"><div><div class="cm3-big">${fN(tV)}</div><div class="cm3-lb">vendido · a previsão era ${fN(tP)}</div><div class="cm3-tags"><span>acerto ${pcT(tP?tV/tP:null)}</span><span>${du} dias úteis</span><span>${cert} de ${comP} itens acertaram</span></div></div>
+      <div class="cm3-dir"><div class="cm3-dots"><i class="on"></i><i class="on"></i><i class="on"></i><span>Mês fechado</span></div><div class="cm2-sta"><button class="btn sec" data-act="cm3-irf" data-v="${cp}">Ver o fechamento</button><button class="btn" data-act="cm2-mesv" data-v="${addM(hojeM(),0)}">Ir para ${esc(MESL[+hojeM().slice(5,7)-1])}</button></div></div></section>`;
+    if(!L.length) return `<div class="cm2 cm3">${hero}${P.ui.vazio({tit:'Sem previsão nem venda em '+mL(cp),txt:'Importe a previsão (RPRE0301) e o Extrato em Importar do Focco.'})}</div>`;
+    let corpo=''; tipos.forEach(t=>{ const g=L.filter(z=>z.t===t).sort((a,b)=>N(b.p)-N(a.p)), p=g.reduce((a,z)=>a+N(z.p),0), v=g.reduce((a,z)=>a+N(z.v),0);
+      corpo+=`<tr class="cm2-fh"><td>${esc(t)} <small>${g.length} ${g.length===1?'item':'itens'}</small></td><td class="n">${fN(p)}</td><td class="n">${fN(v)}</td><td class="n cm3-me">${(v-p>0?'+':'')+fN(v-p)}</td><td class="n">${acPill(v,p)}</td></tr>`+
+        g.map(z=>`<tr data-b="${esc((z.x.c+' '+z.x.d).toLowerCase())}"><td class="cm2-d"><code>${esc(z.x.c)}</code> ${esc(z.x.d)}</td><td class="n">${z.p?fN(z.p):'—'}</td><td class="n">${fN(N(z.v))}</td><td class="n cm3-me">${(N(z.v)-N(z.p)>0?'+':'')+fN(N(z.v)-N(z.p))}</td><td class="n">${acPill(N(z.v),z.p)}</td></tr>`).join(''); });
+    return `<div class="cm2 cm3">${hero}<div class="cm2-tw"><table class="cm2-t cm2-ct cm3-it"><thead><tr><th>Produto</th><th class="n">Previsão</th><th class="n">Vendido</th><th class="n cm3-me">Diferença</th><th class="n">Acerto</th></tr></thead><tbody>${corpo}</tbody>
+      <tfoot><tr><td>Total</td><td class="n">${fN(tP)}</td><td class="n">${fN(tV)}</td><td class="n cm3-me">${(tV-tP>0?'+':'')+fN(tV-tP)}</td><td class="n">${acPill(tV,tP)}</td></tr></tfoot></table></div>${leg3()}</div>`; }
+  const leg3=()=>`<div class="cm3-leg"><span><i class="ok"></i>85% a 115%</span><span><i class="crit"></i>acima de 115%</span><span><i class="warn"></i>abaixo de 85%</span></div>`;
+
+  /* ---------- Como foi o mês (fechamento) ---------- */
+  function barras(series,cats,cores){ const W=760,H=220,pl=58,pr=8,pt=10,pb=26, mx=Math.max(1,...series.flat()), p10=Math.pow(10,Math.floor(Math.log10(mx))), top=Math.ceil(mx/p10)*p10, n=cats.length, gw=(W-pl-pr)/n, bw=Math.min(28,(gw-12)/series.length), y=v=>pt+(H-pt-pb)*(1-v/top);
+    let g=''; for(let i=0;i<=4;i++){ const v=top*i/4; g+=`<line x1="${pl}" x2="${W-pr}" y1="${y(v)}" y2="${y(v)}" stroke="var(--line,#e3e8ec)"/><text x="${pl-8}" y="${y(v)+4}" text-anchor="end">${fN(v)}</text>`; }
+    cats.forEach((c,i)=>{ const x0=pl+gw*i+(gw-bw*series.length-4*(series.length-1))/2; series.forEach((s,k)=>{ const v=N(s[i]); g+=`<rect x="${x0+k*(bw+4)}" y="${y(v)}" width="${bw}" height="${Math.max(0,H-pb-y(v))}" rx="3" fill="${cores[k]}"><title>${esc(c)}: ${fN(v)}</title></rect>`; }); g+=`<text x="${pl+gw*i+gw/2}" y="${H-8}" text-anchor="middle">${esc(c)}</text>`; });
+    return `<svg class="cm3-gr" viewBox="0 0 ${W} ${H}" role="img">${g}</svg>`; }
+  function vFech(){ liga(); const cur=hojeM(); if(!O.fm||O.fm>=cur) O.fm=addM(cur,-1); const m=O.fm;
+    const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL · FECHAMENTO</div><h1>Como foi ${esc(mL(m))}</h1></div>${mesNav(m,'cm3-fm','',addM(cur,-1))}</div>`;
+    if(!(baseOk()&&O.histOk)) return topo+'<section class="card"><div class="empty">Carregando…</div></section>';
+    const L=univ().its.map(x=>({x,t:tipoDe(x.c,x.d),p:prevF(x.c,m),v:N(vend(x.c,m)),pn:prevF(x.c,addM(m,1))})).filter(z=>z.p);
+    if(!L.length) return topo+avisoDados()+P.ui.vazio({tit:'Sem a previsão de '+mL(m),txt:'Importe a previsão do Focco (RPRE0301) desse mês em Importar do Focco.',bts:[`<button class="btn" data-go="comimp">Importar do Focco</button>`]});
+    const tP=L.reduce((a,z)=>a+z.p,0), tV=L.reduce((a,z)=>a+z.v,0), du=duM(m), ac=z=>z.v/z.p, em=L.reduce((a,z)=>a+Math.abs(z.v-z.p),0)/tP;
+    const certo=L.filter(z=>ac(z)>=.85&&ac(z)<=1.15).length, ma=addM(m,-12), tA=L.reduce((a,z)=>a+N(vend(z.x.c,ma)),0);
+    const acima=L.filter(z=>ac(z)>1.15).sort((a,b)=>(b.v-b.p)-(a.v-a.p)), abaixo=L.filter(z=>ac(z)<.85).sort((a,b)=>(a.v-a.p)-(b.v-b.p));
+    const rep=L.filter(z=>z.pn!=null&&z.pn===z.p&&(ac(z)>1.5||ac(z)<.6)).sort((a,b)=>b.p-a.p);
+    const li=z=>`<li><span class="cm3-nm"><b>${esc(z.x.d)}</b><small>${esc(z.x.c)} · ${fN(z.v)} de ${fN(z.p)}</small></span>${z.pn!=null&&z.pn===z.p&&(ac(z)>1.5||ac(z)<.6)?'<span class="cm3-rep" title="a previsão do mês seguinte repetiu o mesmo número">↻ repetiu</span>':''}${acPill(z.v,z.p)}</li>`;
+    const lista=(xs,tit,tom)=>P.ui.cartao({tit,acoes:`<span class="cm3-pl ${tom}">${xs.length}</span>`,corpo:xs.length?`<ul class="cm3-ls">${xs.slice(0,6).map(li).join('')}</ul>${xs.length>6?`<button class="lnk" data-act="cm2-mesv" data-v="${m}" data-ir="1">ver os ${xs.length} na previsão de ${esc(mC(m))}</button>`:''}`:'<div class="empty">Nenhum.</div>'});
+    const ms=[5,4,3,2,1,0].map(i=>addM(m,-i)), PM=((O.b.prev||{}).mes)||{};
+    const sp=ms.map(x=>{ const pm=PM[x]||{}; let s=0; for(const c in pm){ const d=descDe(c); if(!ehInt(c,d)) s+=N(pm[c]); } return s; }), sv=ms.map(x=>univ().its.reduce((a,it)=>a+N(vend(it.c,x)),0));
+    const nums=P.ui.nums([{r:'Acerto',v:pcT(tV/tP),s:'vendido ÷ previsto',tom:tV/tP<.85||tV/tP>1.15?'warn':''},{r:tV>tP?'Vendeu a mais':'Previu a mais',v:fN(Math.abs(tP-tV)),s:fN(tV)+' vendidos de '+fN(tP)},{r:'Itens que acertaram',v:certo+' de '+L.length,s:'entre 85% e 115%'},{r:'Por dia útil',v:tA?((tV/du)/(tA/duM(ma))-1>=0?'+':'')+Math.round(((tV/du)/(tA/duM(ma))-1)*100)+'%':'—',s:tA?'contra '+mC(ma):du+' dias úteis · sem '+mC(ma)}]);
+    const vs=P.ui.cartao({tit:'No total × item a item',corpo:`<div class="cm3-vs"><div><u class="${acTom(tV/tP)}" style="height:${Math.min(70,Math.abs(tV/tP-1)*300+6)}px"></u><b class="${acTom(tV/tP)}">${pcT(tV/tP)}</b><small>acerto no total</small></div><div><u class="warn" style="height:${Math.min(70,em*220+6)}px"></u><b class="warn">${pcT(em)}</b><small>erro médio por item</small></div></div><small class="cm2-mu">Quando o total acerta e o item erra, um item compensa o outro (ex.: papel × plástico).</small>`});
+    const rp=P.ui.cartao({tit:'Previsão repetida mesmo errando',acoes:`<span class="cm3-pl warn">${rep.length}</span>`,corpo:rep.length?`<ul class="cm3-ls">${rep.slice(0,6).map(z=>`<li><span class="cm3-nm"><b>${esc(z.x.d)}</b><small>previsto ${fN(z.p)} de novo · vendeu ${fN(z.v)}</small></span>${acPill(z.v,z.p)}</li>`).join('')}</ul>`:'<div class="empty">'+(PM[addM(m,1)]?'Nenhum item repetiu a previsão depois de errar muito.':'Importe a previsão de '+mC(addM(m,1))+' para conferir.')+'</div>'});
+    const gr=P.ui.cartao({tit:'Previsão × venda',corpo:barras([sp,sv],ms.map(mC),['var(--cm3-prev,#c3cdd3)','var(--pc-crit,#b9423b)'])+`<div class="cm3-leg"><span><i style="background:var(--cm3-prev,#c3cdd3)"></i>Previsão</span><span><i style="background:var(--pc-crit,#b9423b)"></i>Vendido</span></div>`});
+    return topo+avisoDados()+`<div class="cm2 cm3">${nums}<div class="cm3-g2">${vs}${rp}</div><div class="cm3-g2">${lista(acima,'Vendeu mais','crit')}${lista(abaixo,'Vendeu menos','warn')}</div>${gr}</div>`; }
+
+  O.tf={}; O.gf=''; O.gt=''; O.vg=false; O.fm='';
   /* ---------- exportar ---------- */
   function linhasExp(cp){ const D=O.prev[cp]||{}, C=calc(cp); return C.xs.map(r=>({r,v:val(D,r),o:((D.itens||{})[r.c]||{}).o||''})); }
   async function xls(cp){ const L=linhasExp(cp), C=calc(cp), D=O.prev[cp]||{};
-    await window.RHRel.xls('Previsao-venda-'+cp,[{nome:'Previsão',cab:['Família','Código','Produto'].concat(C.u3.map(mC)).concat(['Média 3 meses',C.anos[0]?mC(C.anos[0]):'Ano passado','Sugestão','Previsão','Observação']),
+    await window.RHRel.xls('Previsao-venda-'+cp,[{nome:'Previsão',cab:['Tipo','Código','Produto'].concat(C.u3.map(mC)).concat(['Média 3 meses',C.anos[0]?mC(C.anos[0]):'Ano passado','Sugestão','Previsão','Observação']),
       linhas:L.map(({r,v,o})=>[r.famN,r.c,r.d].concat(r.v3.map(x=>x==null?'':x)).concat([Math.round(r.med),r.mesmos[0]?N(r.mesmos[0].v):'',r.s,v==null?'':v,o])),tipos:['txt','txt','txt','int','int','int','int','int','int','int','txt'],tot:[3,4,5,6,7,8,9]},
       {nome:'Para lançar no Focco',cab:['Código','Produto','Previsão'],linhas:L.filter(z=>z.v!=null).map(({r,v})=>[r.c,r.d,v]),tipos:['txt','txt','int'],tot:[2]}],
       {tit:'Previsão de venda · '+mL(cp),sub:(ST[D.st||'']||ST[''])[0]}); }
   async function pdf(cp){ const L=linhasExp(cp), C=calc(cp), D=O.prev[cp]||{}, tv=L.reduce((a,z)=>a+N(z.v),0), ts=L.reduce((a,z)=>a+z.r.s,0);
     const fams=[...new Set(L.map(z=>z.r.famN))];
-    await window.RHRel.pdf({tit:'Previsão de venda · '+mL(cp),sub:(ST[D.st||'']||ST[''])[0]+(D.aprovada?' · aprovada por '+(D.aprovada.por||''):''),kpis:[{t:'Previsão',v:fN(tv)+' sc'},{t:'Sugestão do painel',v:fN(ts)+' sc'},{t:'Itens',v:String(L.filter(z=>z.v!=null).length)},{t:'Famílias',v:String(fams.length)}],
-      partes:[{secao:'Por família',cols:[{t:'Família',w:60},{t:'Sugestão',w:20,al:'r'},{t:'Previsão',w:20,al:'r'}],rows:fams.map(f=>{ const xs=L.filter(z=>z.r.famN===f); return [f,fN(xs.reduce((a,z)=>a+z.r.s,0)),fN(xs.reduce((a,z)=>a+N(z.v),0))]; })},
+    await window.RHRel.pdf({tit:'Previsão de venda · '+mL(cp),sub:(ST[D.st||'']||ST[''])[0]+(D.aprovada?' · aprovada por '+(D.aprovada.por||''):''),kpis:[{t:'Previsão',v:fN(tv)+' sc'},{t:'Sugestão do painel',v:fN(ts)+' sc'},{t:'Itens',v:String(L.filter(z=>z.v!=null).length)},{t:'Tipos',v:String(fams.length)}],
+      partes:[{secao:'Por tipo',cols:[{t:'Tipo',w:60},{t:'Sugestão',w:20,al:'r'},{t:'Previsão',w:20,al:'r'}],rows:fams.map(f=>{ const xs=L.filter(z=>z.r.famN===f); return [f,fN(xs.reduce((a,z)=>a+z.r.s,0)),fN(xs.reduce((a,z)=>a+N(z.v),0))]; })},
         {secao:'Por item',cols:[{t:'Código',w:14},{t:'Produto',w:52},{t:'Média 3 m',w:14,al:'r'},{t:'Sugestão',w:14,al:'r'},{t:'Previsão',w:14,al:'r'},{t:'Obs.',w:30}],rows:L.map(({r,v,o})=>[r.c,r.d,fN(r.med),fN(r.s),v==null?'—':fN(v),o])}],
       assina:'Gestor comercial',arq:'Previsao-venda-'+cp}); }
 
@@ -353,7 +483,7 @@
     try{
       if(a==='cm2-aba'){ O.aba=b.dataset.v; P.render(); return; }
       if(a==='cm2-cs'){ O.cs=b.dataset.v; P.render(); return; }
-      if(a==='cm2-mesv'){ O.cp=b.dataset.v; O.ed={}; P.render(); return; } if(a==='cm2-acm'){ O.acp=b.dataset.v; P.render(); return; }
+      if(a==='cm2-mesv'){ O.cp=b.dataset.v; O.ed={}; if(b.dataset.ir||P.S.view!=='comprev') P.go('comprev'); else P.render(); return; } if(a==='cm2-acm'){ O.acp=b.dataset.v; P.render(); return; }
       if(a==='cm2-acpcp'){ O.acPcp=!O.acPcp; P.render(); return; } if(a==='cm2-af'){ O.af=b.dataset.v; P.render(); return; } if(a==='cm2-afam'){ O.afam=O.afam===b.dataset.v?'':b.dataset.v; P.render(); return; }
       if(a==='cm2-axls'){ await acXls(); return; } if(a==='cm2-guiax'){ try{ localStorage.setItem('cm2-guia-'+P.S.uid,'1'); }catch(e){} P.render(); return; }
       if(a==='cm2-irprev'){ O.cp=b.dataset.v; O.ed={}; P.go('comprev'); return; } if(a==='cm2-irac'){ O.acp=hojeM(); O.af=b.dataset.v; O.afam=''; P.go('compxf'); return; }
@@ -371,6 +501,12 @@
       if(a==='cm2-xls'){ await xls(cp); return; } if(a==='cm2-pdf'){ await pdf(cp); return; }
       if(a==='cm2-impok'){ await gravaHist(); return; } if(a==='cm2-impx'){ O.imp=null; P.render(); return; }
     }catch(e){ P.erro(e); } });
+  document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="cm3-"]'); if(!b) return; const a=b.dataset.act, v=b.dataset.v;
+    if(a==='cm3-tg'){ O.tf[v]=!O.tf[v]; P.render(); return; }
+    if(a==='cm3-tga'){ if(v==='1') O.tf={}; else { const C=calc(alvo()); C.xs.forEach(r=>O.tf[r.famN]=true); } P.render(); return; }
+    if(a==='cm3-vg'){ O.vg=!O.vg; O.gf=''; P.render(); try{ window.scrollTo(0,0); }catch(e){} return; }
+    if(a==='cm3-gf'){ O.gf=v||''; P.render(); return; } if(a==='cm3-gt'){ O.gf='tipo'; O.gt=v; P.render(); try{ window.scrollTo(0,0); }catch(e){} return; }
+    if(a==='cm3-fm'){ O.fm=v; P.render(); return; } if(a==='cm3-irf'){ O.fm=v; P.go('comfech'); return; } });
   async function flush(cp){ clearTimeout(tGr); const tem=Object.keys(O.ed).some(k=>k.startsWith(cp+'|')); if(!tem) return; const D=O.prev[cp]||{}, it=Object.assign({},D.itens||{});
     for(const k in O.ed){ const [m,c]=k.split('|'); if(m!==cp) continue; const r=(calc(cp).xs.find(x=>x.c===c))||{}; it[c]=Object.assign({},it[c]||{},{v:O.ed[k],s:r.s}); delete O.ed[k]; } await grava(cp,{itens:it,st:D.st||'rascunho'},null); }
   document.addEventListener('input',ev=>{ const t=ev.target; if(!t||!t.classList) return; const cp=alvo();
@@ -398,16 +534,16 @@
 
 
   /* ---------- 01/12: telas do Comercial na lateral, embaixo de "Comercial" (como o RH e o gestor) ---------- */
-  const CNIC={cominicio:'grid',comprev:'grafico',compxf:'lista',comcons:'lupa',comcom:'analise',comdia:'relogio',comimp:'baixar'};
+  const CNIC={cominicio:'grid',comprev:'grafico',comfech:'check',compxf:'lista',comcons:'lupa',comcom:'analise',comdia:'relogio',comimp:'baixar'};
   function navCom(){ const nl=document.getElementById('navlist'); if(!nl) return; const TL=Object.keys(TELAS_C), aqui=TL.includes(P.S.view);
     const ms=P.modsVis?P.modsVis():[], solo=ms.length===1&&ms[0]==='comercial';
     document.body.classList.toggle('com-lat',aqui); if(!aqui){ nl.querySelectorAll('.com-sub').forEach(x=>x.remove()); return; }
     const cv=P.S.view==='comdia'?'comcom':P.S.view, itens=TL.filter(v=>P.viewOk(v)&&TELAS_C[v].menu!==false).map(v=>`<button class="navbtn ${solo?'':'gxg-si'}" data-go="${v}" ${cv===v?'aria-current="page"':''}>${solo?P.ic(CNIC[v]||'grid',18):''}<span>${esc(TELAS_C[v].nome)}</span></button>`).join('');
-    if(solo){ if(nl.dataset.com!==itens||!nl.querySelector('[data-go="cominicio"]')){ nl.dataset.com=itens; nl.innerHTML=itens; } const lb=nl.previousElementSibling; if(lb&&lb.classList.contains('modulo')) lb.textContent='COMERCIAL'; return; }
+    if(solo){ if(nl.dataset.com!==itens||!nl.querySelector('[data-go="comprev"]')){ nl.dataset.com=itens; nl.innerHTML=itens; } const lb=nl.previousElementSibling; if(lb&&lb.classList.contains('modulo')) lb.textContent='COMERCIAL'; return; }
     const bt=nl.querySelector('[data-mod="comercial"]'); if(!bt) return; let sub=bt.nextElementSibling;
     if(!(sub&&sub.classList.contains('com-sub'))){ sub=document.createElement('div'); sub.className='gxg-sub com-sub'; bt.after(sub); }
     if(sub.dataset.h!==itens){ sub.dataset.h=itens; sub.innerHTML=itens; } }
-  { const nl=document.getElementById('navlist'); if(nl&&window.MutationObserver) new MutationObserver(()=>{ if(document.body.classList.contains('com-lat')&&(!nl.querySelector('[data-go="cominicio"]'))){ nl.dataset.com=''; navCom(); } }).observe(nl,{childList:true}); }
+  { const nl=document.getElementById('navlist'); if(nl&&window.MutationObserver) new MutationObserver(()=>{ if(document.body.classList.contains('com-lat')&&(!nl.querySelector('[data-go="comprev"]'))){ nl.dataset.com=''; navCom(); } }).observe(nl,{childList:true}); }
 
   const css=document.createElement('style'); css.id='cm2-css'; css.textContent=`
 .cm2{display:grid;gap:14px}.cm2-top{display:flex;gap:10px;align-items:center}.cm2-ab{display:inline-flex;border:1px solid var(--line,#d9e0e5);border-radius:12px;overflow:hidden;background:var(--surface)}.cm2-ab button{border:0;background:transparent;padding:9px 16px;font:inherit;cursor:pointer;color:inherit}.cm2-ab button.on{background:var(--teal-strong);color:#fff}
@@ -492,13 +628,50 @@
 .cm2-ac tbody tr[data-b] td:nth-child(3)::before{content:'Previsto'}.cm2-ac tbody tr[data-b] td:nth-child(4)::before{content:'Vendido'}.cm2-ac tbody tr[data-b] td:nth-child(5)::before{content:'% previsto'}.cm2-ac tbody tr[data-b] td:nth-child(6){grid-column:1/-1}.cm2-ac tbody tr[data-b] td:nth-child(7)::before{content:'Se continuar'}.cm2-ac tbody tr[data-b] td:nth-child(8)::before{content:'Estoque'}.cm2-ac tbody tr[data-b] td:nth-child(9)::before{content:'Pedidos'}.cm2-ac tbody tr[data-b] td:empty{display:none}.cm2-ac tr.cm2-fh td:nth-child(n+2):not(:nth-child(4)){display:none}
 }`;
   document.head.appendChild(css);
+  /* 02/12: previsão nova (cm3-) */
+  const css3=document.createElement('style'); css3.id='cm3-css'; css3.textContent=`
+.cm3{--cm3-prev:#c3cdd3}
+.cm3-hero{background:linear-gradient(135deg,var(--teal-strong,#143f54),#1f5f7c)!important;color:#fff;border:0!important;border-radius:20px!important;padding:20px 24px!important;display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap}
+.cm3-hero small,.cm3-hero .cm2-mu{color:rgba(255,255,255,.75)!important}.cm3-big{font-size:42px;font-weight:600;letter-spacing:-.03em;line-height:1;font-variant-numeric:tabular-nums}.cm3-lb{font-size:13px;opacity:.85;margin-top:4px}
+.cm3-tags{display:flex;gap:8px;flex-wrap:wrap;margin-top:12px}.cm3-tags span{background:rgba(255,255,255,.14);border-radius:999px;padding:5px 11px;font-size:13px}
+.cm3-dir{display:flex;flex-direction:column;align-items:flex-end;gap:8px;flex:0 1 auto!important}.cm3-dots{display:flex;gap:6px;align-items:center;font-size:13px}.cm3-dots i{width:28px;height:5px;border-radius:5px;background:rgba(255,255,255,.25)}.cm3-dots i.on{background:#fff}.cm3-dots span{margin-left:6px}
+.cm3-hero .btn{background:#fff;color:var(--teal-strong,#143f54);border-color:#fff}.cm3-hero .btn.sec{background:transparent;color:#fff;border-color:rgba(255,255,255,.5)}.cm3-hero .lnk{color:#fff}.cm3-hero .cm2-cf{background:rgba(255,255,255,.16);color:#fff}
+.cm3-g2{display:grid;grid-template-columns:repeat(auto-fit,minmax(300px,1fr));gap:14px}.cm3-g2>*{margin:0}
+.cm3-db{display:grid;grid-template-columns:62px 1fr 30px;gap:8px;align-items:center;font-size:12.5px;color:var(--muted)}.cm3-db+.cm3-db{margin-top:7px}.cm3-db s{display:block;height:12px;border-radius:6px;background:var(--cm3-prev);text-decoration:none}.cm3-db.cur s{background:var(--teal,#2a6f85)}.cm3-db.cur{color:var(--ink);font-weight:600}.cm3-db b{text-align:right;font-variant-numeric:tabular-nums}
+.cm3-vs{display:flex;gap:14px;align-items:flex-end;margin-bottom:8px}.cm3-vs div{flex:1;text-align:center}.cm3-vs u{display:block;margin:0 auto 6px;width:46px;border-radius:8px 8px 3px 3px;text-decoration:none}.cm3-vs b{font-size:24px;font-weight:600;display:block}.cm3-vs small{color:var(--muted);font-size:12px}
+.cm3-vs .ok,.cm3-leg i.ok{background:var(--pc-ok,#2e8b57)}.cm3-vs .warn,.cm3-leg i.warn{background:var(--warn,#c99a2e)}.cm3-vs .crit,.cm3-leg i.crit{background:var(--pc-crit,#b9423b)}.cm3-vs b.ok{background:none;color:var(--pc-ok,#2e8b57)}.cm3-vs b.warn{background:none;color:var(--warn,#c99a2e)}.cm3-vs b.crit{background:none;color:var(--pc-crit,#b9423b)}
+.cm3-pl{display:inline-flex;align-items:center;gap:5px;font-size:12px;font-weight:600;border-radius:999px;padding:2px 9px;white-space:nowrap}.cm3-pl::before{content:'';width:6px;height:6px;border-radius:9px;background:currentColor}
+.cm3-pl.ok{background:var(--pc-ok-bg,#e3f2e9);color:var(--pc-ok,#2e8b57)}.cm3-pl.warn{background:var(--pc-warn-bg,#fbf1dc);color:var(--pc-warn,#9a6b12)}.cm3-pl.crit{background:var(--pc-crit-bg,#f8e3e1);color:var(--pc-crit,#b9423b)}.cm3-pl.info{background:var(--teal-tint,#e3eef2);color:var(--teal-strong,#143f54)}
+.cm3-tw{overflow-x:auto}.cm3-t{width:100%;border-collapse:collapse;font-size:13px}.cm3-t th{font-size:11px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted);text-align:left;padding:7px 8px;border-bottom:1px solid var(--line,#e3e8ec)}.cm3-t td{padding:7px 8px;border-bottom:1px solid var(--line,#eef1f3)}.cm3-t .n{text-align:right;white-space:nowrap;font-variant-numeric:tabular-nums}.cm3-t tfoot td{font-weight:600;border-top:2px solid var(--line,#d9e0e5)}
+.cm3-it.cm2-ct{font-size:13px}.cm3-it .cm2-d{min-width:220px}.cm3-it .cm2-d code{margin-right:4px}.cm3-it .cm2-ob{margin-top:6px;max-width:260px;height:30px;font-size:12.5px}.cm3-gh{cursor:pointer}.cm3-gh:hover td{filter:brightness(.98)}
+.cm3-it .cm2-in.aj{border-color:var(--warn,#c99a2e);background:var(--pc-warn-bg,#fbf1dc)}.cm3-mot{display:block;color:var(--pc-warn,#9a6b12);font-size:12px;font-weight:600;margin-top:3px}
+.cm3-leg{display:flex;gap:14px;flex-wrap:wrap;font-size:12px;color:var(--muted)}.cm3-leg span{display:inline-flex;align-items:center;gap:6px}.cm3-leg i{width:11px;height:11px;border-radius:3px;display:inline-block}
+.cm3-ch{margin:2px 0}.cm3-gcs{display:grid;grid-template-columns:repeat(auto-fill,minmax(270px,1fr));gap:12px}
+.cm3-gc{background:var(--surface);border:1px solid var(--line,#e3e8ec);border-radius:16px;padding:14px 16px;display:flex;flex-direction:column;gap:9px;min-width:0;text-align:left;font:inherit;color:inherit}button.cm3-gc{cursor:pointer}button.cm3-gc:hover{border-color:var(--teal,#2a6f85)}
+.cm3-gc.aj{border-color:var(--warn,#c99a2e);box-shadow:inset 3px 0 0 var(--warn,#c99a2e)}.cm3-gt{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}.cm3-gt b{display:block;font-weight:600;font-size:13.5px}.cm3-gt small{color:var(--muted);font-size:12px}.cm3-gt em{font-style:normal;color:var(--pc-warn,#9a6b12);font-weight:600}
+.cm3-gv{font-size:24px;font-weight:600;letter-spacing:-.02em;text-align:right;line-height:1;white-space:nowrap;font-variant-numeric:tabular-nums}.cm3-gv small{display:block;font-size:11.5px;font-weight:400;color:var(--muted);letter-spacing:0;margin-top:3px}
+.cm3-hb{display:grid;grid-template-columns:58px 1fr 64px;gap:8px;align-items:center;font-size:12px;color:var(--muted)}.cm3-hb s{display:block;height:9px;border-radius:5px;background:var(--cm3-prev);text-decoration:none}.cm3-hb.cur s{background:var(--teal,#2a6f85)}.cm3-hb.cur.aj s{background:var(--warn,#c99a2e)}.cm3-hb b{text-align:right;color:var(--ink);font-weight:500;font-variant-numeric:tabular-nums}
+.cm3-pq{font-size:12.5px;color:var(--muted);background:var(--surface-2,#f4f6f8);border-radius:10px;padding:7px 10px}.cm3-gf{display:flex;justify-content:space-between;align-items:center;font-size:12.5px;color:var(--muted)}
+.cm3-bf{position:sticky;bottom:0;z-index:5;display:flex;gap:10px;align-items:center;justify-content:flex-end;flex-wrap:wrap;background:var(--surface);border:1px solid var(--line,#e3e8ec);border-radius:16px 16px 0 0;padding:12px 14px calc(12px + env(safe-area-inset-bottom,0px));box-shadow:0 -8px 24px rgba(15,30,40,.08)}.cm3-bf span{margin-right:auto;font-size:13px;color:var(--muted)}
+.cm3-ls{list-style:none;margin:0;padding:0}.cm3-ls li{display:flex;align-items:center;gap:10px;padding:8px 0;border-bottom:1px solid var(--line,#eef1f3)}.cm3-ls li:last-child{border:0}.cm3-nm{flex:1;min-width:0}.cm3-nm b{display:block;font-weight:500;font-size:13px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.cm3-nm small{color:var(--muted);font-size:12px}
+.cm3-rep{font-size:11.5px;color:var(--pc-warn,#9a6b12);font-weight:600;white-space:nowrap}.cm3-gr{width:100%;height:auto;max-height:300px}.cm3-gr text{fill:var(--muted);font-size:11px}
+:root[data-theme="dark"] .cm3{--cm3-prev:#4a5a63}
+@media(max-width:760px){
+.cm3-hero{padding:18px!important;border-radius:18px!important}.cm3-big{font-size:36px}.cm3-dir{align-items:stretch;width:100%}.cm3-dir .cm2-sta .btn{flex:1 1 0}
+.cm3-hero.tem-bf .cm2-sta{display:none}
+body.com-lat .head:has(.cm2-mn) h1{display:none}body.com-lat .head:has(.cm2-mn) .eyebrow{margin-bottom:6px}
+.cm3-it .cm3-me,.cm3-t .cm3-me{display:none}.cm3-it .cm2-d{min-width:0}.cm3-it .cm2-in{width:84px}
+.cm3-gcs{grid-template-columns:1fr}.cm3-ch{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none}.cm3-bf{margin:0 -16px;border-radius:16px 16px 0 0}.cm3-bf .btn{flex:1 1 0;height:46px;font-size:15px}.cm3-bf span{flex:1 1 100%}
+}`;
+  document.head.appendChild(css3);
 
   const relAbas=v=>`<div class="cm2-ab cm2-relab">${[['comcom','Produção × Comercial (mês)'],['comdia','Como foi o dia']].map(([k,t])=>`<button class="${v===k?'on':''}" data-act="cm2-rel" data-v="${k}">${t}</button>`).join('')}</div>`;
-  const TELAS_C={ cominicio:{ nome:'Início', mob:'Início', render:vInicio }, comprev:{ nome:'Fazer a previsão', mob:'Previsão', render:vTela },
-    compxf:{ nome:'Acompanhar o mês', mob:'Mês', render:vAcomp }, comcons:{ nome:'Consultar vendas', mob:'Consulta', render:vCons },
+  /* 02/12: a Previsão de venda é a primeira tela; "Como foi o mês" (fechamento) é nova; o Início antigo saiu da lateral */
+  const TELAS_C={ comprev:{ nome:'Previsão de venda', mob:'Previsão', render:vTela }, comfech:{ nome:'Como foi o mês', mob:'Fechamento', render:vFech },
+    compxf:{ nome:'Como está o mês', mob:'Mês', render:vAcomp }, comcons:{ nome:'Consultar vendas', mob:'Consulta', render:vCons },
     comcom:{ nome:'Relatórios', mob:'Relatórios', render:()=>vAnl('anlcom',relAbas('comcom')) }, comdia:{ nome:'Como foi o dia', mob:'Dia', menu:false, render:()=>vAnl('anlcomdia',relAbas('comdia')) },
-    comimp:{ nome:'Importar do Focco', mob:'Importar', render:vImp } };
+    comimp:{ nome:'Importar do Focco', mob:'Importar', render:vImp }, cominicio:{ nome:'Início', mob:'Início', menu:false, render:vInicio } };
   Object.values(TELAS_C).forEach(t=>{ const r=t.render; t.render=()=>{ queueMicrotask(navCom); return r(); }; });
   P.registrarModulo({ id:'comercial', nome:'Comercial', ic:'grafico', telas:TELAS_C, iniciar:()=>{} });
-  window.__comercial={O,calc,lerArq,mesDe,alvo,frescor,univ};
+  window.__comercial={O,calc,lerArq,mesDe,alvo,frescor,univ,duM,tipoDe,sugNova,baseDe};
 })();

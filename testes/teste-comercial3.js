@@ -19,9 +19,9 @@ const H=require('./harness'); const fs=require('fs'); const res=[]; const ok=(n,
   await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'ana','ana123'); await H.dorme(3000);
   await p.evaluate(()=>__T.go('comprev')); await H.dorme(2500);
   const tabs=await p.evaluate(()=>document.body.innerText);
-  ok('Abas do Comercial', ['Início','Fazer a previsão','Acompanhar o mês','Consultar vendas','Relatórios','Importar do Focco'].every(t=>tabs.includes(t)), '');
+  ok('Abas do Comercial', ['Previsão de venda','Como foi o mês','Como está o mês','Consultar vendas','Relatórios','Importar do Focco'].every(t=>tabs.includes(t)), '');
   const lat=await p.evaluate(()=>[...document.querySelectorAll('#navlist [data-go]')].map(b=>b.dataset.go).join());
-  ok('As telas ficam na lateral, embaixo de Comercial', lat==='cominicio,comprev,compxf,comcons,comcom,comimp', lat);
+  ok('As telas ficam na lateral, embaixo de Comercial', lat==='comprev,comfech,compxf,comcons,comcom,comimp', lat);
   let fx=await p.evaluate(()=>(document.querySelector('.cm2-ad')||{}).innerText||'');
   ok('Aviso de dados atrasados com o atalho para importar', /Faturamento \(Extrato\)/.test(fx)&&/Importar do Focco/.test(fx), fx.replace(/\s+/g,' '));
   await p.evaluate(()=>__T.go('cominicio')); await H.dorme(1500);

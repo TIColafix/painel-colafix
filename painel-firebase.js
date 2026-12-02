@@ -212,23 +212,84 @@
   #lg .lg-pe{margin-top:18px;text-align:center;font-size:11.5px;color:#9A948A}
   @media (max-width:480px){ #lg{padding:0;align-items:stretch} #lg .bx{border-radius:0;max-width:none;min-height:100%;justify-content:center;padding:28px 22px;box-shadow:none} }
   @media (prefers-color-scheme:dark){ #lg{background:#15191B;color:#EEF1F2} #lg .bx{background:#1E2427;box-shadow:0 24px 70px rgba(0,0,0,.4)} #lg h1{color:#8CC2DA} #lg label{color:#CBD3D6} #lg input{background:#232A2E;border-color:#333C41;color:#EEF1F2} #lg input:focus{background:#1E2427} #lg .lg-logo{background:#fff;border-radius:8px;padding:4px 8px} #lg .lg-inst{background:#1E2427;color:#8CC2DA;border-color:#333C41} }`;
+  /* ---------- login no jeito do Conectwork (02/12/2026, print do login do Conectwork): fundo escuro com faixas, marca e
+     vantagens à esquerda, cartão "Acesse sua conta" à direita. Só aparência: ids, campos e regras do login não mudaram.
+     Tudo dentro de .lg-cw (as telas de QR que também usam o #lg continuam como eram). ---------- */
+  const LG_IC = {
+    user: '<circle cx="12" cy="8" r="4"/><path d="M4 21c0-4 3.6-7 8-7s8 3 8 7"/>',
+    lock: '<rect x="4.5" y="10.5" width="15" height="10" rx="2.5"/><path d="M8 10.5V7.5a4 4 0 0 1 8 0v3"/>',
+    olho: '<path d="M2 12s3.6-7 10-7 10 7 10 7-3.6 7-10 7S2 12 2 12z"/><circle cx="12" cy="12" r="3"/>',
+    olhoX: '<path d="M3 3l18 18"/><path d="M10.6 5.1A10 10 0 0 1 12 5c6.4 0 10 7 10 7a17 17 0 0 1-3.2 4.1M6.6 6.6C3.8 8.4 2 12 2 12s3.6 7 10 7a9.7 9.7 0 0 0 5.4-1.6"/><path d="M9.9 9.9a3 3 0 0 0 4.2 4.2"/>',
+    fab: '<path d="M3 21V10l6 4V10l6 4V6l6 4v11z"/><path d="M7 17h2M12 17h2M17 17h2"/>',
+    chave: '<path d="M14.7 6.3a4 4 0 0 0-5.4 5.4L3.6 17.4a1.5 1.5 0 0 0 0 2.1l.9.9a1.5 1.5 0 0 0 2.1 0l5.7-5.7a4 4 0 0 0 5.4-5.4l-2.6 2.6-2.3-.6-.6-2.3z"/>',
+    check: '<path d="M5 12l5 5 9-10"/>',
+    caixa: '<path d="M3 8l9-5 9 5v8l-9 5-9-5z"/><path d="M3 8l9 5 9-5M12 13v8"/>' };
+  const lgI = (k, n) => `<svg width="${n || 18}" height="${n || 18}" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="1.8" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${LG_IC[k]}</svg>`;
+  const lgLogo = () => (document.querySelector('.side .brand img') || document.querySelector('.brand img') || {}).src || '';
+  function lgMarca(pri) { const A = AREA && !pri ? AREAS[AREA] : null;
+    const it = A ? A.it.map(t => ['check', t])
+      : [['fab', 'Produção, ordens e silos acompanhados ao vivo'], ['chave', 'Chamados da manutenção do QR até a OS'], ['caixa', 'Almoxarifado, expedição e RH no mesmo lugar']];
+    return `<aside class="lg-marca">${lgLogo() ? `<img class="lg-mlogo" src="${lgLogo()}" alt="Colafix">` : '<b class="lg-mlogo" style="font-size:40px;color:#E3343A">Colafix</b>'}<span class="lg-mbar"></span>
+      ${A ? `<div class="lg-mey">${A.ey}</div><h2>${A.t}</h2><p class="lg-mp">${A.s}</p>` : '<div class="lg-mey">PAINEL DE OPERAÇÃO</div><h2>Confiança<b>na sua construção.</b></h2><p class="lg-mp">Produção, expedição, manutenção, almoxarifado e RH da Colafix num lugar só.</p>'}
+      ${A ? `<ul class="lg-mit">${it.map(([k, t]) => `<li><span>${lgI(k, 20)}</span>${t}</li>`).join('')}</ul>` : '<img class="lg-mfoto" src="icons/login-produtos.webp" width="900" height="367" alt="Produtos Colafix: argamassas, rejuntes, impermeabilizantes e refratários" decoding="async">'}
+      </aside>`; }
+  /* 02/12 (2ª versão, "referência do site da Colafix: fundo branco e detalhes cinza"): tema claro, grafite #2C2D33, cinzas, vermelho da logo só na barrinha. */
+  const cssCw = `#lg.cw,#lg:has(.lg-cw){padding:0;background:#F3F4F6;color:#2C2D33}
+  #lg .lg-cw{position:relative;min-height:100%;width:100%;display:flex;align-items:center;justify-content:center;gap:clamp(32px,8vw,140px);padding:40px clamp(20px,6vw,90px);box-sizing:border-box;overflow:hidden;isolation:isolate;
+    background:linear-gradient(115deg,transparent 0 18%,rgba(44,45,51,.035) 18% 26%,transparent 26% 60%,rgba(44,45,51,.03) 60% 70%,transparent 70%),radial-gradient(900px 600px at 85% 110%,#E6E8EC 0,transparent 60%),linear-gradient(160deg,#FFFFFF 0%,#F6F7F9 55%,#EEF0F3 100%)}
+  #lg .lg-cw>svg.lg-curva{position:absolute;inset:0;width:100%;height:100%;z-index:-1;pointer-events:none}
+  #lg .lg-marca{flex:0 1 520px;color:#2C2D33;display:flex;flex-direction:column}
+  #lg .lg-mlogo{height:60px;width:auto;align-self:flex-start}
+  #lg .lg-mbar{display:block;width:76px;height:3px;border-radius:3px;background:#E3343A;margin:22px 0 22px}
+  #lg .lg-mey{font-size:12px;font-weight:700;letter-spacing:.18em;color:#8A9099;margin:0 0 8px}
+  #lg .lg-marca h2{margin:0;font-size:clamp(21px,1.8vw,26px);line-height:1.25;font-weight:300;letter-spacing:.005em;color:#3A3D44}#lg .lg-marca h2 b{display:block;font-weight:500;color:#2C2D33}
+  #lg .lg-mp{margin:12px 0 0;font-size:15.5px;line-height:1.5;color:#69727D;max-width:42ch}
+  #lg .lg-mit{list-style:none;margin:26px 0 0;padding:0;display:flex;flex-direction:column;gap:14px;font-size:16px;color:#3A3D44}
+  #lg .lg-mit li{display:flex;align-items:center;gap:16px}#lg .lg-mit li>span{flex:0 0 46px;height:46px;border-radius:12px;display:grid;place-items:center;border:1px solid #DADDE2;background:#fff;color:#5A616B;box-shadow:0 1px 2px rgba(44,45,51,.05)}
+  #lg .lg-mfoto{display:block;width:100%;max-width:540px;height:auto;margin:30px 0 0}#lg .lg-mpt{font-size:11.5px;font-weight:700;letter-spacing:.16em;color:#8A9099;margin:30px 0 10px}#lg .lg-mch{display:flex;flex-wrap:wrap;gap:8px;max-width:540px}#lg .lg-mch span{border:1px solid #D3D7DC;background:#fff;border-radius:999px;padding:6px 13px;font-size:13px;color:#4A4F57}
+  #lg .lg-cw .lg-col{flex:0 1 480px;display:flex;flex-direction:column;align-items:stretch}
+  #lg .lg-cw .bx{max-width:none;background:#fff;border:1px solid #E3E6EA;border-radius:24px;padding:32px 32px 28px;color:#2C2D33;box-shadow:0 24px 60px rgba(44,45,51,.10),0 2px 6px rgba(44,45,51,.05)}
+  #lg .lg-cw .lg-logo{display:none}
+  #lg .lg-cw h1{text-align:left;color:#2C2D33;font-size:30px;font-weight:700;letter-spacing:-.02em}
+  #lg .lg-cw .lg-sub{text-align:left;color:#69727D;font-size:15px;margin:4px 0 22px}#lg .lg-cw .lg-sub b{color:#2C2D33}
+  #lg .lg-cw label{display:flex;align-items:center;gap:10px;font-size:15px;font-weight:600;letter-spacing:0;color:#2C2D33;margin:0 0 9px}#lg .lg-cw label svg{color:#7A818B}
+  #lg .lg-cw .lg-in{margin:0 0 18px}
+  #lg .lg-cw input{height:54px;border-radius:14px;border:1px solid #D7DBE0;background:#F7F8FA;color:#2C2D33;font-size:17px;padding:0 20px}
+  #lg .lg-cw input::placeholder{color:#9AA0A8}#lg .lg-cw input:focus{background:#fff;border-color:#5A616B;box-shadow:0 0 0 4px rgba(90,97,107,.15)}
+  #lg .lg-cw input:-webkit-autofill{-webkit-text-fill-color:#2C2D33;-webkit-box-shadow:0 0 0 40px #F1F3F5 inset}
+  #lg .lg-cw .lg-olho{top:8px;right:8px;width:40px;height:38px;padding:0;display:grid;place-items:center;color:#6B727C}#lg .lg-cw .lg-olho:hover{background:#ECEEF1}
+  #lg .lg-cw .lg-go{height:56px;border-radius:14px;margin-top:6px;font-size:18px;display:flex;align-items:center;justify-content:center;gap:10px;background:linear-gradient(90deg,#2C2D33 0%,#45484F 100%);box-shadow:0 10px 24px rgba(44,45,51,.22)}
+  #lg .lg-cw form.bx .lg-go::before{content:'';width:18px;height:18px;background:currentColor;-webkit-mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2.5'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/contain no-repeat;mask:url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' viewBox='0 0 24 24' fill='none' stroke='black' stroke-width='2' stroke-linecap='round'%3E%3Crect x='4.5' y='10.5' width='15' height='10' rx='2.5'/%3E%3Cpath d='M8 10.5V7.5a4 4 0 0 1 8 0v3'/%3E%3C/svg%3E") center/contain no-repeat}
+  #lg .lg-cw .lg-go:hover{background:linear-gradient(90deg,#1F2024 0%,#36383E 100%)}
+  #lg .lg-cw .er{background:#FBEAEA;color:#A42A2F;border:1px solid #F1C6C7}
+  #lg .lg-cw .lg-inst{background:#fff;color:#2C2D33;border:1px solid #D3D7DC;height:50px;border-radius:14px}#lg .lg-cw .lg-inst:hover{background:#F5F6F8;border-color:#9AA0A8}
+  #lg .lg-cw .rw{justify-content:center;gap:0;margin-top:22px;padding-top:18px;border-top:1px solid #ECEEF1}
+  #lg .lg-cw .rw .lk{color:#4A4F57;font-size:15px;font-weight:600;padding:2px 16px}#lg .lg-cw .rw .lk+.lk{border-left:1px solid #D3D7DC}#lg .lg-cw .rw .lk:hover{color:#E3343A;text-decoration:none}#lg .lg-cw .rw>span:empty{display:none}
+  #lg .lg-cw .lg-rod{text-align:center;color:#8A9099;font-size:12.5px;margin-top:18px}
+  @media (max-width:900px){ #lg .lg-cw{flex-direction:column;justify-content:flex-start;gap:22px;padding:28px 18px 24px} #lg .lg-marca{flex:0 0 auto;width:100%;max-width:480px;align-items:center;text-align:center}
+    #lg .lg-mlogo{height:46px;align-self:center} #lg .lg-mbar{margin:14px auto} #lg .lg-marca h2{font-size:19px} #lg .lg-mp{margin:6px auto 0;font-size:14px} #lg .lg-mit,#lg .lg-mch,#lg .lg-mpt{display:none} #lg .lg-mfoto{width:100%;max-width:320px;margin:14px auto 0} #lg .lg-cw .lg-col{flex:0 0 auto;width:100%;max-width:480px} }
+  @media (max-width:480px){ #lg .lg-cw .bx{padding:24px 20px 22px;border-radius:22px;min-height:0} #lg .lg-cw h1{font-size:25px} }
+  @media (prefers-reduced-motion:no-preference){ #lg .lg-cw .bx{animation:lgSobe .45s ease-out both} @keyframes lgSobe{from{opacity:0;transform:translateY(12px)}to{opacity:1;transform:none}} }`;
+  const LG_CURVA = '<svg class="lg-curva" viewBox="0 0 1600 900" preserveAspectRatio="none" aria-hidden="true"><path d="M0 70 C 300 10, 520 0, 700 -20" stroke="#C9CDD3" stroke-opacity=".9" stroke-width="2" fill="none"/><path d="M480 920 C 760 640, 920 300, 1600 180" stroke="#C9CDD3" stroke-opacity=".8" stroke-width="2" fill="none"/></svg>';
+  function lgCss() { if (!document.getElementById('lg-cw-css')) { const st = document.createElement('style'); st.id = 'lg-cw-css'; st.textContent = cssCw; document.head.appendChild(st); } }
   function telaEntrar(modo) {
     let el = document.getElementById('lg'); if (!el) { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); el = document.createElement('div'); el.id = 'lg'; document.body.appendChild(el); }
     const pri = modo === 'primeiro';
     const logo = (document.querySelector('.brand img') || {}).src || '';
     if (!document.getElementById('lg-css2')) { const st2 = document.createElement('style'); st2.id = 'lg-css2'; st2.textContent = cssArea; document.head.appendChild(st2); }
-    el.innerHTML = `<div class="lg-wrap ${AREA && !pri ? 'tem' : ''}">${AREA && !pri ? ladoArea(AREA) : ''}<form class="bx" autocomplete="on">${logo ? `<img class="lg-logo" src="${logo}" alt="Colafix">` : ''}<h1>${AREA && !pri ? 'Entrar' : 'Painel de Operação'}</h1><div class="lg-sub">${pri ? 'Primeiro acesso da responsável pelo PCP' : RANCHO_QR ? 'Entre para abrir o rancho <b>' + esc(RANCHO_QR) + '</b> no diário de bordo' : QR_LINHA ? 'Entre para abrir o chamado da <b>' + esc(QR_LINHA) + '</b>' : 'Entre com o usuário e a senha que o PCP passou para você'}</div>
-      ${pri ? '<label for="lg-n">SEU NOME</label><div class="lg-in"><input id="lg-n" autocomplete="name" required></div>' : ''}
-      <label for="lg-e">USUÁRIO</label><div class="lg-in"><input id="lg-e" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="ex.: joao.silva"></div>
-      <label for="lg-s">SENHA</label><div class="lg-in"><input id="lg-s" type="password" autocomplete="${pri ? 'new-password' : 'current-password'}" required minlength="${pri ? 8 : 6}" style="padding-right:76px"><button type="button" class="lg-olho" id="lg-o" aria-label="Mostrar senha">Mostrar</button></div>
+    lgCss(); el.classList.add('cw');
+    el.innerHTML = `<div class="lg-cw">${LG_CURVA}${lgMarca(pri)}<div class="lg-col"><form class="bx" autocomplete="on">${logo ? `<img class="lg-logo" src="${logo}" alt="Colafix">` : ''}<h1>${pri ? 'Primeiro acesso' : 'Acesse sua conta'}</h1><div class="lg-sub">${pri ? 'Primeiro acesso da responsável pelo PCP' : RANCHO_QR ? 'Entre para abrir o rancho <b>' + esc(RANCHO_QR) + '</b> no diário de bordo' : QR_LINHA ? 'Entre para abrir o chamado da <b>' + esc(QR_LINHA) + '</b>' : 'Que bom ter você de volta.'}</div>
+      ${pri ? '<label for="lg-n">' + lgI('user') + 'Seu nome</label><div class="lg-in"><input id="lg-n" autocomplete="name" required></div>' : ''}
+      <label for="lg-e">${lgI('user')}Usuário</label><div class="lg-in"><input id="lg-e" autocomplete="username" autocapitalize="none" spellcheck="false" required placeholder="ex.: joao.silva"></div>
+      <label for="lg-s">${lgI('lock')}Senha</label><div class="lg-in"><input id="lg-s" type="password" autocomplete="${pri ? 'new-password' : 'current-password'}" required minlength="${pri ? 8 : 6}" placeholder="Digite sua senha" style="padding-right:56px"><button type="button" class="lg-olho" id="lg-o" aria-label="Mostrar senha" title="Mostrar senha">${lgI('olho', 20)}</button></div>
       <div class="er" id="lg-er" role="alert"></div><button type="submit" class="lg-go">${pri ? 'Criar e entrar' : 'Entrar'}</button>
       ${instalarPossivel() ? '<button type="button" class="lg-inst" id="lg-inst">⤓ Instalar o app neste aparelho</button>' : ''}
       <div class="rw">${pri ? '<span></span>' : '<button type="button" class="lk" id="lg-esq">Esqueci a senha</button>'}<button type="button" class="lk" id="lg-t">${pri ? 'Voltar' : 'Primeiro acesso'}</button></div>
-      <div class="lg-pe">Colafix · Produção · PCP · Almoxarifado · Manutenção</div></form></div>`;
+      </form><div class="lg-rod">Colafix · Painel de Operação</div></div></div>`;
     const f = el.querySelector('form'), er = el.querySelector('#lg-er');
     el.querySelector('#lg-t').onclick = () => telaEntrar(pri ? 'entrar' : 'primeiro');
     { const bq = el.querySelector('#lg-esq'); if (bq) bq.onclick = () => telaEsqueci(el.querySelector('#lg-e').value); }
-    el.querySelector('#lg-o').onclick = () => { const i = el.querySelector('#lg-s'), o = el.querySelector('#lg-o'); const v = i.type === 'password'; i.type = v ? 'text' : 'password'; o.textContent = v ? 'Ocultar' : 'Mostrar'; i.focus(); };
+    el.querySelector('#lg-o').onclick = () => { const i = el.querySelector('#lg-s'), o = el.querySelector('#lg-o'); const v = i.type === 'password'; i.type = v ? 'text' : 'password'; o.innerHTML = lgI(v ? 'olhoX' : 'olho', 20); o.setAttribute('aria-label', v ? 'Ocultar senha' : 'Mostrar senha'); o.title = o.getAttribute('aria-label'); i.focus(); };
     const bi = el.querySelector('#lg-inst'); if (bi) bi.onclick = instalar;
     f.onsubmit = async ev => { ev.preventDefault(); const b = f.querySelector('button[type=submit]'); b.disabled = true; b.textContent = 'Entrando…'; er.textContent = '';
       const us = el.querySelector('#lg-e').value, em = emailDe(us), se = el.querySelector('#lg-s').value;
@@ -262,7 +323,8 @@
   function telaEsqueci(usu) {
     let el = document.getElementById('lg'); if (!el) return telaEntrar('entrar');
     const logo = (document.querySelector('.brand img') || {}).src || '';
-    el.innerHTML = `<div class="lg-wrap"><div class="bx">${logo ? `<img class="lg-logo" src="${logo}" alt="Colafix">` : ''}<h1>Esqueci a senha</h1><div class="lg-sub">Escolha um dos dois jeitos.</div>
+    lgCss(); el.classList.add('cw');
+    el.innerHTML = `<div class="lg-cw">${LG_CURVA}${lgMarca(true)}<div class="lg-col"><div class="bx">${logo ? `<img class="lg-logo" src="${logo}" alt="Colafix">` : ''}<h1>Esqueci a senha</h1><div class="lg-sub">Escolha um dos dois jeitos.</div>
       <label>1 · SE VOCÊ LIGOU SUA CONTA GOOGLE</label>
       <button type="button" class="lg-inst" id="lg-goo" style="margin:0 0 6px">${GSVG}<span>Entrar com a conta Google</span></button>
       <div class="lg-sub" style="margin:0 0 18px;text-align:left">Depois de entrar, o painel pede uma senha nova. Para ligar: entre no painel, toque no seu nome no alto › "Ligar minha conta Google".</div>
@@ -271,7 +333,7 @@
       <div class="lg-in"><input id="lg-psn" placeholder="Seu nome" required maxlength="60" autocomplete="name"></div>
       <div class="lg-in"><input id="lg-psc" placeholder="WhatsApp ou ramal para falarem com você (opcional)" maxlength="60"></div>
       <div class="er" id="lg-er" role="alert"></div><button type="submit" class="lg-go" style="width:100%">Enviar pedido</button></form>
-      <div class="rw"><span></span><button type="button" class="lk" id="lg-vol">Voltar para entrar</button></div><div class="lg-pe">Colafix · Painel de Operação</div></div></div>`;
+      <div class="rw"><span></span><button type="button" class="lk" id="lg-vol">Voltar para entrar</button></div></div><div class="lg-rod">Colafix · Painel de Operação</div></div></div>`;
     const er = el.querySelector('#lg-er');
     el.querySelector('#lg-vol').onclick = () => telaEntrar('entrar');
     el.querySelector('#lg-goo').onclick = async () => { const b = el.querySelector('#lg-goo'); b.disabled = true; er.textContent = '';
@@ -343,7 +405,7 @@
   let anonTentado = false;
   async function entrarAnonimo() { if (auth.currentUser || anonTentado) return; anonTentado = true; try { await auth.signInAnonymously(); } catch (e) { console.info('QR sem conta (' + (e && e.code) + ')'); } }
   function telaChamado(fase, info) { MODO_QR = true;
-    let el = document.getElementById('lg'); if (!el) { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); el = document.createElement('div'); el.id = 'lg'; document.body.appendChild(el); }
+    let el = document.getElementById('lg'); if (!el) { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); el = document.createElement('div'); el.id = 'lg'; document.body.appendChild(el); } el.classList.remove('cw');
     if (!document.getElementById('lg-css3')) { const st3 = document.createElement('style'); st3.id = 'lg-css3'; st3.textContent = cssQr; document.head.appendChild(st3); }
     const nome = (() => { try { return localStorage.getItem('painel.qrnome') || ''; } catch (e) { return ''; } })();
     if (fase === 'ok') { el.innerHTML = `<div class="bx qr-bx qr-ok"><div class="qr-big">${svg('check', 44, 2.6)}</div><h1>Chamado enviado</h1><p>A manutenção já foi avisada no painel dela${info && info.parou ? ' e a parada da ' + esc(QR_LINHA) + ' fica registrada' : ''}. Acompanhe pela TV ou fale com o PCP.</p>${info && info.fotoFalhou ? '<p style="color:#A2453D;font-weight:600">A foto não pôde ser enviada (o chamado foi enviado sem ela).</p>' : ''}
@@ -408,7 +470,7 @@
   /* QR da folha de produção (rancho), sem login: a pessoa da linha confirma que recebeu o rancho.
      Só cria rancrec/{id} (não lê nem altera nada); o painel do diário de bordo aplica nas ordens do rancho. */
   function telaRancho(fase) { MODO_QR = true; entrarAnonimo();
-    let el = document.getElementById('lg'); if (!el) { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); el = document.createElement('div'); el.id = 'lg'; document.body.appendChild(el); }
+    let el = document.getElementById('lg'); if (!el) { const st = document.createElement('style'); st.textContent = css; document.head.appendChild(st); el = document.createElement('div'); el.id = 'lg'; document.body.appendChild(el); } el.classList.remove('cw');
     if (!document.getElementById('lg-css3')) { const st3 = document.createElement('style'); st3.id = 'lg-css3'; st3.textContent = cssQr; document.head.appendChild(st3); }
     const nome = (() => { try { return localStorage.getItem('painel.qrnome') || ''; } catch (e) { return ''; } })();
     if (fase === 'ok') { el.innerHTML = `<div class="bx qr-bx qr-ok"><div class="qr-big">${svg('check', 44, 2.6)}</div><h1>Recebimento registrado</h1><p>Rancho <b>${esc(RANCHO_QR)}</b> recebido na linha. O almoxarifado já vê no diário de bordo.</p><button type="button" class="lk" id="qr-ent" style="margin-top:8px">Entrar com usuário</button></div>`;

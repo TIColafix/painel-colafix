@@ -12,6 +12,8 @@ body:not(.tv) .side::after{content:"";position:absolute;right:-130px;bottom:-150
 /* logo direto no azul, sem a faixa branca */
 body:not(.tv) .side .brand{background:transparent!important;box-shadow:none!important;border-bottom:1px solid rgba(255,255,255,.08);margin:0 -14px 4px;flex-shrink:0;min-height:64px}
 body:not(.tv) .side .brand>img:not(.assin){content:url(../icons/logo-colafix-escuro.png);height:30px!important;background:none!important;padding:0!important}
+/* 02/12: lateral recolhida (68 px) — a logo fica inteira e na proporção (antes ficava espremida em 58×30) */
+body.side-min:not(.tv) .side .brand>img:not(.assin){width:56px!important;max-width:56px!important;height:auto!important;object-fit:contain}
 body:not(.tv) .side .brand .sep{background:rgba(255,255,255,.16)}
 body:not(.tv) .side .brand .nome{color:#9DB6C4}
 body:not(.tv) .side .modulo{font-size:10.5px;letter-spacing:.12em;color:#6F8D9E;margin-top:16px}

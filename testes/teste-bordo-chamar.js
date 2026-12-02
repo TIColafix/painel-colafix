@@ -37,6 +37,9 @@ const SHOT=!!process.env.SHOT, shot=async(p,n)=>{ if(SHOT) await p.screenshot({p
  s=await srv(pb);
  ok('Chamar motorista grava o chamado', !!(s['bordo/b-hj1'].cham||{}).em&&!s['bordo/b-hj1'].entrou);
  ok('Situação do pedido: OK e Aguardando representante', s['bordo/b-hj1'].pedSt==='ok'&&s['bordo/b-hj2'].pedSt==='rep');
+ await pb.click('[data-act="bd-ped"][data-v="b-hj2|fab"]'); await H.dorme(500); { const s2=await srv(pb);
+   ok('Situação do pedido: Aguardando fábrica (02/12)', s2['bordo/b-hj2'].pedSt==='fab'&&/✓ Aguard\. fábrica/.test(await pb.evaluate(()=>document.querySelector('[data-act="bd-ped"][data-v="b-hj2|fab"]').textContent)), s2['bordo/b-hj2'].pedSt); }
+ await pb.click('[data-act="bd-ped"][data-v="b-hj2|rep"]'); await H.dorme(500);
  ok('Botão mostra "Chamado HH:MM"', await pb.evaluate(()=>/Chamado \d\d:\d\d/.test((document.querySelector('[data-act="bd-cham"][data-v="b-hj1"]')||{}).textContent||'')));
  ok('Depois de chamar, o Diário mostra "Entrou · carregando" (escritório também pode marcar)', await pb.evaluate(()=>!!document.querySelector('[data-act="bd-entrou"][data-v="b-hj1"]')));
  await shot(pb,'escritorio');

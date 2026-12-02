@@ -193,7 +193,7 @@
       P.toast(on?nomeMk+' às '+hm(agora)+' · '+e.mot:nomeMk+(mk.length>1?' desmarcados.':' desmarcado.')); if(escritorio()) sincroniza(); }
     catch(er){ P.erro(er); } P.render(); }
   /* 28/11/2026 (faturamento): "Chamar motorista" (cham) → a TV dos motoristas mostra ENTRADA LIBERADA; a portaria dá ok
-     de que ele entrou (entrou) → CARREGANDO; Finalizado → FINALIZADO. Situação do pedido marcada pelo faturamento (pedSt 'ok'|'rep'). */
+     de que ele entrou (entrou) → CARREGANDO; Finalizado → FINALIZADO. Situação do pedido marcada pelo faturamento (pedSt 'ok'|'rep'|'fab'; 02/12: 'fab' = Aguardando fábrica). */
   async function grava1(id,o,msg){ const e=entDe(id); if(!e) return; if(!pode()) return P.toast('Seu acesso é só para ver.');
     try{ await P.db().collection('bordo').doc(id).update(o); Object.assign(e,o); if(msg) P.toast(msg); }catch(er){ P.erro(er); } P.render(); }
   const marca=()=>({em:new Date().toISOString(),por:eu()});
@@ -201,10 +201,10 @@
     return grava1(id,{cham:marca()},e.mot+' chamado · a TV dos motoristas mostra ENTRADA LIBERADA.'); }
   function entrou(id){ const e=entDe(id); if(!e) return; if(e.entrou){ if(!confirm('Desfazer a entrada de '+e.mot+'?')) return; return grava1(id,{entrou:null},'Entrada desfeita.'); }
     return grava1(id,{entrou:marca(),cham:e.cham||marca()},e.mot+' entrou · a TV mostra CARREGANDO.'); }
-  function pedSt(id,v){ const e=entDe(id); if(!e) return; const nv=e.pedSt===v?null:v; return grava1(id,{pedSt:nv,pedStEm:nv?new Date().toISOString():null,pedStPor:nv?eu():null},nv==='ok'?'Pedido OK.':nv==='rep'?'Aguardando representante.':'Situação do pedido apagada.'); }
+  function pedSt(id,v){ const e=entDe(id); if(!e) return; const nv=e.pedSt===v?null:v; return grava1(id,{pedSt:nv,pedStEm:nv?new Date().toISOString():null,pedStPor:nv?eu():null},nv==='ok'?'Pedido OK.':nv==='rep'?'Aguardando representante.':nv==='fab'?'Aguardando fábrica.':'Situação do pedido apagada.'); }
   /* situação para a TV dos motoristas */
   function mtSit(e){ const st=estado(e), et=e.et||{}; if(st.k==='fim') return {k:'fim',t:'SAÍDA LIBERADA'}; if(e.entrou||et.carr) return {k:'carr',t:'CARREGANDO'}; if(e.cham) return {k:'cham',t:'ENTRADA LIBERADA'}; return {k:'ag',t:'AGUARDANDO'}; }
-  const pedTxt=e=>e.pedSt==='rep'?{k:'rep',t:'Aguardando representante'}:(e.pedSt==='ok'||(e.et||{}).fat)?{k:'ok',t:'Pedido OK'}:{k:'',t:'—'};
+  const pedTxt=e=>e.pedSt==='rep'?{k:'rep',t:'Aguardando representante'}:e.pedSt==='fab'?{k:'fab',t:'Aguardando fábrica'}:(e.pedSt==='ok'||(e.et||{}).fat)?{k:'ok',t:'Pedido OK'}:{k:'',t:'—'};
   async function desistir(id){ const e=entDe(id), D=B.ov&&B.ov.des; if(!e||!D) return; if(!D.motivo){ D.err='Escolha o motivo.'; P.render(); return; }
     try{ const des={em:new Date().toISOString(),motivo:D.motivo,obs:String(D.obs||'').trim().slice(0,200),por:eu()}; await P.db().collection('bordo').doc(id).update({des}); e.des=des; B.ov=null; P.toast(e.mot+' marcado como desistente.'); }
     catch(er){ P.erro(er); } P.render(); }
@@ -299,8 +299,8 @@
     else if(e.entrou) px=`<span class="bd-pxs">Carregando desde ${esc(hm(e.entrou.em))}</span>${w?`<button type="button" class="bd-pxu" data-act="bd-entrou" data-v="${id}">desfazer entrada</button>`:''}`;
     else if(e.cham) px=w?`<button type="button" class="bd-px ent" data-act="bd-entrou" data-v="${id}">Entrou · carregando</button><button type="button" class="bd-pxu" data-act="bd-cham" data-v="${id}">Chamado ${esc(hm(e.cham.em))} · desfazer</button>`:`<span class="bd-pxs">Entrada liberada ${esc(hm(e.cham.em))}</span>`;
     else px=w?`<button type="button" class="bd-px" data-act="bd-cham" data-v="${id}"><svg width="15" height="15" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true"><path d="M6 8a6 6 0 0 1 12 0c0 7 3 9 3 9H3s3-2 3-9"/><path d="M10.3 21a1.94 1.94 0 0 0 3.4 0"/></svg>Chamar motorista</button>`:`<span class="bd-pxf">Aguardando</span>`;
-    const pd=st.k==='des'?'':w?`<div class="bd-seg2" role="group" aria-label="Situação do pedido"><button type="button" class="ok" aria-pressed="${e.pedSt==='ok'}" data-act="bd-ped" data-v="${id}|ok">${e.pedSt==='ok'?'✓ ':''}Pedido OK</button><button type="button" class="rep" aria-pressed="${e.pedSt==='rep'}" data-act="bd-ped" data-v="${id}|rep">Aguard. rep.</button></div>`
-      :`<span class="bd-pxf">${esc(e.pedSt==='ok'?'Pedido OK':e.pedSt==='rep'?'Aguardando representante':'—')}</span>`;
+    const pd=st.k==='des'?'':w?`<div class="bd-seg2" role="group" aria-label="Situação do pedido"><button type="button" class="ok" aria-pressed="${e.pedSt==='ok'}" data-act="bd-ped" data-v="${id}|ok">${e.pedSt==='ok'?'✓ ':''}Pedido OK</button><button type="button" class="rep" aria-pressed="${e.pedSt==='rep'}" data-act="bd-ped" data-v="${id}|rep">Aguard. rep.</button><button type="button" class="fab" aria-pressed="${e.pedSt==='fab'}" data-act="bd-ped" data-v="${id}|fab">${e.pedSt==='fab'?'✓ ':''}Aguard. fábrica</button></div>`
+      :`<span class="bd-pxf">${esc(e.pedSt==='ok'?'Pedido OK':e.pedSt==='rep'?'Aguardando representante':e.pedSt==='fab'?'Aguardando fábrica':'—')}</span>`;
     const alerta=st.k==='pend'&&st.atr&&!e.dem, aberto=B.menu===e._id;
     if(aberto) setTimeout(mnPos,0);
     const mn=w?`<div class="bd-mn"><button type="button" class="bd-mnb${alerta?' crit':''}" data-act="bd-mais" data-v="${id}" aria-expanded="${aberto}" aria-label="Mais ações${alerta?': falta o motivo da demora':''}">⋯</button>${aberto?`<div class="bd-mnl" role="menu">
@@ -1115,7 +1115,7 @@
   .mt-st b.mt-bd{display:inline-block}.mt-p{font-size:.5em!important}
   .mt-bd{display:inline-block;padding:.08em .5em;border-radius:.3em;font-size:.82em!important;color:#fff}
   .mt-bd.m-ag{background:#5a6b75}.mt-bd.m-cham{background:#d4a000;color:#1d2b33;animation:mtnv 1s steps(2,end) infinite}.mt-bd.m-carr{background:#1f5f99}.mt-tab tr.chm{background:#fff6cc}
-  .mt-pd{font-size:.75em;font-weight:800;white-space:normal!important;line-height:1.1}.mt-pd.ok{color:#17694a}.mt-pd.rep{color:#a35a00}.mt-cham.ent{background:#d4a000;color:#1d2b33;animation:mtchent 1s steps(2,end) infinite}@keyframes mtchent{50%{background:#ffd84d}}
+  .mt-pd{font-size:.75em;font-weight:800;white-space:normal!important;line-height:1.1}.mt-pd.ok{color:#17694a}.mt-pd.rep{color:#a35a00}.mt-pd.fab{color:#7a3fa0}.mt-cham.ent{background:#d4a000;color:#1d2b33;animation:mtchent 1s steps(2,end) infinite}@keyframes mtchent{50%{background:#ffd84d}}
   .bd-pxc,.bd-pdc{min-width:190px}
   /* 30/11/2026 · "tem que fazer parte da tela": a fila do dia cabe na largura do computador, sem rolar para o lado (Pedido e ⋯ à vista) */
   @media (min-width:1100px){ #view .bd-tab{min-width:0;font-size:13.5px} #view .bd-tab th{padding:8px 5px;white-space:normal;line-height:1.15} #view .bd-tab td{padding:8px 5px}
@@ -1177,5 +1177,7 @@
   .bd-dem{display:block;color:#93413f!important;font-weight:600;max-width:360px;white-space:normal}.bd-lkw{color:#b3261e!important;font-weight:700}
 
   .bd-avl.parc{background:#fdf1dc;color:#7a4b06}
+
+  .bd-seg2 .fab[aria-pressed=true]{background:#EEE4F5;color:#6B3E8E;font-weight:800}
 </style>`);
 })();

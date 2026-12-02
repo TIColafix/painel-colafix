@@ -121,7 +121,7 @@
     /* 30/11/2026 · "esse filtro do diário agora vem do diário do painel": caminhões do Diário de bordo de hoje */
     P.inscrever('agend-bordo',()=>P.db().collection('bordo').where('dia','==',hoje()).limit(120),s=>{ A.bordo=s.docs.map(d=>Object.assign({_id:d.id},d.data())).filter(e=>!e.removido); A._pl=null; P.rerender(); });
     P.inscrever('agend-ger',()=>P.db().doc('cargasfocco/gerenciar'),g=>{ A.ger=g&&g.exists?g.data():null; P.rerender(); });
-    P.inscrever('agend-focco',()=>P.db().collection('cargasfocco').where('dia','>=',addD(hoje(),-10)).limit(15),s=>{ A.foc=focMonta(s.docs.map(d=>d.data())); P.rerender(); });
+    P.inscrever('agend-focco',()=>P.db().collection('cargasfocco').where('dia','>=',addD(hoje(),-10)).limit(30),s=>{ A.foc=focMonta(s.docs.map(d=>d.data())); P.rerender(); });
     P.inscrever('agend-fechados',()=>P.db().collection(COL).orderBy('fechadoEm','desc').limit(80),s=>{ A.fechados=s.docs.map(d=>normaliza(Object.assign({_id:d.id},d.data()))).filter(x=>!x.aberto); A.lido.f=true; P.rerender(); }); }
   function local(id,o){ const x=deId(id); const n=Object.assign({},x||{_id:id},o); A.abertos=A.abertos.filter(y=>y._id!==id); A.fechados=A.fechados.filter(y=>y._id!==id); (n.aberto?A.abertos:A.fechados).unshift(n); return n; }
   async function grava(id,o,hist){ if(!pode()) throw new Error('Seu acesso é só para ver.'); const em=new Date().toISOString(), x=deId(id);

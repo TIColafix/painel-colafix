@@ -1,0 +1,180 @@
+ROBÔ DAS CARGAS · Painel Colafix (28/11/2026)
+
+O que faz
+  A cada minuto entra no AvisoRecebimento, lê a tela "Produtos por carga"
+  (últimos 7 dias, inclusive as faturadas) e a tela "Gerenciar cargas"
+  (pedidos e cliente das cargas ainda não faturadas, últimos 30 dias)
+  e grava no banco do painel.
+  Nos Agendamentos, cada carga mostra a situação no Focco e quanto já foi
+  atendido; carga atendida oferece "marcar Carregou"; carga fechada sem
+  nada atendido vira aviso no Meu dia.
+
+Onde instalar
+  No MESMO computador do robô do Face ID (precisa enxergar o AvisoRecebimento).
+  Coloque esta pasta ao lado da pasta robo-faceid, por exemplo:
+     C:\robo-faceid
+     C:\robo-cargas
+
+Como configurar (uma vez)
+  1. Copie config.exemplo.json com o nome config.json.
+  2. Abra o config.json no Bloco de Notas e preencha:
+       url      = o endereço do AvisoRecebimento (o mesmo que abre no navegador)
+       usuario / senha = o seu login do AvisoRecebimento
+       chave    = o caminho da MESMA chave de serviço (.json) que o robô do
+                  Face ID usa (veja o config.json da pasta robo-faceid)
+  3. Dê dois cliques em 1-testar.bat: tem que aparecer "Login OK" e as cargas.
+  4. Dê dois cliques em 3-ligar-com-o-windows.bat (liga sozinho ao entrar)
+     e em 2-ligar-agora.bat (liga já, sem reiniciar).
+
+Se der problema
+  - Veja o arquivo robo-cargas.log nesta pasta.
+  - "Login recusado": usuário ou senha errados no config.json.
+  - "Não achei o token": a tela de login do AvisoRecebimento mudou.
+  - 4-parar.bat desliga o robô.
+
+Cuidado
+  O config.json tem a sua senha: não mande para ninguém nem coloque no GitHub.
+
+Atualizar o robô (versão de 28/11, com "Gerenciar cargas")
+  1. Dê dois cliques em 4-parar.bat.
+  2. Troque o arquivo robo-cargas.js pelo novo (o config.json fica como está).
+  3. Dê dois cliques em 1-testar.bat: além das cargas, tem que aparecer
+     "Gerenciar cargas · N cargas ainda não faturadas totalmente".
+  4. Dê dois cliques em 2-ligar-agora.bat.
+
+Hora real do carregamento (versão de 28/11, noite)
+  O robô anota quando cada carga começou a ser atendida no Focco e quando
+  ficou atendida inteira, no arquivo robo-cargas-tempos.json (na mesma pasta).
+  Não apague esse arquivo: é ele que guarda as horas se o computador reiniciar.
+
+====================================================================
+ATUALIZAÇÃO 29/11/2026 · carga que some e leitura pela metade
+====================================================================
+Troque só o arquivo robo-cargas.js (o config.json continua o mesmo).
+
+1) Carga que sumiu da leitura NÃO é apagada.
+   Ela continua no painel com o aviso "não encontrada na última
+   leitura". Depois de 3 dias sem aparecer, sai. Se a carga sumiu do
+   "Gerenciar cargas" mas está nos produtos do dia, é porque foi
+   faturada: não ganha o aviso.
+
+2) Leitura pela metade não estraga o que estava certo.
+   Se a tela veio vazia ou com menos da metade das cargas da leitura
+   anterior, o robô não grava aquela leitura e o painel mostra
+   "Leitura incompleta às HH:MM". Na próxima leitura boa, volta ao
+   normal.
+
+3) O painel mostra o resultado da última leitura: OK, incompleta ou
+   erro (campo "res" em config/robocargas).
+
+O arquivo robo-cargas-ultima.json (criado sozinho na pasta) guarda a
+última leitura boa. Não apague.
+
+====================================================================
+ATUALIZAÇÃO 30/11/2026 · cargas faturadas no "Gerenciar cargas"
+====================================================================
+Troque só o arquivo robo-cargas.js (o config.json continua o mesmo).
+
+O robô agora faz duas consultas na tela "Gerenciar cargas":
+  1) as cargas ainda não faturadas dos últimos 30 dias (como antes);
+  2) com "Incluir cargas faturadas totalmente" marcado, as dos
+     últimos 7 dias, UM DIA POR VEZ (com 7 dias de uma vez a tela diz
+     "Mais de 100 cargas encontradas" e não mostra nenhuma). O dia de
+     hoje é lido a cada minuto; os outros 6 dias, uma vez por hora.
+Assim a carga que já faturou continua com pedidos e cliente no
+painel (Solicitações e Agendamentos).
+
+No 1-testar.bat aparece:
+  "Gerenciar cargas · N cargas ainda não faturadas totalmente ·
+   M faturadas (últimos 7 dias)"
+
+Para mudar os 7 dias, ponha no config.json: "diasFaturadas": 7
+Se a consulta das faturadas der erro, o robô segue só com a 1ª.
+
+====================================================================
+ATUALIZAÇÃO 30/11/2026 (tarde) · material das ordens
+====================================================================
+Troque o arquivo robo-cargas.js e ACRESCENTE no config.json a parte
+"estruturas" (o resto continua igual). Exemplo:
+
+  "estruturas": {
+    "url": "http://ENDERECO-DO-ESTRUTURAS:94",
+    "usuario": "",
+    "senha": "",
+    "empresas": [1, 9],
+    "ordensMin": 15
+  }
+
+  url      = o endereço que abre "Ordens por rancho" no navegador
+             (só até o número da porta, sem /OrdensPorRancho)
+  usuario / senha = se ficarem vazios, o robô usa o mesmo login do
+             AvisoRecebimento
+  empresas = 1 (Colafix) e 9 (Fixcol)
+  ordensMin = de quantos em quantos minutos lê (15)
+
+O que faz: a cada 15 minutos lê a tela "Ordens por rancho" (ordens
+abertas, rancho e o material que cada uma ainda precisa, com o saldo
+no almoxarifado de destino) e grava no painel. No painel, em Produção ›
+"Material das ordens": cada ordem diz "Tem o material", "Falta N itens"
+ou "Sobra premix · conferir". Só informa: não bloqueia nada.
+
+No 1-testar.bat aparece também:
+  "Ordens por rancho · N ordens abertas" e, por ordem, "tem tudo" ou
+  "falta: <códigos>".
+
+Se der erro nessa parte (login, tela mudou), aparece no
+robo-cargas.log como "Ordens por rancho (empresa N): …" e a leitura
+das cargas continua normal.
+
+====================================================================
+ATUALIZAÇÃO 30/11/2026 (fim da tarde) · lista de ordens abertas
+====================================================================
+Troque o robo-cargas.js e ACRESCENTE no config.json a parte
+"inventario" (endereço do sistema Inventário, a tela "Ordens abertas"):
+
+  "inventario": {
+    "url": "http://ENDERECO-DO-INVENTARIO:84",
+    "usuario": "",
+    "senha": ""
+  }
+
+Usuário e senha vazios = usa o mesmo login do AvisoRecebimento.
+A cada 15 minutos o robô lê a lista de ordens abertas e grava no
+painel. Na Programação aparece a faixa "Focco · N novas · M abertas no
+painel e fechadas no Focco" com "Conferir e trazer": é a mesma
+conferência do "Importar ordens", sem precisar do arquivo CSV.
+Nada é gravado até você tocar em "Importar e conferir".
+
+No 1-testar.bat aparece também: "Ordens abertas (Inventário) · N ordens".
+
+====================================================================
+ATUALIZAÇÃO 02/12/2026 · mesma carga na Colafix e na Fixcol
+====================================================================
+Troque só o arquivo robo-cargas.js (o config.json continua o mesmo).
+
+O número da carga é a data + a sequência do dia (ex.: 212202604 =
+2/12/2026, nº 04). Por isso a Colafix (empresa 1) e a Fixcol
+(empresa 9) têm números iguais todos os dias, e antes uma carga
+apagava a outra no painel (e os produtos das duas se misturavam).
+
+Agora o robô guarda as duas: a primeira como sempre e a da outra
+empresa junto, no campo "outras". No painel, o "Do Focco" mostra
+as duas (cada uma com a sua empresa) e a solicitação acha o pedido
+das duas, com "(Fixcol)" ou "(Colafix)" quando o número se repete.
+
+Passos:
+  1. Dê dois cliques em 4-parar.bat.
+  2. Troque o arquivo robo-cargas.js pelo novo.
+  3. Dê dois cliques em 1-testar.bat: no "Gerenciar cargas" aparece
+     também "N nº de carga nas duas empresas" quando houver.
+  4. Dê dois cliques em 2-ligar-agora.bat.
+
+====================================================================
+ATUALIZAÇÃO 02/12/2026 (tarde) · cargas com data de amanhã
+====================================================================
+Troque só o arquivo robo-cargas.js.
+
+A carga montada hoje com data de amanhã (ex.: 3122603, de 03/12)
+não aparecia no painel, porque o robô só consultava até hoje. Agora
+as consultas vão até 7 dias para a frente. Para mudar, ponha no
+config.json: "diasFrente": 7

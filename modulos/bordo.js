@@ -279,10 +279,10 @@
       ${F.edit?`<div class="bd-f4">${ETAPAS.map(([k,n])=>`<label class="bd-lb">${k==='fim'?'Finalizado (saiu)':n}<input id="${ETID[k]}" class="bd-in" inputmode="numeric" maxlength="5" autocomplete="off" value="${esc((F.ets||{})[k]||'')}" placeholder="—"${er.id===ETID[k]?' aria-invalid="true"':''}></label>`).join('')}</div>${ETAPAS.map(([k])=>eB(ETID[k])).join('')}`:''}
       <label class="bd-lb">Cliente <small>(opcional)</small><input id="bd-f-cli" class="bd-in" maxlength="80" autocomplete="off" value="${esc(F.cli||'')}" placeholder="Nome do cliente (vem sozinho do pedido agendado)"></label>
       <label class="bd-lb">Observação <small>(opcional)</small><textarea id="bd-f-obs" class="bd-in" rows="2" maxlength="300" placeholder="Ex.: veio sem lona, motorista vai almoçar, carga parcial, chegou com outro caminhão">${esc(F.obs||'')}</textarea></label>
-      <div class="bd-lb">Pedidos ou nº da carga<div class="bd-chips" id="bd-f-chips">${F.peds.map((p,i)=>`<span class="bd-chip">${esc(p)}<button type="button" data-act="bd-f-px" data-v="${i}" aria-label="Tirar o pedido ${esc(p)}">×</button></span>`).join('')}<input id="bd-f-ped" inputmode="numeric" autocomplete="off" placeholder="${F.peds.length?'mais pedidos…':'Digite os pedidos ou o nº da carga'}"></div>
-        ${F.carga?`<p class="bd-cgf">Carga <b>${esc(F.carga)}</b> <button type="button" class="bd-lk" data-act="bd-f-cgx">tirar</button></p>`:(()=>{ const a=F.peds.length?(agsLocal(F.peds).find(x=>x.carga)||{}).carga||((focCargas(F.peds).filter(o=>!o.naoEnc)[0]||{}).num):''; return a?`<p class="bd-cgf">Carga <b>${esc(a)}</b> <small>(pelo pedido)</small></p>`:''; })()}
+      ${(()=>{ const auto=!F.carga&&F.peds.length?((agsLocal(F.peds).find(x=>x.carga)||{}).carga||((focCargas(F.peds).filter(o=>!o.naoEnc)[0]||{}).num)||''):''; return `<label class="bd-lb">Carga <small>(digite o nº e aperte Enter: os pedidos entram sozinhos)</small><input id="bd-f-cg" class="bd-in bd-cgin" inputmode="numeric" autocomplete="off" value="${esc(F.carga||'')}" placeholder="${auto?esc(auto)+' (pelo pedido)':'Nº da carga do sistema'}"></label>`; })()}
+      <div class="bd-lb">Pedidos<div class="bd-chips" id="bd-f-chips">${F.peds.map((p,i)=>`<span class="bd-chip">${esc(p)}<button type="button" data-act="bd-f-px" data-v="${i}" aria-label="Tirar o pedido ${esc(p)}">×</button></span>`).join('')}<input id="bd-f-ped" inputmode="numeric" autocomplete="off" placeholder="${F.peds.length?'mais pedidos…':'Digite ou cole os pedidos'}"></div>
         ${F.cgEsc?`<div class="bd-cgesc"><b>A carga ${esc(F.cgEsc.num)} existe nas duas empresas. Qual é?</b>${F.cgEsc.cs.map((c,i)=>`<button type="button" class="bd-b0 sm" data-act="bd-f-cgesc" data-v="${i}">${esc(c.emp||'Empresa '+(i+1))} · pedido${c.peds.length>1?'s':''} ${esc(c.peds.join(', '))}${c.cli?' · '+esc(c.cli):''}</button>`).join('')}</div>`:''}
-        ${F.info?`<p class="bd-info ${F.info.t}">${esc(F.info.x)}</p>`:'<p class="bd-hint">Enter ou vírgula separa. Pode colar vários de uma vez. O nº da carga puxa os pedidos dela.</p>'}</div>
+        ${F.info?`<p class="bd-info ${F.info.t}">${esc(F.info.x)}</p>`:'<p class="bd-hint">Enter ou vírgula separa os pedidos. Pode colar vários de uma vez.</p>'}</div>
       <div class="bd-lb">Representante
         ${rsel&&!F.repAbre?`<div class="bd-repsel"><span class="bd-rdot on" aria-hidden="true"></span><span class="bd-rst"><b>${esc(rsel.nome)}</b><small>${esc([rsel.reg,rsel.ct&&rsel.ct!==rsel.nome?'Contato: '+rsel.ct:''].filter(Boolean).join(' · '))}</small></span><button type="button" class="bd-b0 sm" data-act="bd-f-reptroca">Trocar</button></div>`
         :rs.length?`<div class="bd-replst"><input id="bd-f-repq" class="bd-repq" autocomplete="off" placeholder="Buscar representante" aria-label="Buscar representante">
@@ -935,6 +935,10 @@
     document.querySelectorAll('.bd-pl3 li[data-b]').forEach(li=>{ li.hidden=q.length&&!q.every(w=>li.dataset.b.includes(w)); }); });
   document.addEventListener('input',ev=>{ const t=ev.target; if(t&&t.id==='bd-ib-q'&&B.ib){ B.ib.q=t.value; B.ib.em=Date.now(); const r=document.getElementById('bd-ib-res'); if(r) r.innerHTML=itemBuscaRes(t.value); } });
   document.addEventListener('input',ev=>{ const t=ev.target; if(t&&t.id&&t.id.startsWith('bd-pe-')&&B.edPed){ const E=B.edPed[t.id.slice(6)]; if(E){ E.txt=t.value; E.err=null; } } });
+  function cargaDigitada(v){ const F=B.f; if(!F) return; const k=String(v||'').replace(/\D/g,''); if(!k){ F.carga=''; F.cgEsc=null; rr(); return; } if(k===F.carga&&!F.cgEsc) return;
+    const cs=cargaCands(k); if(cs.length===1){ poeCargaF(k,cs[0]); olhaAg(); } else if(cs.length>1){ F.carga=k; F.cgEsc={num:k,cs}; } else { F.carga=k; F.info={t:'warn',x:'Carga '+k+' não encontrada no Focco nem nos agendamentos: digite os pedidos.'}; } rr(); }
+  document.addEventListener('keydown',ev=>{ const t=ev.target; if(t&&t.id==='bd-f-cg'&&ev.key==='Enter'){ ev.preventDefault(); cargaDigitada(t.value); } });
+  document.addEventListener('change',ev=>{ const t=ev.target; if(t&&t.id==='bd-f-cg') cargaDigitada(t.value); });
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(t&&t.id&&t.id.startsWith('bd-pe-')&&ev.key==='Enter'){ ev.preventDefault(); salvaPeds(t.id.slice(6)); return; } });
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(!t||!t.id) return;
     if(ev.key==='Enter'&&(t.id==='bd-f-ped'||t.id==='bd-n-ped')){ ev.preventDefault(); if(t.value.trim()){ if(t.id==='bd-f-ped') addPeds(t.value); else B.nova.peds=[...new Set(B.nova.peds.concat(pedLimpo(t.value)))]; t.value=''; rr(); } return; }
@@ -1298,5 +1302,7 @@
   .bd-ibi{border:1px solid #dde4e8;border-radius:.6em;margin-top:.8em;overflow:hidden}.bd-ibt{display:flex;justify-content:space-between;gap:1em;align-items:center;background:#f2f5f7;padding:.6em .9em}
   .bd-ibt b{font-size:1.25em;color:#163c52;margin-right:.5em}.bd-ibt span{color:#33464f}.bd-ibtot{text-align:right}.bd-ibtot b{display:block;font-size:1.5em;margin:0}.bd-ibtot span{color:#1f5f99;font-weight:700}
   .bd-ibtab{width:100%;border-collapse:collapse}.bd-ibtab th{font-size:.8em;color:#5d6e77;font-weight:600;padding:.35em .6em;border-bottom:1px solid #dde4e8}.bd-ibtab td{padding:.4em .6em;border-bottom:1px solid #eef2f4;text-align:center}.bd-ibtab .l{text-align:left}.bd-ibtab .b{font-weight:800}
+
+  .bd-cgin{font-weight:700;letter-spacing:.03em}
 </style>`);
 })();

@@ -40,4 +40,15 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.click('.bd-tvitc'); await H.dorme(300); ok('Fechar fecha', await p.evaluate(()=>!document.querySelector('.bd-tvit')));
  await p.click('[data-act="bd-tvcong"]'); await H.dorme(300);
  ok('Congelar a TV para de trocar de aba (e fica guardado)', await p.evaluate(()=>localStorage.getItem('bdTvCong')==='diario'&&/Voltar a trocar/.test(document.querySelector('[data-act="bd-tvcong"]').textContent)));
+ await p.evaluate(()=>__T.go('bordo')); await H.dorme(1200); await p.click('[data-act="bd-nova"]'); await H.dorme(600);
+ await p.click('#bd-f-ped'); await p.keyboard.type('0212202604'); await p.keyboard.press('Enter'); await H.dorme(600);
+ let fx=await p.evaluate(()=>document.querySelector('.bd-cgesc')?document.querySelector('.bd-cgesc').innerText:'');
+ ok('Nº da carga nas duas empresas: pergunta qual', /existe nas duas empresas/.test(fx)&&/Fixcol/.test(fx)&&/Colafix/.test(fx), fx.replace(/\n/g,' | '));
+ await p.click('[data-act="bd-f-cgesc"][data-v="1"]'); await H.dorme(600);
+ fx=await p.evaluate(()=>[[...document.querySelectorAll('#bd-f-chips .bd-chip')].map(c=>c.textContent.replace('×','').trim()).join(','),(document.querySelector('.bd-cgf')||{}).innerText||''].join(' | '));
+ ok('Escolhida a Fixcol: entram os pedidos dela e a carga', /700001/.test(fx)&&!/600001/.test(fx)&&/Carga 0212202604/.test(fx), fx);
+ await p.click('[data-act="bd-f-cgx"]'); await H.dorme(200); await p.click('[data-act="bd-f-px"][data-v="0"]'); await H.dorme(300);
+ await p.click('#bd-f-ped'); await p.keyboard.type('600009'); await p.keyboard.press('Enter'); await H.dorme(800);
+ fx=await p.evaluate(()=>(document.querySelector('.bd-cgf')||{}).innerText||'');
+ ok('Pelo pedido aparece a carga', /Carga 0212202699/.test(fx)&&/pelo pedido/.test(fx), fx);
  console.log('erros:',er); console.log(res.every(r=>r.ok)?'TODOS PASSARAM ('+res.length+')':'FALHOU ('+res.filter(r=>!r.ok).length+')'); await B.browser.close(); process.exit(0); })().catch(e=>{ console.error('ERRO',e); process.exit(1); });

@@ -32,7 +32,12 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.click('[data-act="bd-cg"][data-v="b2"]'); await H.dorme(2500);
  ok('Atalho abre o agendamento da carga', await p.evaluate(()=>!!document.getElementById('ag-diario')&&window.__agend.ed&&window.__agend.ed.id==='p600009'), await p.evaluate(()=>[!!document.getElementById('ag-diario'),JSON.stringify((window.__agend.ed||{}).id),document.querySelectorAll('dialog,.pc-jan,.jan').length].join(' ')));
  await p.evaluate(()=>{ try{ window.__agend.jan&&window.__agend.jan.fechar(); }catch(e){} }); await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1500);
- ok('TV do diário mostra o nº da carga', /carga 0212202699/.test(await p.evaluate(()=>document.querySelector('.bd-tvtab').innerText)));
+ ok('TV do diário tem a coluna Carga', await p.evaluate(()=>/Carga/.test(document.querySelector('.bd-tvtab thead').innerText)&&!!document.querySelector('[data-act="bd-tvit"][data-v="b2"]')&&/0212202699/.test(document.querySelector('[data-act="bd-tvit"][data-v="b2"]').textContent)));
+ await p.click('[data-act="bd-tvit"][data-v="b1"]'); await H.dorme(500);
+ const it=await p.evaluate(()=>(document.querySelector('.bd-tvit')||{}).innerText||'');
+ ok('Tocar na carga mostra os itens, com sacos e paletes', /0212202604/.test(it)&&/96\s*\|?\s*sacos/.test(it.replace(/\n/g,' | '))&&/paletes/.test(it)&&/FX0001/.test(it)&&/700001/.test(it), it.replace(/\n/g,' | ').slice(0,200));
+ await p.click('.bd-tvitb h2, .bd-tvitb table'); await H.dorme(300); ok('Tocar dentro não fecha', await p.evaluate(()=>!!document.querySelector('.bd-tvit')));
+ await p.click('.bd-tvitc'); await H.dorme(300); ok('Fechar fecha', await p.evaluate(()=>!document.querySelector('.bd-tvit')));
  await p.click('[data-act="bd-tvcong"]'); await H.dorme(300);
  ok('Congelar a TV para de trocar de aba (e fica guardado)', await p.evaluate(()=>localStorage.getItem('bdTvCong')==='diario'&&/Voltar a trocar/.test(document.querySelector('[data-act="bd-tvcong"]').textContent)));
  console.log('erros:',er); console.log(res.every(r=>r.ok)?'TODOS PASSARAM ('+res.length+')':'FALHOU ('+res.filter(r=>!r.ok).length+')'); await B.browser.close(); process.exit(0); })().catch(e=>{ console.error('ERRO',e); process.exit(1); });

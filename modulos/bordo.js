@@ -400,13 +400,26 @@
   /* ---------- tela da TV (aba Diário de bordo + aba Agendados, trocam sozinhas) ---------- */
   const tvSolo=()=>{ try{ const A=S.acs; if(!A||!A.pronto||S.view!=='bordotv') return false; if(B.tv.cheia) return true; if(/[?&]tv=bordo\b/.test(location.search)) return true; return (A.doc||{}).perfil==='tvbordo'; }catch(e){ return false; } };
   const segTV=()=>Math.max(10,+B.cfg.tvSeg||30);
+  /* 02/12/2026 ("tem que ter uma coluna carga e quando apertar nela apareça os itens"): janela grande com os itens da carga na TV */
+  function tvItensHtml(){ const I=B.tv.itens; if(!I) return ''; const e=entDe(I.id), cg=e&&cargaDaEnt(e); if(!cg){ B.tv.itens=null; return ''; }
+    const its=cg.it(), tot={}; its.forEach(i=>{ const k=String(i.c||i.d).toUpperCase(); const t=tot[k]||(tot[k]={c:i.c,d:i.d,un:i.un,q:0,at:0,peds:new Set()}); t.q+=i.q; t.at+=i.at||0; if(i.ped) t.peds.add(i.ped); });
+    const ls=Object.values(tot).sort((a,b)=>String(a.c).localeCompare(String(b.c))), S_=P.agSomaItens?P.agSomaItens(ls.map(i=>({c:i.c,d:i.d,un:i.un,q:i.q}))):null;
+    const n=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?2:d}), un={}; ls.forEach(i=>{ const u=(i.un||'un').toUpperCase(); un[u]=(un[u]||0)+i.q; });
+    const sc=un.SC||0, outras=Object.entries(un).filter(([u])=>u!=='SC'), pal=S_&&S_.pal>0?S_.pal:0, semPal=S_?S_.semPal.length:0, kg=S_?S_.kg:0;
+    const chip=(v,r,c)=>`<div class="bd-tvchip${c?' '+c:''}"><b>${v}</b><span>${r}</span></div>`;
+    return `<div class="bd-tvit" role="dialog" aria-modal="true" aria-label="Itens da carga" data-act="bd-tvitx"><div class="bd-tvitb" data-act="bd-tvitin">
+      <div class="bd-tvith"><div><span class="bd-tvitk">${cg.k==='foc'?'Carga do Focco':'Carga'}</span><b>${esc(cg.num||cg.t)}</b><span>Nº ${esc(e.ord)} · ${esc(e.mot)} · ${esc(e.placa)}${cg.cli?' · '+esc(cg.cli):''}</span></div><button type="button" class="bd-tvitc" data-act="bd-tvitx" aria-label="Fechar">✕ Fechar</button></div>
+      <div class="bd-tvchips">${chip(pal?n(pal):'—',pal?'palete'+(pal>=1.995?'s':''):'paletes','pal')}${chip(n(sc,0),'sacos','sc')}${outras.map(([u,q])=>chip(n(q,0),esc(u.toLowerCase()))).join('')}${kg?chip(n(kg/1000,1)+' t','peso'):''}${chip(ls.length,'ite'+(ls.length===1?'m':'ns'))}</div>
+      ${semPal?`<p class="bd-tvitw">${semPal} ite${semPal>1?'ns':'m'} sem palete cadastrado: o total de paletes não inclui ${semPal>1?'esses itens':'esse item'}.</p>`:''}
+      ${ls.length?`<table class="bd-tvitt"><thead><tr><th>Código</th><th class="l">Produto</th><th>Quantidade</th><th>Paletes</th>${cg.k==='foc'?'<th>Já atendido</th>':''}<th class="l">Pedido</th></tr></thead><tbody>${ls.map(i=>{ const pp=S_&&S_.porCod[String(i.c).toUpperCase()]; return `<tr><td class="b cd">${esc(i.c)}</td><td class="l">${esc(i.d)}</td><td class="b">${n(i.q)} <small>${esc(i.un)}</small></td><td>${pp!=null?n(pp):'—'}</td>${cg.k==='foc'?`<td>${i.at?n(i.at):'—'}</td>`:''}<td class="l ps">${esc([...i.peds].join(', '))}</td></tr>`; }).join('')}</tbody></table>`:'<p class="bd-tvvz">Sem itens: a carga ainda não tem os itens do Focco.</p>'}
+      <p class="bd-tvitn">Fecha sozinha em 1 minuto · toque fora para fechar</p></div></div>`; }
   function vTV(){ iniciar(); Promise.resolve().then(tvCabe); setTimeout(tvCabe,400); const so=tvSolo(); try{ document.body.classList.toggle('bd-tvon',so); }catch(e){}
     const ab=B.tv.aba, ag=new Date(), rel=String(ag.getHours()).padStart(2,'0')+':'+String(ag.getMinutes()).padStart(2,'0');
     const corpo=ab==='agend'?tvAgend():tvDiario();
     return `<div class="bd-tv${so?' so':''}"><header class="bd-tvh"><div class="bd-tvlogo"><img src="icons/logo-colafix-escuro.png" alt="Colafix"></div>
       <nav class="bd-tvt" aria-label="Telas da TV"><button type="button" data-act="bd-tvaba" data-v="diario" aria-pressed="${ab==='diario'}">Diário de bordo</button><button type="button" data-act="bd-tvaba" data-v="agend" aria-pressed="${ab==='agend'}">Agendados</button></nav>
       <span class="bd-tvd">${esc(br(B.diaLive))}</span><div class="bd-tvk">${corpo.k}</div><div class="bd-tvc" data-rtv-clk>${rel}</div>${document.fullscreenElement?'':`<button type="button" class="bd-tvfs" data-act="bd-tvcheia" title="Ocupa a tela toda (ou aperte F11). Esc para sair.">⛶ Tela cheia</button>`}</header>
-      <div class="bd-tvb">${corpo.h}</div><footer class="bd-tvf">${corpo.f}<span class="r">${B.tv.cong?'Parada nesta aba':'Troca de aba sozinha a cada '+segTV()+' s'} · atualiza sozinho <button type="button" class="bd-tvcong${B.tv.cong?' on':''}" data-act="bd-tvcong" title="${B.tv.cong?'Voltar a trocar entre Diário e Agendados':'Deixar esta aba parada na tela'}">${B.tv.cong?'▶ Voltar a trocar':'⏸ Congelar nesta aba'}</button></span></footer></div>`; }
+      <div class="bd-tvb">${corpo.h}</div>${tvItensHtml()}<footer class="bd-tvf">${corpo.f}<span class="r">${B.tv.cong?'Parada nesta aba':'Troca de aba sozinha a cada '+segTV()+' s'} · atualiza sozinho <button type="button" class="bd-tvcong${B.tv.cong?' on':''}" data-act="bd-tvcong" title="${B.tv.cong?'Voltar a trocar entre Diário e Agendados':'Deixar esta aba parada na tela'}">${B.tv.cong?'▶ Voltar a trocar':'⏸ Congelar nesta aba'}</button></span></footer></div>`; }
   /* 27/11/2026 · TV dos motoristas ("uma tela para deixar lá com os freteiros"): só a fila de hoje, letra grande, sem cliente nem
      representante. Cada caminhão: nº, placa, primeiro nome, em que etapa está (Mix · Faturado · Carregado · Liberado) e há quanto tempo
      espera. Quem mudou de etapa nos últimos 3 minutos pisca em amarelo. Liberado fica 20 minutos com "pode sair" e some.
@@ -477,11 +490,11 @@
     if(!vs.length) return {k,h:'<p class="bd-tvvz">Nenhum caminhão chegou ainda hoje.</p>',f:''};
     const cel=(e,kk,st)=>{ const t=(e.et||{})[kk]; if(e.des) return '<td></td>'; if(t) return `<td>${esc(hm(t))}</td>`; if(st.k==='pend'&&st.etapa===kk) return `<td class="${st.atr?'atr':'pend'}">${st.atr?'⚠ ':''}${esc(dur(st.min))}</td>`; return '<td class="nx"></td>'; };
     const linha=e=>{ const st=estado(e), cls=st.k==='fim'?'fim':st.k==='des'?'des':st.atr?'al':'';
-      return `<tr class="${cls}"><td class="b">${e.ord}</td><td class="l b" title="${esc(e.mot)}">${esc(e.mot)}</td><td class="l" title="${esc(e.cli||'')}">${esc(abrev(e.cli||''))}${(()=>{ const cg=cargaDaEnt(e); return cg&&cg.num?`<small class="bd-tvcg">carga ${esc(cg.num)}</small>`:''; })()}</td><td class="l" title="${esc(e.repNome||'')}">${esc(abrev(e.repNome||''))}</td><td class="b pl">${esc(e.placa)}</td><td>${diaDe(e.cheg)!==B.diaLive?esc(br(diaDe(e.cheg)))+' ':''}${esc(hm(e.cheg))}</td><td class="ag ${e.agKind||'sem'}">${esc(e.agKind==='antecipado'?'Antec. · '+br(e.agData):e.agKind==='atrasado'?'Atras. · '+br(e.agData):e.agKind==='agendado'?'Agendado':'Sem agenda')}</td><td class="b"${e.des?` title="${esc('Desistente · '+e.des.motivo)}"`:''}>${e.des?'Desist. · '+esc(e.des.motivo):e.tipo==='pit'?'PIT':'Carrega'}</td>${ETAPAS.map(([kk])=>cel(e,kk,st)).join('')}<td class="l">${esc(veicN(e.veic))}</td>${demCel(e,st)}</tr>`; };
+      return `<tr class="${cls}"><td class="b">${e.ord}</td><td class="l b" title="${esc(e.mot)}">${esc(e.mot)}</td><td class="l" title="${esc(e.cli||'')}">${esc(abrev(e.cli||''))}</td>${(()=>{ const cg=cargaDaEnt(e); return cg?`<td class="cg"><button type="button" class="bd-tvcgb" data-act="bd-tvit" data-v="${esc(e._id)}" title="Ver os itens da carga">${esc(cg.num||'ver')}</button></td>`:'<td class="nx"></td>'; })()}<td class="l" title="${esc(e.repNome||'')}">${esc(abrev(e.repNome||''))}</td><td class="b pl">${esc(e.placa)}</td><td>${diaDe(e.cheg)!==B.diaLive?esc(br(diaDe(e.cheg)))+' ':''}${esc(hm(e.cheg))}</td><td class="ag ${e.agKind||'sem'}">${esc(e.agKind==='antecipado'?'Antec. · '+br(e.agData):e.agKind==='atrasado'?'Atras. · '+br(e.agData):e.agKind==='agendado'?'Agendado':'Sem agenda')}</td><td class="b"${e.des?` title="${esc('Desistente · '+e.des.motivo)}"`:''}>${e.des?'Desist. · '+esc(e.des.motivo):e.tipo==='pit'?'PIT':'Carrega'}</td>${ETAPAS.map(([kk])=>cel(e,kk,st)).join('')}<td class="l">${esc(veicN(e.veic))}</td>${demCel(e,st)}</tr>`; };
     /* 28/11/2026 ("o motivo da demora tem que aparecer aqui"): coluna Motivo da demora na TV; atrasado sem motivo marcado aparece em vermelho */
     const demCel=(e,st)=>{ if(e.dem&&e.dem.motivo){ const t=e.dem.motivo+(e.dem.obs?' · '+e.dem.obs:''); return `<td class="l dem" title="${esc(t)}">${esc(t)}</td>`; } if(st.k==='pend'&&st.atr) return '<td class="l demsem">⚠ Sem motivo</td>'; return '<td></td>'; };
-    const cg='<colgroup><col style="width:3.5%"><col style="width:12%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:5%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5.5%"><col style="width:6%"><col style="width:5.5%"><col style="width:5%"><col style="width:12.5%"></colgroup>';
-    const h=`<table class="bd-tvtab fixa">${cg}<thead><tr><th>Nº</th><th class="l">Motorista</th><th class="l">Cliente</th><th class="l">Representante</th><th>Placa</th><th>Chegada</th><th>Agenda</th><th>Tipo</th>${ETAPAS.map(([,n])=>`<th>${n}</th>`).join('')}<th class="l">Veículo</th><th class="l">Motivo da demora</th></tr></thead><tbody>${rows.map(linha).join('')}</tbody></table><p class="bd-tvmais" hidden></p>`;
+    const cg='<colgroup><col style="width:3%"><col style="width:10%"><col style="width:9%"><col style="width:8.5%"><col style="width:5.5%"><col style="width:7%"><col style="width:5%"><col style="width:6.5%"><col style="width:7%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:5%"><col style="width:9.5%"></colgroup>';
+    const h=`<table class="bd-tvtab fixa">${cg}<thead><tr><th>Nº</th><th class="l">Motorista</th><th class="l">Cliente</th><th>Carga</th><th class="l">Representante</th><th>Placa</th><th>Chegada</th><th>Agenda</th><th>Tipo</th>${ETAPAS.map(([,n])=>`<th>${n}</th>`).join('')}<th class="l">Veículo</th><th class="l">Motivo da demora</th></tr></thead><tbody>${rows.map(linha).join('')}</tbody></table><p class="bd-tvmais" hidden></p>`;
     return {k,h,f:lg('#c9ecd6','Finalizado')+lg('#e64640','Etapa pendente (tempo esperando)')+lg('#8f1d19','Atrasado: passou do tempo combinado')+lg('#d5dadd','Desistente')+lg('#efe7fb','Veio antes do dia agendado')}; }
   function tvAgend(){ if(!B.lido.ag) return {k:'',h:'<p class="bd-tvvz">Carregando os agendamentos…</p>',f:''};
     const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], vs=vivos(B.ent), agora=new Date();
@@ -547,13 +560,16 @@
   function focCargas(peds){ const ps=(peds||[]).map(nPed).filter(Boolean), C=(B.ger&&B.ger.cargas)||{}; if(!ps.length) return [];
     /* 02/12: a mesma carga (nº) nas duas empresas vem em C[nº].outras (robô de 02/12) */
     return Object.keys(C).flatMap(k=>[C[k]].concat(C[k].outras||[]).map(c=>({num:k.replace(/\D/g,''),c}))).filter(o=>(o.c.peds||[]).some(p=>ps.includes(nPed(p.n))))
-      .map(o=>({num:o.num,emp:o.c.emp||'',peds:(o.c.peds||[]).map(p=>nPed(p.n)),naoEnc:!!o.c.naoEnc,sit:o.c.sit||'',fat:o.c.fat||'',faturada:/fatur/i.test(o.c.fat||'')&&!/n[ãa]o|parcial/i.test(o.c.fat||'')})); }
+      .map(o=>({num:o.num,c:o.c,emp:o.c.emp||'',peds:(o.c.peds||[]).map(p=>nPed(p.n)),naoEnc:!!o.c.naoEnc,sit:o.c.sit||'',fat:o.c.fat||'',faturada:/fatur/i.test(o.c.fat||'')&&!/n[ãa]o|parcial/i.test(o.c.fat||'')})); }
   const empCurta=e=>{ const t=String(e||''); return /fixcol/i.test(t)?'Fixcol':/colafix/i.test(t)?'Colafix':t.replace(/^Empresa\s*\d+\s*-\s*/i,''); };
   const fcLbl=(o,todas)=>o.num+((todas||[]).filter(x=>x.num===o.num).length>1||(B.ger&&((B.ger.cargas||{})[o.num]||{}).outras&&((B.ger.cargas||{})[o.num].outras||[]).length)?' ('+empCurta(o.emp)+')':'');
   /* 02/12/2026 ("um atalho no diário de bordo para a carga"): a carga do caminhão pelo agendamento ligado, pelo pedido ou pela carga do Focco */
   function cargaDaEnt(e){ try{ const ags=(e.agIds||[]).map(agDe).filter(Boolean).concat(agsLocal(e.peds||[])); const a=ags.find(x=>x.carga)||ags[0];
-      if(a) return {k:'ag',id:a._id,num:a.carga||'',t:a.carga?'carga '+a.carga:'agendamento do pedido '+pedsDe(a).join(', ')};
-      const f=focCargas(e.peds||[]).filter(o=>!o.naoEnc); if(f.length) return {k:'foc',num:f[0].num,t:'carga '+fcLbl(f[0],f)+' (Do Focco)'};
+      if(a){ const xs=a.carga?B.ag.filter(x=>x.carga===a.carga&&x.status!=='cancelado'&&x.status!=='devolvido'):[a];
+        return {k:'ag',id:a._id,num:a.carga||'',t:a.carga?'carga '+a.carga:'agendamento do pedido '+pedsDe(a).join(', '),cli:[...new Set(xs.map(x=>x.cliente).filter(Boolean))].join(' / '),
+          it:()=>xs.flatMap(x=>(x.itens||[]).map(i=>({ped:pedsDe(x).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||''})))}; }
+      const f=focCargas(e.peds||[]).filter(o=>!o.naoEnc); if(f.length){ const f0=f[0]; return {k:'foc',num:f0.num,t:'carga '+fcLbl(f0,f)+' (Do Focco)',emp:f0.emp,cli:[...new Set((f0.c.peds||[]).map(p=>p.cli).filter(Boolean))].join(' / '),
+          it:()=>(f0.c.peds||[]).flatMap(p=>(p.it||[]).map(i=>({ped:p.n,c:i.c||'',d:i.d||'',q:Math.max(0,(+i.q||0)-(+i.ca||0)),at:+i.at||0,un:i.um||''})))}; }
       if(e.carga) return {k:'foc',num:String(e.carga).replace(/\D/g,''),t:'carga '+e.carga}; }catch(er){} return null; }
   const hmB=iso=>{ try{ const d=new Date(iso); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }catch(e){ return ''; } };
   /* 02/12/2026 ("o que ele faz quando o agendamento tem duas cargas, tem como ele considerar"): a solicitação olha pedido por pedido.
@@ -921,6 +937,8 @@
     if(a==='bd-filt'){ B.filt=v; P.render(); return; }
     if(a==='bd-dia'){ const n=+v; B.dia=n===0?B.diaLive:addD(B.dia,n); if(B.dia>B.diaLive) B.dia=B.diaLive; if(B.dia!==B.diaLive) lerOutro(B.dia); else B.outro=null; P.render(); return; }
     if(a==='bd-csv') return csvDia();
+    if(a==='bd-tvit'){ B.tv.itens={id:v,em:Date.now()}; B.tv.fixo=Date.now(); P.render(); return; }
+    if(a==='bd-tvitx'){ B.tv.itens=null; P.render(); return; }
     if(a==='bd-tvcong'){ B.tv.cong=!B.tv.cong; B.tv.troca=Date.now(); try{ if(B.tv.cong) localStorage.setItem('bdTvCong',B.tv.aba); else localStorage.removeItem('bdTvCong'); }catch(er){} P.render(); return; }
     if(a==='bd-tvaba'){ B.tv.aba=v; B.tv.troca=Date.now(); B.tv.fixo=Date.now(); if(B.tv.cong){ try{ localStorage.setItem('bdTvCong',v); }catch(er){} } P.render(); return; }
     if(a==='bd-tvcheia'){ B.tv.cheia=true; try{ document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().then(()=>P.render()).catch(()=>{}); }catch(e){} P.render(); return; }
@@ -978,7 +996,7 @@
     if(a==='bd-rcsv'){ const R=B.rel.d; if(!R) return; baixar('diario-de-bordo-'+B.rel.mes+'.csv',[['Dia','Ordem','Motorista','Cliente','Representante','Pedidos','Placa','Veículo','Chegada','Agenda','Tipo','Mix','Faturado','Carregado','Finalizado','No pátio (min)','Desistente','Motivo','Observação','Motivo da demora','Obs. da demora']].concat(ordena(R.ent).sort((a,b)=>String(a.dia).localeCompare(String(b.dia))).map(e=>[br(e.dia),e.ord,e.mot,e.cli,e.repNome,(e.peds||[]).join(' '),e.placa,veicN(e.veic),hm(e.cheg),agTxt(e),e.tipo==='pit'?'PIT':'Carrega'].concat(ETAPAS.map(([k])=>hm((e.et||{})[k]))).concat([patioMin(e),e.des?hm(e.des.em):'',e.des?e.des.motivo:'',e.obs||'',(e.dem||{}).motivo||'',(e.dem||{}).obs||''])))); return; } });
   /* TV: troca de aba sozinha (tocar numa aba segura ela por 2 min) */
   setInterval(()=>{ if(MTV()) return; if(S.view!=='bordotv'){ if(document.body.classList.contains('bd-tvon')) document.body.classList.remove('bd-tvon'); B.tv.cheia=false; return; }
-    const ag=Date.now(); if(B.tv.cong||ag-B.tv.fixo<120000) return; if(ag-B.tv.troca>=segTV()*1000){ B.tv.aba=B.tv.aba==='diario'?'agend':'diario'; B.tv.troca=ag; P.render(); } },1000);
+    const ag=Date.now(); if(B.tv.itens&&ag-B.tv.itens.em>60000){ B.tv.itens=null; P.render(); } if(B.tv.itens||B.tv.cong||ag-B.tv.fixo<120000) return; if(ag-B.tv.troca>=segTV()*1000){ B.tv.aba=B.tv.aba==='diario'?'agend':'diario'; B.tv.troca=ag; P.render(); } },1000);
   /* 27/11/2026: o navegador só deixa ocupar a tela toda depois de um clique: na TV sozinha, o primeiro clique em qualquer lugar já põe em tela cheia */
   document.addEventListener('click',ev=>{ try{ if((S.view!=='bordotv'&&!MTV())||document.fullscreenElement||!document.body.classList.contains('bd-tvon')) return; if(ev.target.closest&&ev.target.closest('[data-act="bd-tvcheia"]')) return;
     document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().then(()=>P.render()).catch(()=>{}); }catch(e){} },true);
@@ -1214,5 +1232,23 @@
   .bd-cgl{display:block;font-size:12px;font-weight:700;margin-top:2px;text-align:left;padding:0}
 
   .bd-tvcg{display:block;font-size:.72em;font-weight:700;color:#1f5f99;line-height:1.1}.bd-tvcong{margin-left:.8em;font:inherit;font-size:.95em;font-weight:700;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;padding:.15em .8em;cursor:pointer}.bd-tvcong.on{background:#163c52;color:#fff;border-color:#163c52}
+
+  .bd-tvtab td.cg{padding:0 .2em}.bd-tvcgb{font:inherit;font-size:.85em;font-weight:800;color:#1f5f99;background:#e8f0f8;border:1px solid #b9cfe4;border-radius:.35em;padding:.1em .35em;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
+  .bd-tvit{position:fixed;inset:0;background:rgba(10,25,35,.55);display:flex;align-items:center;justify-content:center;z-index:50;font-size:1.25vw}
+  .bd-tvitb{background:#fff;color:#1d2b33;border-radius:.8em;width:min(92vw,1400px);max-height:88vh;overflow:auto;padding:1em 1.3em;box-shadow:0 1em 3em rgba(0,0,0,.35)}
+  .bd-tvith{display:flex;justify-content:space-between;align-items:flex-start;gap:1em;margin-bottom:.6em}.bd-tvith b{font-size:1.6em;display:block}.bd-tvith span{color:#5d6e77}
+  .bd-tvitc{font:inherit;font-weight:700;border:1px solid #c8d2d8;background:#fff;border-radius:.5em;padding:.3em .8em;cursor:pointer}
+  .bd-tvitt{width:100%;border-collapse:collapse}.bd-tvitt th{background:#163c52;color:#fff;font-size:.8em;padding:.45em .6em}.bd-tvitt td{border-bottom:1px solid #dde4e8;padding:.4em .6em;text-align:center}.bd-tvitt .l{text-align:left}.bd-tvitt .b{font-weight:800}
+  .bd-tvitn{color:#7a8a93;font-size:.8em;margin:.6em 0 0}
+
+  .bd-tvtab.fixa td.atr,.bd-tvtab.fixa td.pend{font-size:.82em;text-overflow:clip;padding-left:.15em;padding-right:.15em;letter-spacing:-.01em}
+
+  .bd-tvitb{padding:0!important;overflow:hidden auto}.bd-tvith{background:#163c52;color:#fff;padding:.9em 1.3em;margin:0!important}.bd-tvith span{color:#c9d8e1!important;display:block}.bd-tvith b{font-size:2.1em!important;letter-spacing:.02em;line-height:1.1}
+  .bd-tvitk{font-size:.75em;font-weight:700;text-transform:none;color:#9fc3d8!important}.bd-tvitc{background:transparent!important;color:#fff;border-color:rgba(255,255,255,.5)!important}
+  .bd-tvchips{display:flex;gap:.7em;flex-wrap:wrap;padding:1em 1.3em .4em}.bd-tvchip{background:#f2f5f7;border-radius:.6em;padding:.5em 1em;min-width:6.5em}.bd-tvchip b{display:block;font-size:1.9em;line-height:1.05;color:#163c52}.bd-tvchip span{color:#5d6e77;font-weight:600}
+  .bd-tvchip.pal{background:#163c52}.bd-tvchip.pal b,.bd-tvchip.pal span{color:#fff}.bd-tvchip.sc{background:#e8f0f8}.bd-tvchip.sc b{color:#1f5f99}
+  .bd-tvitw{margin:.2em 1.3em 0;color:#8a5a12;font-weight:600;font-size:.85em}
+  .bd-tvitt{margin:.6em 1.3em 0;width:calc(100% - 2.6em)!important}.bd-tvitt tbody tr:nth-child(even){background:#f7f9fa}.bd-tvitt td.cd{color:#163c52}.bd-tvitt td small{color:#5d6e77;font-weight:600}.bd-tvitt td.ps{color:#5d6e77}
+  .bd-tvitn{padding:0 1.3em 1em}
 </style>`);
 })();

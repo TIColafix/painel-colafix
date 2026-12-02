@@ -31,8 +31,8 @@ service cloud.firestore {
 
     // Tudo o que é operacional (ordens, entregas, paradas, ranchos, almox, premix, chamados, config...)
     match /{col}/{id} {
-      allow read: if le() && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha']);
-      allow write: if grava() && !bloq(col) && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha'])
+      allow read: if le() && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog']);
+      allow write: if grava() && !bloq(col) && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog'])
         && !(col == 'config' && id == 'geral'); // config/geral tem regra própria (logo abaixo)
     }
 
@@ -50,6 +50,16 @@ service cloud.firestore {
 
     // Erros de programa (16/11/2026): o aparelho de quem está logado registra o erro (só criar, campos limitados);
     // só a dona lê e apaga (Ajustes › Erros do painel).
+    // 02/12/2026 (LGPD): registro de quem abriu dados do RH (ficha de funcionário, ficha de candidato, arquivo de atestado).
+    // Quem tem o RH só CRIA o próprio registro (não lê, não muda, não apaga); só a dona lê e apaga os vencidos.
+    match /rhlog/{id} {
+      allow create: if rhOk() && request.resource.data.keys().hasOnly(['em', 'uid', 'nome', 'tipo', 'alvo', 'alvoNome', 'tela'])
+        && request.resource.data.uid == request.auth.uid
+        && request.resource.data.tipo in ['func', 'ficha', 'atest', 'cpf', 'export']
+        && request.resource.data.alvo is string && request.resource.data.alvo.size() <= 80
+        && request.resource.data.get('alvoNome', '') is string && request.resource.data.get('alvoNome', '').size() <= 80;
+      allow read, delete: if dono();
+    }
     match /erros/{id} {
       allow create: if liberado() && request.resource.data.keys().hasOnly(['em', 'msg', 'onde', 'pilha', 'tela', 'uid', 'perfil', 'endereco', 'aparelho'])
         && request.resource.data.uid == request.auth.uid
@@ -70,8 +80,8 @@ service cloud.firestore {
       allow delete: if dono();
     }
     match /{col}/{id}/{resto=**} {
-      allow read: if le() && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha']);
-      allow write: if grava() && !bloq(col) && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha'])
+      allow read: if le() && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog']);
+      allow write: if grava() && !bloq(col) && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog'])
         && !(col == 'config' && id == 'geral'); // o ** também pega o próprio documento (config/geral não tem subcoleções)
     }
 
@@ -86,8 +96,13 @@ service cloud.firestore {
     }
 
     // Crachás dos funcionários (QR = só um código). O tablet da parede lê; só a dona do painel cria, desativa ou troca o código.
+    // 02/12/2026 (LGPD/segurança): o código do crachá é o que entra no tablet; quem lê os códigos consegue imprimir um QR igual.
+    // Antes qualquer login liberado lia (inclusive TVs, faturamento, comercial, portaria, RH). Agora só a dona e quem usa
+    // crachá no trabalho (tablet, posto, linha, produção, manutenção, gestor, almoxarifado).
+    function crOk() { return dono() || (liberado() && (acs().get('mods', []).hasAny(['tablet', 'tabprod', 'paradas', 'producao', 'manut', 'gestor', 'almox', 'premix', 'almoxcel', 'monitor', 'inicio', 'silos', 'analise', 'ajustes'])
+      || acs().get('extras', []).hasAny(['tablet', 'tabprod', 'paradas', 'producao', 'manut', 'gestor', 'almox', 'premix', 'almoxcel', 'monitor']))); }
     match /crachas/{id} {
-      allow read: if le();
+      allow read: if crOk();
       allow write: if dono();
     }
 

@@ -17,8 +17,8 @@ const H=require('./harness'); const {seedManut}=require('./manut-seed'); const r
  await p.click('[data-tp="acao"][data-v="unif"]'); await H.dorme(1200);
  ok('Abre a tela Uniformes do RH com o formulário', await p.evaluate(()=>__T.S().view==='rhunif'&&!!document.getElementById('rhu-pn')));
  ok('Sem e-mails guardados: o campo "E-mails do RH" já vem aberto', !!(await p.$('#rhu-mp')));
- await p.fill('#rhu-mp','stefani@colafix.com; departamentopessoal@colafix.com'); await p.fill('#rhu-mc','marcelo@colafix.com'); await p.click('[data-act="rhu-cfgok"]'); await H.dorme(700);
- const cfg=(await srv())['rh/config']; ok('Guarda os e-mails do RH em rh/config.unifEmail', cfg&&cfg.unifEmail&&cfg.unifEmail.para==='stefani@colafix.com; departamentopessoal@colafix.com'&&cfg.unifEmail.cc==='marcelo@colafix.com', JSON.stringify(cfg&&cfg.unifEmail));
+ await p.fill('#rhu-mp','rh1@empresa-teste.com.br; dp@empresa-teste.com.br'); await p.fill('#rhu-mc','gestor@empresa-teste.com.br'); await p.click('[data-act="rhu-cfgok"]'); await H.dorme(700);
+ const cfg=(await srv())['rh/config']; ok('Guarda os e-mails do RH em rh/config.unifEmail', cfg&&cfg.unifEmail&&cfg.unifEmail.para==='rh1@empresa-teste.com.br; dp@empresa-teste.com.br'&&cfg.unifEmail.cc==='gestor@empresa-teste.com.br', JSON.stringify(cfg&&cfg.unifEmail));
  await p.fill('#rhu-pn','carlos roc'); await H.dorme(300);
  const sug=await p.$$eval('[data-act="rhu-pick"]',bs=>bs.map(b=>b.innerText));
  ok('Busca a pessoa no cadastro do RH enquanto digita', sug.length===1&&/Carlos Rochan/.test(sug[0])&&/Manutenção/.test(sug[0]), JSON.stringify(sug));
@@ -34,7 +34,7 @@ const H=require('./harness'); const {seedManut}=require('./manut-seed'); const r
  ok('Grava a entrega para o RH (pessoa, setor, período, itens, nº da solicitação, quem entregou, para conferir)', us.length===1&&u.nome==='Carlos Rochan da Silva'&&u.fid==='f1'&&u.setor==='Manutenção'&&u.per==='Manhã'&&u.itens.length===1&&u.itens[0].t==='Camiseta'&&u.itens[0].tam==='GG'&&u.itens[0].qtd===1&&u.sol==='10102'&&u.st==='novo'&&!!u.porNome&&!!u.emailEm, JSON.stringify(us));
  const mail=await p.evaluate(()=>window.__rhuUltimoMail||'');
  const dec=decodeURIComponent(mail);
- ok('Abre o e-mail no Outlook na internet: para, cópia, assunto e o mesmo texto', /^https:\/\/outlook\.office\.com\/mail\/deeplink\/compose\?/.test(mail)&&dec.includes('to=stefani@colafix.com;departamentopessoal@colafix.com')&&dec.includes('cc=marcelo@colafix.com')&&dec.includes('subject=Entrega de uniforme - Carlos Rochan da Silva - '+hjBr)&&dec.includes(esp), mail.slice(0,300));
+ ok('Abre o e-mail no Outlook na internet: para, cópia, assunto e o mesmo texto', /^https:\/\/outlook\.office\.com\/mail\/deeplink\/compose\?/.test(mail)&&dec.includes('to=rh1@empresa-teste.com.br;dp@empresa-teste.com.br')&&dec.includes('cc=gestor@empresa-teste.com.br')&&dec.includes('subject=Entrega de uniforme - Carlos Rochan da Silva - '+hjBr)&&dec.includes(esp), mail.slice(0,300));
  let s=await view(); ok('Lista "Para lançar (1)" com a entrega', /Para lançar \(1\)/.test(s)&&/Carlos Rochan da Silva/.test(s)&&/Camiseta GG - 1 un/.test(s)&&/Falta lançar na ficha/.test(s), s.slice(0,400).replace(/\n/g,' | '));
  /* nome fora do cadastro (terceiro) + validação */
  await p.click('[data-act="rhu-novo"]'); await H.dorme(500); await p.click('[data-act="rhu-ok"][data-v="so"]'); await H.dorme(300);

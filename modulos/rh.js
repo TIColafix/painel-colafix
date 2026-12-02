@@ -1933,6 +1933,8 @@ const topo=(t,s,acoes,ey)=>`<div class="head"><div><div class="eyebrow">${ey||('
     /* 31/10: gerador de comunicados (modulos/rh-comunicados.js) */
     rhcom:{nome:'Comunicados',mob:'Comunicados',render:()=>window.RHCom?window.RHCom.render({P,esc,eu,topo,func:()=>ativos()}):'<section class="card">Carregando…</section>'},
     rhrelmes:{nome:'Relatório do mês',mob:'Relatório',render:()=>{ R.agv='rel'; return vAgenda(); }},
+    /* 02/12/2026 (LGPD): prazo de guarda, pedido do titular e registro de acesso (modulos/rh-lgpd.js) */
+    rhlgpd:{nome:'Privacidade (LGPD)',mob:'LGPD',render:()=>window.RHLgpd?window.RHLgpd.render({P,esc,topo}):'<section class="card">Carregando…</section>'},
     rhfech:{nome:'Fechamento da folha',mob:'Fechamento',render:vFechTela},
     rhind:{nome:'Indicadores',mob:'Indicadores',render:()=>{ R.agv='ind'; return vAgenda(); }},
     rhpont:{nome:'Pontualidade',mob:'Pontualidade',render:()=>window.RHAlmoco?window.RHAlmoco.render(Object.assign(almCtx(),{fixo:'pont'})):'<section class="card">Carregando…</section>'},
@@ -2408,6 +2410,11 @@ const topo=(t,s,acoes,ey)=>`<div class="head"><div><div class="eyebrow">${ey||('
   try{ document.head.insertAdjacentHTML('beforeend','<style id="rh-pro-css">.rh-icf{vertical-align:-3px;margin-right:2px}.alm-top{background:transparent!important;box-shadow:none!important;border:0!important;padding:0 0 4px!important}.alm-top h2{font-size:30px!important;line-height:36px!important;font-weight:700!important;margin:0!important}</style>'); }catch(e){}
   document.addEventListener('change',ev=>{ const t=ev.target; if(t&&t.dataset&&t.dataset.rhFfne&&R.ff){ R.ff.naoUsaEpi=t.checked; const b=document.querySelector('.rh-ffi'); if(b) b.classList.toggle('rh-ffi-ne',t.checked); } });
   try{ document.head.insertAdjacentHTML('beforeend','<style id="rh-ne-css">.rh-noepi{display:flex;align-items:center;gap:8px;flex-wrap:wrap;margin-top:12px;padding:10px 12px;border-radius:10px;background:var(--surface-2);border:1px solid var(--line)}.rh-noepi input{width:20px;height:20px}.rh-ffi-ne>div:first-child{opacity:.45}</style>'); }catch(e){}
+  /* 02/12/2026 (LGPD): registra quem abriu a ficha de um funcionário ou de um candidato (RHLgpd.viu → rhlog, só a dona lê) */
+  Object.keys(TELAS).forEach(k=>{ const r0=TELAS[k].render; TELAS[k].render=function(){ const h=r0.apply(this,arguments); try{ if(window.RHLgpd){
+        const fid=R.pess||(R.f&&R.f._id)||(P.S.view==='rhfunc'&&R.fview==='lista'?R.fusel:null), f=fid&&(R.func||[]).find(x=>x._id===fid);
+        if(f) window.RHLgpd.viu(P,{tipo:'func',alvo:f._id,alvoNome:f.nome||'',tela:k});
+        if(R.fcv){ const fc=(R.fcand||[]).find(x=>x._id===R.fcv); window.RHLgpd.viu(P,{tipo:'ficha',alvo:R.fcv,alvoNome:(fc&&fc.nome)||'',tela:k}); } } }catch(e){} return h; }; });
   P.registrarModulo({ id:'rh', nome:'RH', ic:'equipe', telas:TELAS, iniciar });
   P.registrarPerfil('rh',{ nome:'RH (funcionários, fichas, documentos, terceirizados)', mods:['rh'], soVer:true, pos:2, desc:'Só o módulo RH: funcionários, fichas de EPI e uniforme do mês, documentos e contratos, funções e EPIs e terceirizados. Não vê nem muda nada da fábrica.' });
   /* quem só tem o RH vê as telas do RH na barra lateral (como no exemplo), no lugar da lista de módulos */

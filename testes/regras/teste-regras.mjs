@@ -73,4 +73,24 @@ await ok('NÃO envia já como registrado', assertFails(anon.doc('rhatestrec/a-ab
 await ok('operador NÃO lê os atestados enviados', assertFails(op.doc('rhatestrec/a-abcdefgh12').get()));
 await ok('RH lê e registra', assertSucceeds(rh.doc('rhatestrec/a-abcdefgh12').update({st:'registrado'})));
 await ok('RH apaga a foto', assertSucceeds(rh.doc('rhatestarq/a-abcdefgh12-0').delete()));
+// 02/12/2026 · LGPD: crachás só para quem usa crachá; registro de acesso do RH
+await env.withSecurityRulesDisabled(async c => { const d=c.firestore(); await d.doc('crachas/ABC123').set({codigo:'ABC123',nome:'Fulano',ativo:true});
+  await d.doc('acessos/fat').set({perfil:'faturamento',mods:['bordo','agend'],ativo:true}); await d.doc('acessos/tab').set({perfil:'posto',mods:['tablet'],ativo:true}); });
+const fat=db('fat'), tab=db('tab');
+await ok('tablet (posto) lê crachás', assertSucceeds(tab.doc('crachas/ABC123').get()));
+await ok('operador da produção lê crachás', assertSucceeds(op.collection('crachas').get()));
+await ok('faturamento NÃO lê crachás', assertFails(fat.doc('crachas/ABC123').get()));
+await ok('TV NÃO lê crachás', assertFails(tv.collection('crachas').get()));
+await ok('RH NÃO lê crachás', assertFails(rh.doc('crachas/ABC123').get()));
+await ok('operador NÃO grava crachá', assertFails(op.doc('crachas/ABC123').update({ativo:false})));
+const lg={em:'x',uid:'rh',nome:'RH',tipo:'func',alvo:'f1',alvoNome:'Ana',tela:'rhfunc'};
+await ok('RH registra que abriu ficha', assertSucceeds(rh.collection('rhlog').add(lg)));
+await ok('RH NÃO registra em nome de outro', assertFails(rh.collection('rhlog').add(Object.assign({},lg,{uid:'outro'}))));
+await ok('RH NÃO lê o registro', assertFails(rh.collection('rhlog').get()));
+await ok('operador NÃO registra nem lê (não tem RH)', assertFails(op.collection('rhlog').add(Object.assign({},lg,{uid:'op'}))));
+await ok('operador NÃO lê o registro pela regra geral', assertFails(op.collection('rhlog').get()));
+await ok('dona lê o registro', assertSucceeds(dona.collection('rhlog').get()));
+await ok('RH NÃO muda um registro', assertFails((async()=>{ const r=await rh.collection('rhlog').add(Object.assign({},lg,{alvo:'f2'})); await rh.doc('rhlog/'+r.id).update({alvo:'zz'}); })()));
+await ok('RH grava prazos em rh/dados/lgpd', assertSucceeds(rh.doc('rh/dados/lgpd').set({prazos:{fichaNaoUsadaDias:180}})));
+await ok('operador NÃO grava prazos', assertFails(op.doc('rh/dados/lgpd').set({prazos:{fichaNaoUsadaDias:1}})));
 console.log(n,'passou',f,'falhou'); await env.cleanup(); process.exit(f?1:0);

@@ -42,3 +42,20 @@ Revisão de 16/11/2026. O que já está no código, o que **só a administradora
 - **Ganchos no lugar dos embrulhos**: o código novo usa `depoisDoRender(fn)` (ou `Painel.depoisDoRender` nos módulos) em vez de embrulhar o `render`. Os 38 embrulhos antigos continuam e podem ser trocados aos poucos, módulo a módulo.
 - **711 `catch` vazios**: o registro de erros pega o que escapa; os `catch` podem ganhar um `PainelErro(e,'onde')` aos poucos, quando cada parte for mexida.
 - **Arquivos grandes** (`modulos/rh.js` tem 548 KB): dividir quando o RH for revisado.
+
+
+## Revisão LGPD de 02/12/2026
+
+| Assunto | O que mudou | Onde |
+|---|---|---|
+| Crachás | O código do crachá (o que o tablet lê) só é lido pela dona e por quem usa crachá no trabalho (tablet, posto, linha, produção, manutenção, gestor, almoxarifado). TVs, faturamento, comercial, portaria e RH não leem mais. | `firestore.rules` (`crOk`) |
+| Prazo de guarda | O painel apaga sozinho, uma vez por dia: ficha de candidato não contratado (180 dias), cópia da ficha de quem foi admitido (90), link vencido e não usado (30 dias depois de vencer), envio de atestado pelo link já registrado ou recusado (90), registro de acesso (365). O RH muda os prazos em **RH › Privacidade (LGPD)**. Documentos trabalhistas do cadastro não entram. | `modulos/rh-lgpd.js`, `rh/dados/lgpd` |
+| Registro de acesso | Fica gravado quem abriu a ficha de um funcionário, a ficha de um candidato, o arquivo de um atestado, buscou um CPF ou baixou os dados de alguém. Quem tem RH só cria o próprio registro; só a dona lê. | `rhlog` (regras), `modulos/rh-lgpd.js`, `modulos/rh.js`, `modulos/rh-atestados.js` |
+| Pedido do titular | Em **RH › Privacidade (LGPD)**: busca por CPF em funcionários, terceirizados, fichas de candidato e atestados pelo link, e baixa um arquivo com os dados para entregar à pessoa. | `modulos/rh-lgpd.js` |
+| TV dos motoristas | Já mostrava só o primeiro nome (conferido). | `modulos/bordo.js` |
+| Verificação automática | Recolocada: `.github/workflows/verifica.yml` (sintaxe + regras no emulador). | `.github/workflows/verifica.yml` |
+| Dados de teste | E-mails reais de funcionários nos testes trocados por endereços inventados. | `testes/teste-rhunif.js` |
+
+**Para valer, a dona precisa publicar as regras novas** (Firebase › Firestore Database › Regras › colar o `firestore.rules` › Publicar).
+
+**Fica com a empresa:** aviso de privacidade (funcionários, candidatos, motoristas, representantes), encarregado, registro das operações e base legal, plano de incidente (comunicar ANPD e titulares em até 3 dias úteis, Resolução CD/ANPD nº 15/2024), validar os prazos com o jurídico/contador, limpar o histórico do GitHub e deixar o repositório privado.

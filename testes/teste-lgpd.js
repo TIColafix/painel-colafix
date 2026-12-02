@@ -1,0 +1,52 @@
+/* 02/12/2026 · LGPD: prazo de guarda (apaga vencidos), registro de quem abriu dados do RH, busca por CPF e arquivo do titular. Dados inventados. */
+const H=require('./harness'); const {seedManut}=require('./manut-seed'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!!c}); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+(async()=>{ const {d}=seedManut(); const D=d.docs, ag=Date.now(), iso=dd=>new Date(ag-dd*864e5).toISOString();
+ d.users['rh@painel-colafix.app']={uid:'uRH',pass:'rh1234',nome:'Paula RH'}; D['perfis/uRH']={nome:'Paula RH',usuario:'rh'}; D['acessos/uRH']={perfil:'rh',mods:['rh'],locais:[],ativo:true};
+ D['rh/dados/funcionarios/f1']={nome:'ANA TESTE SOUZA',cpf:'52998224725',status:'Ativo',tipo:'CLT',setor:'Linha 1',funcao:'Operador',admissao:'2024-03-10',empresa:'COLAFIX'};
+ // fichas de candidato: velha não usada (apaga), nova não usada (fica), usada velha (apaga), usada nova (fica)
+ D['rh/dados/fichascand/aaaaaaaaaaaaaaaaaaaa']={nome:'CANDIDATO VELHO',cpf:'11144477735',em:iso(200),fotos:1};
+ D['rh/dados/fichascandarq/aaaaaaaaaaaaaaaaaaaa-0']={c:'aaaaaaaaaaaaaaaaaaaa',n:0,nome:'RG',tipo:'image/jpeg',d:'xx',em:iso(200)};
+ D['rh/dados/convites/aaaaaaaaaaaaaaaaaaaa']={nome:'CANDIDATO VELHO',ateMs:ag-190*864e5,usado:false};
+ D['rh/dados/fichascand/bbbbbbbbbbbbbbbbbbbb']={nome:'CANDIDATO NOVO',cpf:'39053344705',em:iso(10)};
+ D['rh/dados/fichascand/cccccccccccccccccccc']={nome:'ADMITIDO VELHO',cpf:'60759545077',em:iso(150),usada:true,usadaEm:iso(120)};
+ D['rh/dados/fichascand/dddddddddddddddddddd']={nome:'ADMITIDO NOVO',cpf:'74682489070',em:iso(40),usada:true,usadaEm:iso(30)};
+ D['rh/dados/convites/eeeeeeeeeeeeeeeeeeee']={nome:'LINK VENCIDO',ateMs:ag-60*864e5,usado:false};
+ D['rh/dados/convites/ffffffffffffffffffff']={nome:'LINK VALE',ateMs:ag+5*864e5,usado:false};
+ D['rhatestrec/a-velho0001']={cpf:'52998224725',nome:'ANA TESTE SOUZA',tipo:'atestado',st:'registrado',regEm:iso(100),n:1};
+ D['rhatestrec/a-novo00001']={cpf:'52998224725',nome:'ANA TESTE SOUZA',tipo:'atestado',st:'registrado',regEm:iso(5),n:1};
+ D['rhatestrec/a-pendente1']={cpf:'52998224725',nome:'ANA TESTE SOUZA',tipo:'atestado',st:'novo',em:iso(120),n:1};
+ const B=await H.abrir({viewport:{width:1366,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('dialog',x=>x.accept());
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'rh','rh1234'); await H.dorme(3000);
+ const srv=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs);
+ await p.evaluate(()=>__T.go('rhlgpd')); await H.dorme(1500);
+ let t=await p.evaluate(()=>document.getElementById('view').innerText.replace(/\s+/g,' '));
+ ok('RH tem a tela Privacidade (LGPD) com prazos e pedido do titular', /Privacidade \(LGPD\)/.test(t)&&/Prazo de guarda/.test(t)&&/Pedido de um titular/.test(t), t.slice(0,300));
+ ok('RH (não dona) não vê a lista de quem abriu', !/Quem abriu dados do RH/.test(t));
+ await p.click('[data-act="lg-limpa"]'); await H.dorme(2500); let s=await srv();
+ ok('Apaga ficha não usada vencida, com foto e convite', !s['rh/dados/fichascand/aaaaaaaaaaaaaaaaaaaa']&&!s['rh/dados/fichascandarq/aaaaaaaaaaaaaaaaaaaa-0']&&!s['rh/dados/convites/aaaaaaaaaaaaaaaaaaaa']);
+ ok('Mantém ficha nova e ficha admitida recente', !!s['rh/dados/fichascand/bbbbbbbbbbbbbbbbbbbb']&&!!s['rh/dados/fichascand/dddddddddddddddddddd']);
+ ok('Apaga cópia da ficha admitida vencida', !s['rh/dados/fichascand/cccccccccccccccccccc']);
+ ok('Apaga link vencido há mais de 30 dias e mantém o válido', !s['rh/dados/convites/eeeeeeeeeeeeeeeeeeee']&&!!s['rh/dados/convites/ffffffffffffffffffff']);
+ ok('Atestado pelo link: apaga registrado vencido, mantém recente e pendente', !s['rhatestrec/a-velho0001']&&!!s['rhatestrec/a-novo00001']&&!!s['rhatestrec/a-pendente1']);
+ ok('Guarda o resultado da limpeza', s['rh/dados/lgpd']&&s['rh/dados/lgpd'].ultRes&&s['rh/dados/lgpd'].ultRes.fichas===2&&s['rh/dados/lgpd'].ultRes.atest===1, JSON.stringify(s['rh/dados/lgpd']));
+ await p.fill('#lg-fichaNaoUsadaDias','5'); await p.click('[data-act="lg-salv"]'); await H.dorme(600); s=await srv();
+ ok('Salva prazos (mínimo 7: 5 é recusado)', !(s['rh/dados/lgpd'].prazos||{}).fichaNaoUsadaDias||s['rh/dados/lgpd'].prazos.fichaNaoUsadaDias!==5);
+ await p.fill('#lg-fichaNaoUsadaDias','120'); await p.click('[data-act="lg-salv"]'); await H.dorme(600); s=await srv();
+ ok('Prazo novo salvo', (s['rh/dados/lgpd'].prazos||{}).fichaNaoUsadaDias===120, JSON.stringify(s['rh/dados/lgpd'].prazos));
+ await p.fill('#lg-cpf','529.982.247-25'); await p.click('[data-act="lg-busca"]'); await H.dorme(1500);
+ t=await p.evaluate(()=>document.querySelector('.lg-res')?document.querySelector('.lg-res').innerText.replace(/\s+/g,' '):'');
+ ok('Busca por CPF acha o funcionário e os atestados pelo link', /Funcionários/.test(t)&&/ANA TESTE SOUZA/.test(t)&&/Atestados enviados pelo link/.test(t), t);
+ const [dl]=await Promise.all([p.waitForEvent('download',{timeout:5000}).catch(()=>null),p.click('[data-act="lg-exp"]')]);
+ let conteudo=''; if(dl){ const fs=require('fs'); const pth=await dl.path(); conteudo=pth?fs.readFileSync(pth,'utf8'):''; }
+ ok('Baixa o arquivo do titular com os dados', /529\.982\.247-25/.test(conteudo)&&/ANA TESTE SOUZA/.test(conteudo), conteudo.slice(0,200));
+ await p.evaluate(()=>__T.go('rhfunc')); await H.dorme(1500); await p.click('[data-act="rh-fusel"][data-id="f1"]').catch(()=>{}); await H.dorme(1200); s=await srv();
+ const logs=Object.entries(s).filter(([k])=>k.startsWith('rhlog/')).map(([,v])=>v);
+ ok('Registro: abriu a ficha do funcionário, buscou CPF e baixou os dados', logs.some(l=>l.tipo==='func'&&l.alvo==='f1'&&l.uid==='uRH')&&logs.some(l=>l.tipo==='cpf')&&logs.some(l=>l.tipo==='export'), JSON.stringify(logs.map(l=>l.tipo+':'+l.alvo)));
+ ok('Não repete o registro a cada redesenho', logs.filter(l=>l.tipo==='func'&&l.alvo==='f1').length===1, String(logs.filter(l=>l.tipo==='func').length));
+ ok('Sem erros no console', !er.length, er.join(' | ')); await B.browser.close();
+ // dona vê a lista
+ const srvD=s; const B2=await H.abrir({viewport:{width:1366,height:1000}}); const q=B2.page; await H.preparar(q,{users:d.users,docs:srvD}); await q.goto(H.BASE); await H.entrar(q,'iasmyn','senha123'); await H.dorme(3000);
+ await q.evaluate(()=>__T.go('rhlgpd')); await H.dorme(1800); t=await q.evaluate(()=>document.getElementById('view').innerText.replace(/\s+/g,' '));
+ ok('Dona vê quem abriu dados do RH', /Quem abriu dados do RH/.test(t)&&/Paula RH/.test(t)&&/Ficha do funcionário/.test(t), t.slice(-600));
+ await B2.browser.close();
+ const f=res.filter(r=>!r.ok).length; console.log('\n'+(res.length-f)+'/'+res.length+' passaram'); process.exit(f?1:0); })();

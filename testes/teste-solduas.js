@@ -21,4 +21,8 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const s=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs);
  ok('Confirmar guarda as duas cargas na solicitação', s['bordosol/s1'].st==='liberado'&&(s['bordosol/s1'].lib.cargas||[]).length===2&&s['bordosol/s1'].lib.dia===D1, JSON.stringify(s['bordosol/s1'].lib));
  ok('Confirmar não muda o dia de nenhuma carga', s['agendamentos/c0212202601'].data===D1&&s['agendamentos/c0212202601'].hora==='08:00'&&s['agendamentos/c0212202602'].data===D2&&s['agendamentos/c0212202602'].hora==='10:00', [s['agendamentos/c0212202601'].data,s['agendamentos/c0212202602'].data].join(' '));
+ await p.click('[data-act="bd-s-ped"][data-v="s1"]'); await H.dorme(300); await p.fill('#bd-pe-s1','500001, 500003 500009'); await p.keyboard.press('Enter'); await H.dorme(1000);
+ { const s2=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs); ok('Editar os pedidos da solicitação (Enter salva e fica no histórico)', s2['bordosol/s1'].peds.join(',')==='500001,500003,500009'&&/Pedidos alterados: 500001, 500002, 500003 → 500001, 500003, 500009/.test(JSON.stringify(s2['bordosol/s1'].hist)), s2['bordosol/s1'].peds.join(',')); }
+ await p.click('[data-act="bd-s-ped"][data-v="s1"]'); await H.dorme(300); await p.fill('#bd-pe-s1','abc'); await p.click('[data-act="bd-s-pok"][data-v="s1"]'); await H.dorme(400);
+ ok('Pedido vazio é recusado', /Digite pelo menos um número de pedido/.test(await p.evaluate(()=>document.body.innerText)));
  console.log('erros:',er); console.log(res.every(r=>r.ok)?'TODOS PASSARAM ('+res.length+')':'FALHOU ('+res.filter(r=>!r.ok).length+')'); await B.browser.close(); process.exit(0); })().catch(e=>{ console.error('ERRO',e); process.exit(1); });

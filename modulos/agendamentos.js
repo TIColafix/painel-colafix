@@ -232,7 +232,10 @@
     if(!ok){ try{ const a=document.createElement('textarea'); a.value=t; a.setAttribute('readonly',''); a.style.cssText='position:fixed;left:-9999px;top:0'; document.body.appendChild(a); a.select(); ok=document.execCommand('copy'); a.remove(); }catch(e){} }
     window.__agendCopiado=t; P.toast(ok?(ns.length+' pedido'+(ns.length>1?'s':'')+' copiado'+(ns.length>1?'s':'')+(oque?' ('+oque+')':'')+': '+(t.length>60?t.slice(0,60)+'…':t)):'Não deu para copiar automaticamente: '+t); }
   const empOpcoes=()=>[...new Set(todos().map(empK))].sort((a,b)=>a==='Sem empresa'?1:b==='Sem empresa'?-1:a.localeCompare(b,'pt-BR',{numeric:true}));
-  const diarioTxt=x=>x.diario?'Diário nº '+x.diario:'';
+  /* 02/12/2026 ("tem que aparecer o número do diário mesmo sem agendamento, só ligando pelo pedido"): sem nº digitado,
+     usa o nº do caminhão de hoje no Diário de bordo com o mesmo pedido, a mesma carga ou ligado na chegada (bordoDe) */
+  const diarioDe=x=>{ if(!x) return ''; if(x.diario) return String(x.diario); const e=bordoDe(x); return e&&e.ord?String(e.ord):''; };
+  const diarioTxt=x=>{ const d=diarioDe(x); return d?'Diário nº '+d:''; };
   /* tabela "paletes por item" de um grupo (dia, carga ou pedidos marcados) */
   function porItem(r,o){ o=o||{}; if(!r.it.length) return '';
     return `<div class="pc-rola"><table class="ag-pit"><thead><tr><th>Item</th><th class="dir">Quantidade</th><th class="dir">Por palete</th><th class="dir">Paletes</th></tr></thead><tbody>${r.it.map(i=>`<tr><td><b>${esc(i.cod)}</b> <span>${esc(i.desc||'')}</span></td><td class="dir">${fN(i.q)} ${esc(i.un)}</td><td class="dir">${i.pp>0?fN(i.pp):'<em>sem palete</em>'}</td><td class="dir"><b>${i.pal!=null?fP(i.pal):'—'}</b></td></tr>`).join('')}</tbody>
@@ -291,7 +294,7 @@
   function camposCarga(c,o){ const u=U(), sc=!!c.semCarga&&!c.carga, tl=transps(), tel=(A.cfg.tels||{})[c.transp||'']||'', vs=veics(), h=hoje();
     return `<label class="pc-campo pc-c6 ag-cg"><span>Carga do sistema</span><input id="ag-carga" type="text" value="${esc(c.carga||'')}" placeholder="${sc?'Sem carga por enquanto':'Nº da carga no Focco'}"${sc?' disabled':''}>
         <button type="button" class="ag-sc${sc?' on':''}" data-act="ag-semcarga" aria-pressed="${sc}">${sc?'✓ ':''}Sem carga por enquanto</button>${o.ehc||''}</label>
-      ${u.campo({r:'Ordem no diário de bordo',id:'ag-diario',v:c.diario||'',col:6,im:'numeric',ph:'Nº do caminhão no diário',dica:o.carga?'':'Vale para todos os pedidos da mesma carga.'})}
+      ${(()=>{ const eb=!c.diario?bordoDe(c):null; return u.campo({r:'Ordem no diário de bordo',id:'ag-diario',v:c.diario||(eb&&eb.ord?String(eb.ord):''),col:6,im:'numeric',ph:'Nº do caminhão no diário',dica:eb&&eb.ord?'Veio do Diário de bordo de hoje: caminhão nº '+eb.ord+(eb.placa?' · '+eb.placa:'')+(eb.mot?' · '+eb.mot:'')+' (pelo pedido).':o.carga?'':'Vale para todos os pedidos da mesma carga.'}); })()}
       <label class="pc-campo pc-c6"><span>Transportadora</span><select id="ag-transp"><option value="">—</option>${(c.transp&&!tl.includes(c.transp)?tl.concat([c.transp]):tl).map(t=>`<option value="${esc(t)}"${c.transp===t?' selected':''}>${esc(t)}</option>`).join('')}<option value="__nova">+ Nova transportadora…</option></select>
         <em id="ag-teltx">${telLinks(c.transp)}</em></label>
       ${u.campo({r:'Placa',id:'ag-placa',v:c.placa||'',col:3,ph:'ABC1D23'})}
@@ -303,7 +306,7 @@
         ${o.atrasado?`<label class="ag-mot"><span>A data já passou: por que vai mudar?</span><select id="ag-motivo"><option value="">Escolha o motivo</option>${MOTIVOS.map(m=>`<option>${esc(m)}</option>`).join('')}</select></label>`:o.agendado?`<label class="ag-mot op"><span>Se mudar a data (reagendar), o motivo</span><select id="ag-motivo"><option value="">Sem motivo</option>${MOTIVOS.map(m=>`<option>${esc(m)}</option>`).join('')}</select></label>`:''}</div>`; }
   function lerCarga(){ const scBt=A.jan&&A.jan.el.querySelector('[data-act="ag-semcarga"]'), sc=!!(scBt&&scBt.classList.contains('on'));
     return {carga:sc?'':val('#ag-carga'),semCarga:sc&&!val('#ag-carga'),diario:val('#ag-diario'),transp:val('#ag-transp'),placa:val('#ag-placa').toUpperCase(),veiculo:val('#ag-veic'),hora:val('#ag-hora'),data:val('#ag-data')}; }
-  function focBox(x){ const fi=x&&x.carga?focInfo(x.carga):null; if(!x||!x.carga) return '';
+  function focBox(x){ const fi=x&&x.carga?focInfo(x.carga,x):null; if(!x||!x.carga) return '';
     if(!fi) return `<div class="ag-fbx"><b>Focco</b><span>Carga ${esc(x.carga)}: não está na leitura do robô${A.robo&&A.robo.ultima?' de '+esc(hmL(A.robo.ultima)):''}.</span></div>`;
     return `<div class="ag-fbx${fi.naoEnc?' w':''}"><b>Focco · lido às ${esc(hmL(fi.lido)||'—')}</b><span>Situação: ${esc(fi.sit||'não lido')}${fi.fat?' / '+esc(fi.fat):''} · Frete: ${esc(fi.frete||'não lido')}</span><span>Cidade/UF e representante: não lido · Bloqueio de crédito, entrega prometida e NF: não lido</span>${fi.naoEnc?`<span class="ag-f">Não encontrada na última leitura (sumiu às ${esc(hmL(fi.naoEnc))}). O painel não apagou: confira no Focco.</span>`:''}</div>`; }
   function janela(x){ const u=U(); if(A.jan) A.jan.fechar(); const novo=!!(A.ed&&A.ed.novo), h=hoje(); A.ed.x=x;
@@ -350,6 +353,7 @@
     const dv=val('#ag-data'); A.jan.el.querySelectorAll('.ag-atb').forEach(b=>b.classList.toggle('on',(b.dataset.v||'')===dv));
     const dp=A.jan.el.querySelector('#ag-diap'); if(dp) dp.innerHTML=diaHtml(dv,A.ed.x); }
   function editar(id){ const x=deId(id); if(!x) return; A.ed={id}; janela(x); }
+  P.agAbrir=id=>{ if(deId(id)) editar(id); };
   const val=s=>{ const e=A.jan&&A.jan.el.querySelector(s); return e?String(e.value||'').trim():''; };
   async function salvarCfg(o){ try{ await P.db().doc('config/agendamentos').set(o,{merge:true}); Object.keys(o).forEach(k=>{ A.cfg[k]=typeof o[k]==='object'&&!Array.isArray(o[k])?Object.assign({},A.cfg[k]||{},o[k]):o[k]; }); }catch(e){ console.warn('[agend] config',e); } }
   /* campos que valem para a carga inteira (mesmo caminhão) */
@@ -466,7 +470,7 @@
       <div class="ag-cpw"><table class="ag-cpt"><thead><tr><th>Material</th><th class="dir">Agendado</th><th>Por dia</th><th class="dir">Faturado</th><th class="dir">Esperando data</th>${cs?'<th class="dir">Estoque</th><th class="dir">Sobra</th>':''}</tr></thead><tbody>${its.slice(0,8).map(lin).join('')}</tbody></table></div>
       ${its.length>8?`<p class="ag-dica">Mostrando 8 de ${its.length}. Digite mais do nome ou o código para achar o item.</p>`:''}</section>`; }
   function filtra(xs){ const ps=norm(A.q).split(/\s+/).filter(Boolean); if(!ps.length) return xs;
-    return xs.filter(x=>{ const t=norm([x.pedido,x.cliente,x.carga,x.diario,x.transp,x.placa,x.obs,empTxt(x),x.empresa&&x.empresa.nome,(x.itens||[]).map(i=>i.cod+' '+i.desc).join(' ')].join(' ')); return ps.every(p=>t.includes(p)); }); }
+    return xs.filter(x=>{ const t=norm([x.pedido,x.cliente,x.carga,diarioDe(x),x.transp,x.placa,x.obs,empTxt(x),x.empresa&&x.empresa.nome,(x.itens||[]).map(i=>i.cod+' '+i.desc).join(' ')].join(' ')); return ps.every(p=>t.includes(p)); }); }
   /* o mesmo número de pedido em outro agendamento aberto */
   function dupDe(x){ const ps=pedList(x); return A.abertos.filter(y=>y._id!==x._id&&!(x.parcial&&(x.parcial.de===y._id||x.parcial.resto===y._id))&&!(y.parcial&&(y.parcial.de===x._id||y.parcial.resto===x._id))&&pedList(y).some(p=>ps.includes(p))); }
   function linha(x,o){ o=o||{}; const ss=faltasDe(x), h=hoje(), atras=x.status==='agendado'&&x.data&&x.data<h, r=soma([x]), n=(x.itens||[]).length, dup=x.aberto?dupDe(x):[];
@@ -492,22 +496,37 @@
     return [...g.keys()].sort((a,b)=>a==='sem'?1:b==='sem'?-1:(ord(a)-ord(b))||a.localeCompare(b,'pt-BR',{numeric:true})).map(k=>({k,ys:g.get(k)})); }
   /* ---------- Focco: carga pelo número (o mesmo do campo Carga) ---------- */
   const cgN=v=>String(v||'').replace(/\D/g,'');
-  function focMonta(docs){ const m={}, dia0={}; let lido=''; docs.forEach(D=>{ if(D.lido&&D.lido>lido) lido=D.lido; Object.entries(D.cargas||{}).forEach(([num,c])=>{ const k=cgN(num); if(!k) return;
-      const it=c.it||[], o={num:k,dia:D.dia,emp:c.emp||'',sit:c.sit||'',it,q:0,at:0,sd:0,ca:0,pl:0,semAt:0,em:D.em||'',iniEm:c.iniEm||'',okEm:c.okEm||'',naoEnc:c.naoEnc||'',lido:D.lido||''};
+  const empD=e=>(String(e||'').match(/Empresa\s*(\d+)/i)||String(e||'').match(/^(\d+)\s*[-–]/)||[])[1]||'';
+  function focMonta(docs){ const m={}, dia0={}; let lido=''; docs.forEach(D=>{ if(D.lido&&D.lido>lido) lido=D.lido; Object.entries(D.cargas||{}).flatMap(([num,c])=>[[num,c,'']].concat((c.outras||[]).map(x=>[num,x,empD(x.emp)]))).forEach(([num,c,ed])=>{ const k0=cgN(num); if(!k0) return; const k=ed?k0+'~'+ed:k0;
+      const it=c.it||[], o={num:k0,fid:k,dia:D.dia,emp:c.emp||'',sit:c.sit||'',it,q:0,at:0,sd:0,ca:0,pl:0,semAt:0,em:D.em||'',iniEm:c.iniEm||'',okEm:c.okEm||'',naoEnc:c.naoEnc||'',lido:D.lido||''};
       it.forEach(i=>{ o.q+=+i.q||0; if(i.at==null) o.semAt++; else o.at+=+i.at||0; o.sd+=i.sd!=null?(+i.sd||0):Math.max(0,(+i.q||0)-(+i.at||0)); o.ca+=+i.ca||0; o.pl+=+i.pl||0; });
       if(!m[k]||String(D.dia)>String(m[k].dia)) m[k]=o; });
-      const dd=dia0[D.dia]={n:0,pl:0,it:{}}; Object.values(D.cargas||{}).forEach(c=>{ dd.n++; (c.it||[]).forEach(i=>{ dd.pl+=(+i.q>0&&+i.at>0)?(+i.pl||0)*(+i.at)/(+i.q):0; const cc=String(i.c||'').toUpperCase(); if(!cc) return;
+      const dd=dia0[D.dia]={n:0,pl:0,it:{}}; Object.values(D.cargas||{}).flatMap(c=>[c].concat(c.outras||[])).forEach(c=>{ dd.n++; (c.it||[]).forEach(i=>{ dd.pl+=(+i.q>0&&+i.at>0)?(+i.pl||0)*(+i.at)/(+i.q):0; const cc=String(i.c||'').toUpperCase(); if(!cc) return;
         const t=dd.it[cc]||(dd.it[cc]={cod:i.c,desc:i.d||'',un:i.um||'',q:0,at:0}); t.q+=Math.max(0,(+i.q||0)-(+i.ca||0)); t.at+=+i.at||0; }); }); });
     m._lido=lido; m._dia=dia0; return m; }
   /* tela "Gerenciar cargas" (cargasfocco/gerenciar): pedidos, cliente, transportadora e placa das cargas ainda não faturadas totalmente */
-  function focG(num){ const k=cgN(num), c=k&&A.ger&&(A.ger.cargas||{})[k]; if(!c) return null;
+  /* 02/12/2026 · o mesmo nº de carga na Colafix (empresa 1) e na Fixcol (empresa 9): o robô manda a outra em cargas[nº].outras.
+     fid = "nº" (a 1ª) ou "nº~9" (a da outra empresa). alvo = agendamento (empresa e pedidos) para escolher a certa. */
+  function fidPar(v){ const t=String(v||''), i=t.indexOf('~'); return i>=0?{k:cgN(t.slice(0,i)),e:t.slice(i+1).replace(/\D/g,'')}:{k:cgN(t),e:''}; }
+  function gerCands(k){ const c=k&&A.ger&&(A.ger.cargas||{})[k]; return c?[{c,fid:k}].concat((c.outras||[]).map(x=>({c:x,fid:k+'~'+empD(x.emp)}))):[]; }
+  function alvoEmp(alvo){ if(!alvo) return ''; if(alvo.empresa&&alvo.empresa.cod) return String(alvo.empresa.cod); return ''; }
+  function escolheCand(cs,e,alvo){ if(!cs.length) return null; if(cs.length===1&&!e) return cs[0];
+    if(e){ const x=cs.find(o=>empD(o.c.emp)===e)||cs.find(o=>o.fid.endsWith('~'+e)); if(x) return x; }
+    const ae=alvoEmp(alvo); if(ae){ const x=cs.find(o=>empD(o.c.emp)===ae); if(x) return x; }
+    const ps=alvo?pedList(alvo).map(p=>String(p).replace(/\D/g,'')):[]; if(ps.length){ const x=cs.find(o=>(o.c.peds||[]).some(p=>ps.includes(String(p.n).replace(/\D/g,'')))); if(x) return x; }
+    return cs[0]; }
+  function fidDe(num,alvo){ const P_=fidPar(num); if(!P_.k) return ''; const cs=gerCands(P_.k); if(cs.length){ const x=escolheCand(cs,P_.e,alvo); return x?x.fid:P_.k; }
+    if(P_.e) return P_.k+'~'+P_.e; const ae=alvoEmp(alvo); if(ae&&A.foc&&A.foc[P_.k+'~'+ae]) return P_.k+'~'+ae; return P_.k; }
+  function focG(num,alvo){ const P_=fidPar(num), x=escolheCand(gerCands(P_.k),P_.e,alvo); if(!x) return null; const k=P_.k, c=x.c;
     const it=[]; (c.peds||[]).forEach(p=>(p.it||[]).forEach(i=>it.push(Object.assign({ped:p.n},i))));
-    const o={num:k,dia:c.dia||'',emp:c.emp||'',sit:c.sit||'',fat:c.fat||'',transp:c.transp||'',placa:c.placa||'',mot:c.mot||'',frete:c.frete||'',peds:c.peds||[],it,q:0,at:0,sd:0,ca:0,pl:+c.pl||0,semAt:0,ger:true,naoEnc:c.naoEnc||'',lido:(A.ger&&A.ger.lido)||''};
+    const o={num:k,fid:x.fid,dia:c.dia||'',emp:c.emp||'',sit:c.sit||'',fat:c.fat||'',transp:c.transp||'',placa:c.placa||'',mot:c.mot||'',frete:c.frete||'',peds:c.peds||[],it,q:0,at:0,sd:0,ca:0,pl:+c.pl||0,semAt:0,ger:true,naoEnc:c.naoEnc||'',lido:(A.ger&&A.ger.lido)||''};
     it.forEach(i=>{ o.q+=+i.q||0; if(i.at==null) o.semAt++; else o.at+=+i.at||0; o.sd+=i.sd!=null?(+i.sd||0):Math.max(0,(+i.q||0)-(+i.at||0)); o.ca+=+i.ca||0; }); return o; }
-  const focDe=num=>{ const k=cgN(num); return k?((A.foc&&A.foc[k])||focG(k)):null; };
+  function focDia(f,alvo){ if(!A.foc||!f) return null; const P_=fidPar(f), g=focG(f,alvo), e=P_.e||(g?empD(g.emp):'')||alvoEmp(alvo);
+    const cs=Object.keys(A.foc).filter(x=>x===P_.k||x.startsWith(P_.k+'~')).map(x=>A.foc[x]); if(!cs.length) return null; return (e&&cs.find(o=>empD(o.emp)===e))||(P_.e?null:cs[0]); }
+  const focDe=(num,alvo)=>{ const f=fidDe(num,alvo); if(!f) return null; return focDia(f,alvo)||focG(f,alvo); };
   /* 29/11/2026 · o que o robô sabe da carga (dado do robô: só avisa, nunca bloqueia; sempre com a hora da leitura) */
-  function focInfo(num){ const k=cgN(num); if(!k) return null; const f=A.foc&&A.foc[k], g=focG(k); if(!f&&!g) return null;
-    return {num:k,frete:(g&&g.frete)||'',naoEnc:(f&&f.naoEnc)||(!f&&g&&g.naoEnc)||'',lido:(f&&f.lido)||(g&&g.lido)||'',fat:(g&&g.fat)||'',sit:(f&&f.sit)||(g&&g.sit)||'',peds:((g&&g.peds)||[]).map(p=>String(p.n)),ger:!!g}; }
+  function focInfo(num,alvo){ const fd=fidDe(num,alvo), k=fidPar(fd).k; if(!k) return null; const f=focDia(fd,alvo), g=focG(fd,alvo); if(!f&&!g) return null;
+    return {num:k,fid:fd,emp:(g&&g.emp)||(f&&f.emp)||'',frete:(g&&g.frete)||'',naoEnc:(f&&f.naoEnc)||(!f&&g&&g.naoEnc)||'',lido:(f&&f.lido)||(g&&g.lido)||'',fat:(g&&g.fat)||'',sit:(f&&f.sit)||(g&&g.sit)||'',peds:((g&&g.peds)||[]).map(p=>String(p.n)),ger:!!g}; }
   const hmL=iso=>{ if(!iso) return ''; const d=new Date(iso), l=d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0'); return l===hoje()?hm(iso):brC(l)+' '+hm(iso); };
   const freteSelo=fi=>fi?(fi.frete?`<span class="agq-s i" title="Tipo de frete no Focco (lido às ${esc(hmL(fi.lido))})">${esc(/fob/i.test(fi.frete)?'FOB':/cif/i.test(fi.frete)?'CIF':fi.frete)}</span>`:(fi.ger?'':'')):'';
   const naoEncSelo=fi=>fi&&fi.naoEnc?`<span class="agq-s w" title="Esta carga estava na leitura anterior e não apareceu na de ${esc(hmL(fi.lido))}. O painel não apagou: confira no Focco se foi desmontada.">não encontrada na última leitura</span>`:'';
@@ -518,7 +537,7 @@
   const snapDe=o=>{ const m={}; focItens(o).forEach(i=>{ const c=String(i.cod).toUpperCase(); m[c]=(m[c]||0)+(qtdDe(i)||0); }); return {it:m,pl:Math.round(+o.pl||0)}; };
   let _vig='';
   async function focVigia(){ if(!pode()||!A.lido.a) return; const chave=[(A.foc&&A.foc._lido)||'',(A.ger&&A.ger.lido)||''].join('|'); if(!chave.replace('|','')||chave===_vig) return; _vig=chave;
-    for(const x of A.abertos.filter(x=>x.carga&&x.status!=='devolvido')){ const o=focDe(x.carga), fi=focInfo(x.carga); if(!o||!fi||fi.naoEnc||!(o.it||[]).length) continue;
+    for(const x of A.abertos.filter(x=>x.carga&&x.status!=='devolvido')){ const o=focDe(x.carga,x), fi=focInfo(x.carga,x); if(!o||!fi||fi.naoEnc||!(o.it||[]).length) continue;
       const n=snapDe(o), v=x.focSnap; if(!v||!v.it){ try{ await P.db().collection(COL).doc(x._id).set({focSnap:n},{merge:true}); x.focSnap=n; }catch(e){} continue; }
       const tx=[]; new Set(Object.keys(n.it).concat(Object.keys(v.it))).forEach(c=>{ const a=v.it[c]||0, b=n.it[c]||0; if(Math.round(a)!==Math.round(b)){ const un=((x.itens||[]).find(i=>String(i.cod).toUpperCase()===c)||{}).un||''; tx.push(c+(a&&!b?' saiu (era '+fN(a)+')':!a?' entrou ('+fN(b)+')':' de '+fN(a)+' para '+fN(b))+(un?' '+String(un).toLowerCase():'')); } });
       if(v.pl&&n.pl&&Math.abs(v.pl-n.pl)>=1) tx.push('peso de '+fKg(v.pl)+' para '+fKg(n.pl));
@@ -532,7 +551,7 @@
   const focItens=(o,velhos)=>{ const pp={}; (velhos||[]).forEach(i=>{ if(+i.pp>0) pp[String(i.cod).toUpperCase()]=+i.pp; });
     const m=new Map(); o.it.forEach(i=>{ const c=String(i.c).toUpperCase(), q=+i.q||0, ca=+i.ca||0, x=m.get(c)||Object.assign({cod:i.c,desc:i.d||'',un:i.um||'',qtd:0,atend:0,canc:0,pend:0,valor:0},pp[c]?{pp:pp[c]}:{});
       x.qtd+=q; x.atend+=+i.at||0; x.canc+=ca; x.pend+=Math.max(0,q-ca); m.set(c,x); }); return [...m.values()]; };
-  const focLista=()=>{ const m=new Map(); if(A.foc) Object.keys(A.foc).filter(k=>k[0]!=='_').forEach(k=>m.set(k,A.foc[k])); if(A.ger) Object.keys(A.ger.cargas||{}).forEach(k=>{ const g=focG(k); if(g) m.set(cgN(k),g); }); return [...m.values()]; };
+  const focLista=()=>{ const m=new Map(); if(A.foc) Object.keys(A.foc).filter(k=>k[0]!=='_').forEach(k=>m.set(k,A.foc[k])); if(A.ger) Object.keys(A.ger.cargas||{}).forEach(k=>gerCands(cgN(k)).forEach(x=>{ const g=focG(x.fid); if(g) m.set(x.fid,g); })); return [...m.values()]; };
   const focPeds=o=>(o.peds||[]).map(p=>String(p.n));
   /* agendamento aberto que já tem algum pedido desta carga (veio da solicitação ou do PDF) */
   const focJunta=o=>{ const ps=focPeds(o); return ps.length?A.abertos.find(x=>!cgN(x.carga)&&pedList(x).some(p=>ps.includes(String(p)))):null; };
@@ -543,9 +562,10 @@
       pedidos:focPeds(o),itens:focItens(o),status:'agendado',data:d,aberto:true,_naoAg:true,_ok:focOk(o)})); }
   function naoAgHtml(d){ const xs=naoAgDia(d); if(!xs.length) return ''; const r=soma(xs);
     return `<div class="ag-nag"><b>Não agendado · no diário de bordo hoje</b><span>${esc(totDia(r))}${r.kg?' · '+esc(fKg(r.kg)):''}</span><ul>${xs.map(x=>`<li>Carga ${esc(x.carga)} · ${esc(x.cliente||'')} · ${esc(totDia(soma([x])))}${x._ok?' · já atendida no Focco':''} <button type="button" class="lnk" data-act="ag-diafoc" data-v="${esc(x.carga)}">abrir no Do Focco</button></li>`).join('')}</ul></div>`; }
-  function focLivres(){ const ag=new Set(), ign=A.cfg.focIgn||{}; todos().forEach(x=>{ if(x.status==='devolvido') return; const k=cgN(x.carga); if(k) ag.add(k); });
-    const xs=focLista().filter(o=>!ag.has(o.num)).sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||b.num.localeCompare(a.num));
-    return {ab:xs.filter(o=>!ign[o.num]&&!focOk(o)&&o.q>0), ok:xs.filter(o=>!ign[o.num]&&focOk(o)), ign:xs.filter(o=>ign[o.num])}; }
+  function focLivres(){ const ag=new Set(), ign0=A.cfg.focIgn||{}, ign={}; todos().forEach(x=>{ if(x.status==='devolvido') return; const k=fidDe(x.carga,x); if(k) ag.add(k); });
+    focLista().forEach(o=>{ const f=o.fid||o.num; if(ign0[f]) ign[o.num===f?o.num:f]=1; }); const ig=o=>!!ign0[o.fid||o.num];
+    const xs=focLista().filter(o=>!ag.has(o.fid||o.num)).sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||b.num.localeCompare(a.num));
+    return {ab:xs.filter(o=>!ig(o)&&!focOk(o)&&o.q>0), ok:xs.filter(o=>!ig(o)&&focOk(o)), ign:xs.filter(o=>ig(o))}; }
   function focDif(o,ys){ const a={}, f={}, d={}; ys.forEach(y=>(y.itens||[]).forEach(i=>{ const c=String(i.cod).toUpperCase(); a[c]=(a[c]||0)+qtdDe(i); d[c]=d[c]||i.un||''; }));
     o.it.forEach(i=>{ const c=String(i.c).toUpperCase(); f[c]=(f[c]||0)+Math.max(0,(+i.q||0)-(+i.ca||0)); d[c]=d[c]||i.um||''; });
     const out=[]; new Set([...Object.keys(a),...Object.keys(f)]).forEach(c=>{ const va=a[c]||0, vf=f[c]||0; if(Math.abs(va-vf)>0.001) out.push({c,a:va,f:vf,un:d[c]}); });
@@ -567,21 +587,21 @@
   /* devolver uma carga criada por engano para "Do Focco" (fica no histórico; a carga volta para a lista do Focco) */
   async function devolverFoc(id){ const x=deId(id); if(!x) return; if(!confirm('Devolver '+(x.carga?'a carga '+x.carga:'o pedido '+pedCurto(x))+' para "Do Focco"? Ele sai dos agendamentos e a carga volta para a lista do Focco.')) return;
     try{ await grava(id,{status:'devolvido',aberto:false,data:'',fechadoEm:new Date().toISOString()},'Devolvido para "Do Focco" (criado por engano)'); if(A.jan) A.jan.fechar(); P.toast('Devolvido para "Do Focco".'); P.rerender(); }catch(e){ P.erro(e); } }
-  async function focUsar(id,num){ const x=deId(id), o=focDe(num); if(!x||!o) return; const df=focDif(o,[x]);
+  async function focUsar(id,num){ const x=deId(id), o=focDe(num,x); if(!x||!o) return; const df=focDif(o,[x]);
     try{ await grava(id,{itens:focItens(o,x.itens)},'Itens trocados pelos da carga '+o.num+' do Focco: '+df.map(difTxt).join(' · ')); P.toast('Itens iguais aos da carga '+o.num+' do Focco.'); P.rerender(); }catch(e){ P.erro(e); } }
   function vFocco(){ const u=U(), L=focLivres(), lin=o=>{ const its=focItens(o), r=soma([{itens:its}]), e=focEmp(o.emp);
       const ps=o.peds||[], j=focJunta(o), cl=[...new Set(ps.map(p=>p.cli).filter(Boolean))];
       return `<div class="ag-fl${j?' jt':''}" data-b="${esc(norm([o.num,o.emp,o.sit,ps.map(p=>p.n+' '+p.cli).join(' '),o.it.map(i=>i.c+' '+(i.d||'')).join(' ')].join(' ')))}"><div class="ag-fln"><b>Carga ${esc(o.num)}</b><small>${esc([br(o.dia),e?'Empresa '+e.cod+' ('+empCurto(e)+')':o.emp,[o.sit,o.fat].filter(Boolean).join(' / ')].filter(Boolean).join(' · '))}</small></div>
         <div class="ag-fli">${ps.length?`<div class="ag-flc"><b>${esc(ps.length>1?ps.length+' pedidos: '+ps.map(p=>p.n).join(', '):'Pedido '+ps[0].n)}</b> · ${esc(cl.slice(0,2).join(' / ')+(cl.length>2?' +'+(cl.length-2):''))}</div>`:''}${esc(r.it.slice(0,4).map(i=>i.cod+' '+qtdUn(i.q,i.un)).join(' · '))}${r.it.length>4?' · +'+(r.it.length-4)+' itens':''}
-          <small>${esc([trNome(o.transp),o.placa,o.at>0?'já atendido '+fN(o.at)+' de '+fN(o.q):''].filter(Boolean).join(' · '))}</small>${j?`<small class="ag-flj">Já tem agendamento do pedido ${esc(pedCurto(j))}${j.data?' para '+esc(brC(j.data)):' esperando data'}: vou só juntar</small>`:''}</div>
+          <small>${esc([trNome(o.transp),o.placa,o.at>0?'já atendido '+fN(o.at)+' de '+fN(o.q):''].filter(Boolean).join(' · '))}</small>${(()=>{ const eb=bordoDe({_id:'',carga:'',pedidos:ps.map(p=>String(p.n))}); return eb&&eb.ord?`<small class="ag-flj">No diário de bordo hoje: caminhão nº ${esc(eb.ord)}${eb.placa?' · '+esc(eb.placa):''}${eb.mot?' · '+esc(eb.mot):''}</small>`:''; })()}${j?`<small class="ag-flj">Já tem agendamento do pedido ${esc(pedCurto(j))}${j.data?' para '+esc(brC(j.data)):' esperando data'}: vou só juntar</small>`:''}</div>
         <div class="ag-flp"><b class="ag-tp">${esc(totDia(r))}</b><small>${o.pl?esc(fKg(o.pl)):''}</small></div>
-        <div class="ag-fla">${pode()?`<button type="button" class="ag-bt" data-act="ag-focag" data-v="${esc(o.num)}">${j?'Juntar':'Agendar'}</button><button type="button" class="lnk" data-act="ag-focign" data-v="${esc(o.num)}">não agendar</button>`:''}</div></div>`; };
+        <div class="ag-fla">${pode()?`<button type="button" class="ag-bt" data-act="ag-focag" data-v="${esc(o.fid||o.num)}">${j?'Juntar':'Agendar'}</button><button type="button" class="lnk" data-act="ag-focign" data-v="${esc(o.fid||o.num)}">não agendar</button>`:''}</div></div>`; };
     if(!A.foc&&!A.ger) return u.vazio({tit:'Esperando as cargas do Focco',txt:'O robô das cargas ainda não gravou nada nos últimos 10 dias.'});
     const lido=(A.ger&&A.ger.lido)||(A.foc&&A.foc._lido);
     return `<p class="ag-dm">Cargas montadas no Focco que ainda não estão nos agendamentos. <b>Agendar</b> cria o agendamento com pedidos, cliente e itens da carga (sem importar o PDF); se já existe agendamento de algum pedido (da solicitação ou do PDF), <b>Juntar</b> completa ele. Depois é só escolher a data.${lido?' Robô leu às '+esc(hm(lido))+'.':''}${A.ger?'':' <i>Ainda sem a tela "Gerenciar cargas": atualize o robô para vir com pedidos e cliente.</i>'}</p>
       ${L.ab.length?'<div class="ag-fls">'+L.ab.map(lin).join('')+'</div>':u.vazio({tom:'ok',tit:'Todas as cargas do Focco já estão agendadas'})}
       ${L.ok.length?`<details class="ag-fld"><summary>Já atendidas no Focco e sem agendamento (${L.ok.length})</summary><p class="ag-dcok">${L.ok.map(o=>'Carga '+esc(o.num)+' ('+esc(brC(o.dia))+')').join(' · ')}</p></details>`:''}
-      ${L.ign.length?`<details class="ag-fld"><summary>Marcadas para não agendar (${L.ign.length})</summary><p class="ag-dcok">${L.ign.map(o=>'Carga '+esc(o.num)+(pode()?` <button type="button" class="lnk" data-act="ag-focvolta" data-v="${esc(o.num)}">voltar</button>`:'')).join(' · ')}</p></details>`:''}`; }
+      ${L.ign.length?`<details class="ag-fld"><summary>Marcadas para não agendar (${L.ign.length})</summary><p class="ag-dcok">${L.ign.map(o=>'Carga '+esc(o.num)+(pode()?` <button type="button" class="lnk" data-act="ag-focvolta" data-v="${esc(o.fid||o.num)}">voltar</button>`:'')).join(' · ')}</p></details>`:''}`; }
   /* atendido no Focco num dia (cargas com a data do dia) × agendado: {pal, txt, it:[{cod,desc,un,ag,at}]} */
   function focSaiu(fd,xs){ if(!fd) return null; const r=soma([{itens:Object.values(fd.it).map(i=>({cod:i.cod,desc:i.desc,un:i.un,pend:i.at}))}]), ra=soma(xs);
     const it=new Map(); ra.it.forEach(i=>it.set(String(i.cod).toUpperCase(),{cod:i.cod,desc:i.desc,un:i.un,ag:i.q,at:0}));
@@ -592,13 +612,13 @@
       <table class="ag-pit"><thead><tr><th>Item</th><th class="dir">Agendado</th><th class="dir">Atendido no Focco</th><th class="dir">Diferença</th></tr></thead><tbody>${z.it.map(o=>{ const df=o.at-o.ag; return `<tr><td><b>${esc(o.cod)}</b><span>${esc(o.desc||'')}</span></td><td class="dir">${o.ag?esc(qtdUn(o.ag,o.un)):'—'}</td><td class="dir">${o.at?esc(qtdUn(o.at,o.un)):'—'}</td><td class="dir${Math.abs(df)>0.001?(df<0?' ag-f':' ag-okt'):''}">${Math.abs(df)>0.001?(df>0?'+':'')+esc(fN(df)):'='}</td></tr>`; }).join('')}</tbody>
       <tfoot><tr><td>Total</td><td class="dir">${esc(totDia(z.ra))}</td><td class="dir">${esc(totDia(z.r))}</td><td></td></tr></tfoot></table>
       <p class="ag-dica">Atendido = o que o Focco já deu baixa nas cargas com a data deste dia (tela Produtos por carga). Agendado = os pedidos deste dia no painel.</p></details>`; }
-  function focFaixa(k,ys){ if(k[0]!=='c'||(!A.foc&&!A.ger)) return ''; const o=focDe(k.slice(2));
+  function focFaixa(k,ys){ if(k[0]!=='c'||(!A.foc&&!A.ger)) return ''; const o=focDe(k.slice(2),(ys||[])[0]);
     if(!o) return `<div class="ag-foc nada"><b>Focco</b> · carga ainda não apareceu na tela Produtos por carga</div>`;
     const pct=o.q?Math.min(100,Math.round(o.at/o.q*100)):0, crit=focFechada(o)&&o.at<=0&&o.q>0, ok=focOk(o), tudo=ys.every(y=>!y.aberto);
     const falta=o.it.filter(i=>(i.sd!=null?+i.sd:(+i.q||0)-(+i.at||0))>0).map(i=>i.c+' '+fN(i.sd!=null?i.sd:(i.q-(i.at||0)))+' '+(i.um||'')).join(' · ');
     return `<div class="ag-foc${crit?' crit':ok?' ok':''}" title="${esc(falta?'Falta atender: '+falta:'Tudo atendido')}"><b>Focco</b> · ${esc(o.sit||'?')} · ${o.semAt===o.it.length?'atendido sem informação':`atendido ${esc(fN(o.at))} de ${esc(fN(o.q))} (${pct}%)`}${o.pl?' · '+esc(fKg(o.pl)):''}
       <i class="ag-focb"><i style="width:${pct}%"></i></i>${crit?'<span class="ag-focw">Fechada sem atendimento</span>':''}${ok&&!tudo&&pode()?`<button type="button" class="ag-et fim" data-act="ag-cgcarregou" data-v="${esc(ys.map(y=>y._id).join(','))}">Atendida no Focco · marcar Carregou</button>`:ok?'<span class="ag-foco">✓ atendida</span>':''}</div>${focDifHtml(focG(o.num)||o,ys)}`; }
-  function cartaoCarga(k,ys,pos,n,d){ const h=hoje(), cap=capCarga(ys), r=cap.r, ids=ys.map(y=>y._id).join(','), tr=[...new Set(ys.map(y=>y.transp).filter(Boolean))].join(' / '), dr=[...new Set(ys.map(y=>y.diario).filter(Boolean))].join(' / ');
+  function cartaoCarga(k,ys,pos,n,d){ const h=hoje(), cap=capCarga(ys), r=cap.r, ids=ys.map(y=>y._id).join(','), tr=[...new Set(ys.map(y=>y.transp).filter(Boolean))].join(' / '), dr=[...new Set(ys.map(y=>diarioDe(y)).filter(Boolean))].join(' / ');
     const pl=[...new Set(ys.map(y=>y.placa).filter(Boolean))].join(' / '), hr=[...new Set(ys.map(y=>y.hora).filter(Boolean))].join(' / '), tel=tr&&(A.cfg.tels||{})[tr];
     const sep=ys.every(y=>y.sep), che=ys.every(y=>y.chegou), fat=ys.every(y=>y.fat), atr=d<h, nome=k[0]==='r'?'Carga com '+pedList(ys[0]).length+' pedidos':'Carga '+k.slice(2);
     const pct=cap.v?Math.min(100,Math.round(r.pal/cap.v.pal*100)):0;
@@ -867,7 +887,7 @@
       Q.secao('Pedidos e cargas');
       const ord=xs.slice().sort((a,b)=>String(a.carga||'~').localeCompare(String(b.carga||'~'),'pt-BR',{numeric:true}));
       Q.tabela([{t:'Carga',w:16},{t:'Diário',w:9},{t:'Pedido(s)',w:26},{t:'Empresa',w:20},{t:'Cliente',w:30},{t:'Transportadora',w:24},{t:'Quantidade',w:22,al:'r'}],
-        ord.map(x=>[x.carga||(ehCarga(x)?'(sem número)':'—'),x.diario||'',pedTodos(x),empTxt(x),x.cliente||'',x.transp||'',unTxt(soma([x]))]));
+        ord.map(x=>[x.carga||(ehCarga(x)?'(sem número)':'—'),diarioDe(x),pedTodos(x),empTxt(x),x.cliente||'',x.transp||'',unTxt(soma([x]))]));
       Q.fim('carregamentos-'+d+(A.emp?'-'+norm(A.emp).replace(/[^a-z0-9]+/g,'-').replace(/-+$/,''):'')+'.pdf'); P.toast('PDF do dia '+br(d)+' baixado.'); }
     catch(e){ console.warn('[agend] pdf',e); P.toast('Não foi possível gerar o PDF ('+((e&&e.message)||'erro')+').'); } }
   /* ---------- PDF de separação (por carga), PDF da semana e planilha ---------- */
@@ -883,15 +903,15 @@
       Q.kpis([{t:'Paletes completos',v:String(t.pc),s:t.av?'+ avulsos: '+t.av:'sem avulsos',c:'pet'},{t:'Quantidade',v:unTxt(r)},{t:'Peso',v:r.kg?fKg(r.kg):'—'},{t:'Cargas',v:String(gs.length)}],4);
       Q.secao('Total do dia por item'); Q.tabela(cols,t.L);
       gs.forEach((G,i)=>{ const ys=G.ys, y0=ys[0], rg=soma(ys), tg=lin(rg), nome=G.k==='sem'?'Pedidos sem carga':G.k.startsWith('c:')?'Carga '+G.k.slice(2):'Carga com '+pedList(y0).length+' pedidos';
-        Q.secao((G.k!=='sem'?(i+1)+'º · ':'')+nome+' · '+[y0.diario?'diário nº '+y0.diario:'',y0.transp||'',y0.placa||'',y0.hora||''].filter(Boolean).join(' · '));
+        Q.secao((G.k!=='sem'?(i+1)+'º · ':'')+nome+' · '+[diarioDe(y0)?'diário nº '+diarioDe(y0):'',y0.transp||'',y0.placa||'',y0.hora||''].filter(Boolean).join(' · '));
         Q.tabela(cols,tg.L.concat([['','Total · '+ys.flatMap(pedList).join(', ').slice(0,60),unTxt(rg),String(tg.pc)+' pal.',tg.av||'—','']])); });
       Q.fim('separacao-dia-'+d+'.pdf'); }catch(e){ P.erro(e); } }
   async function pdfSep(ids){ const PP=await pdfPronto(); if(!PP) return; const xs=ids.map(deId).filter(Boolean); if(!xs.length) return;
     const r=soma(xs), cap=capCarga(xs), x0=xs[0], k=x0.carga?'Carga '+x0.carga:ehCarga(x0)?'Carga com '+pedList(x0).length+' pedidos':xs.length>1?xs.length+' pedidos sem carga':'Pedido '+pedCurto(x0);
-    try{ const img=await PP.imgs(), Q=PP.novo('Separação · '+k,[x0.data?br(x0.data):'sem data',x0.diario?'diário nº '+x0.diario:'',x0.transp||'',x0.placa||'',cap.v?cap.v.nome:'',x0.hora||''].filter(Boolean).join(' · '),img); Q.capa();
+    try{ const img=await PP.imgs(), Q=PP.novo('Separação · '+k,[x0.data?br(x0.data):'sem data',diarioDe(x0)?'diário nº '+diarioDe(x0):'',x0.transp||'',x0.placa||'',cap.v?cap.v.nome:'',x0.hora||''].filter(Boolean).join(' · '),img); Q.capa();
       /* 28/11/2026 ("separar sacos avulsos e paletes completos nas colunas e colocar peso líquido"): paletes completos = quantidade ÷ palete (sem arredondar para cima),
          avulsos = o que sobra; peso líquido do Focco (tela Produtos por carga) quando a carga já apareceu lá, senão pelo peso da descrição */
-      const fo=x0.carga?focDe(x0.carga):null, foKg={}; if(fo) fo.it.forEach(i=>{ if(i.pl!=null){ const c=String(i.c).toUpperCase(); foKg[c]=(foKg[c]||0)+(+i.pl||0); } });
+      const fo=x0.carga?focDe(x0.carga,x0):null, foKg={}; if(fo) fo.it.forEach(i=>{ if(i.pl!=null){ const c=String(i.c).toUpperCase(); foKg[c]=(foKg[c]||0)+(+i.pl||0); } });
       let pc=0, av={}, kgT=0, kgF=0;
       const lin=r.it.map(i=>{ const c=String(i.cod).toUpperCase(), comp=i.pp>0?Math.floor(i.q/i.pp+1e-9):0, sob=i.pp>0?Math.round((i.q-comp*i.pp)*1000)/1000:i.q;
         pc+=comp; if(sob>0) av[i.un]=(av[i.un]||0)+sob; const kg=foKg[c]!=null?foKg[c]:(i.kg||0); if(foKg[c]!=null) kgF++; kgT+=kg;
@@ -937,7 +957,7 @@
     const resumo=Object.keys(dias).sort((a,b)=>(a||'9').localeCompare(b||'9')).map(d=>{ const ys=dias[d], r=soma(ys), nc=new Set(ys.map(x=>x.carga?'c'+cgN(x.carga):x._id)).size, fal=d?diaFaltas(d):[];
       return [d?br(d):'Sem data',d?semana(d):'',nc,ys.length,r2(r.pal),Math.round(ys.reduce((t,x)=>t+(x.itens||[]).reduce((u,i)=>u+qtdDe(i),0),0)),r2(r.kg||0),ys.filter(x=>x.fat).length,fal.length?fal.map(o=>o.cod+' ('+fN(o.falta)+')').join(', '):'']; });
     const pedidos=xs.map(x=>{ const r=soma([x]), ss=faltasDe(x);
-      return [x.data?br(x.data):'',STN[x.status]||x.status,x.carga||(ehCarga(x)?'(sem número)':''),x.diario||'',pedTodos(x),x.cliente||'',empTxt(x),x.transp||'',x.placa||'',(veicDe(x.veiculo)||{}).nome||'',x.hora||'',r2(r.pal),r2(r.kg||0),fat(x),(x.reag&&x.reag.length?br(x.reag[0].de):''),ss.length?ss.map(o=>o.cod+' ('+fN(o._falta)+')').join(', '):'Tem material']; });
+      return [x.data?br(x.data):'',STN[x.status]||x.status,x.carga||(ehCarga(x)?'(sem número)':''),diarioDe(x),pedTodos(x),x.cliente||'',empTxt(x),x.transp||'',x.placa||'',(veicDe(x.veiculo)||{}).nome||'',x.hora||'',r2(r.pal),r2(r.kg||0),fat(x),(x.reag&&x.reag.length?br(x.reag[0].de):''),ss.length?ss.map(o=>o.cod+' ('+fN(o._falta)+')').join(', '):'Tem material']; });
     const itens=[]; xs.forEach(x=>(x.itens||[]).filter(i=>qtdDe(i)>0).forEach(i=>{ const pp=ppDe(i), q2=qtdDe(i);
       itens.push([x.data?br(x.data):'',x.carga||'',pedTodos(x),x.cliente||'',empTxt(x),i.cod,i.desc||'',r2(q2),i.un||'',pp>0?r2(q2/pp):'',r2(q2*kgUn(i.desc))]); }));
     const tot=soma(xs), filtros=[A.emp?'Empresa: '+A.emp:'',A.cls?'Produto: '+A.cls:'',A.soDiario?'Só do diário de bordo':'',A.soFat?'Faturado, falta carregar':'',A.q?'Busca: '+A.q:''].filter(Boolean);
@@ -997,7 +1017,7 @@
   const roboHtml=()=>{ const r=roboInfo(); return r?`<span class="ag-robo ${r.k}" title="${r.k==='ok'?'O robô das cargas lê o Focco a cada minuto.':'Confira o computador do robô (o mesmo do Face ID): ligado e com o robô rodando.'}">● ${esc(r.t)}</span>`:''; };
   P.agRobo=roboHtml;
   /* Focco de uma carga para o Diário de bordo: atendido, quando começou e quando terminou */
-  P.agFoc=num=>{ const o=focDe(num); if(!o) return null; return {num:o.num,q:o.q,at:o.at,ok:focOk(o),okEm:o.okEm||'',iniEm:o.iniEm||'',sit:o.sit}; };
+  P.agFoc=(num,alvo)=>{ const o=focDe(num,alvo); if(!o) return null; return {num:o.num,q:o.q,at:o.at,ok:focOk(o),okEm:o.okEm||'',iniEm:o.iniEm||'',sit:o.sit}; };
   /* solicitação do representante destes pedidos (módulo do diário de bordo) */
   const solDo=x=>{ try{ const ss=P.bordoSolDe?P.bordoSolDe(pedList(x)):[]; return ss.find(s=>s.st!=='liberado')||ss[0]||null; }catch(e){ return null; } };
   function solHtml(x){ const s=solDo(x); if(!s) return ''; const lib=s.st==='liberado'&&s.lib;
@@ -1031,7 +1051,7 @@
      pedidos agrupados por cliente (do "Gerenciar cargas" quando a carga está lá), número da carga no topo do cartão. */
   function pedGrupos(peds,cliTxt){ const m=new Map(); (peds||[]).forEach(p=>{ const c=String(p.cli||'').trim()||'—'; if(!m.has(c)) m.set(c,[]); if(p.n&&!m.get(c).includes(String(p.n))) m.get(c).push(String(p.n)); });
     if(!m.size&&cliTxt) m.set(cliTxt,[]); return [...m.entries()].map(([cli,ns])=>({cli,ns})); }
-  function pedCliDe(x){ const g=x&&x.carga?focG(x.carga):null, pl=pedList(x);
+  function pedCliDe(x){ const g=x&&x.carga?focG(x.carga,x):null, pl=pedList(x);
     if(g&&g.peds&&g.peds.length){ const ps=g.peds.filter(p=>!pl.length||pl.includes(String(p.n))); if(ps.length) return pedGrupos(ps.concat(pl.filter(n=>!ps.some(p=>String(p.n)===n)).map(n=>({n,cli:''})))); }
     const cs=String(x.cliente||'').split(' / ').map(t=>t.trim()).filter(Boolean);
     if(cs.length<=1) return [{cli:cs[0]||'',ns:pl}];
@@ -1068,20 +1088,20 @@
     const c1=flF.map(o=>{ const ps=o.peds||[], cl=[...new Set(ps.map(p=>p.cli).filter(Boolean))], its=focItens(o), r=soma([{itens:its}]), j=focJunta(o), e=focEmp(o.emp), pn=ps.map(p=>p.n), si=solInfo(pn), ss=faltasDe({_id:'foc'+o.num,itens:its,status:'aguardando'});
         return cardCarga({busca:its.map(i=>i.cod+' '+(i.desc||'')).join(' '),carga:o.num,grp:pedGrupos(ps),info:e?'Empresa '+e.cod:'',cid:(ps[0]||{}).cid||o.cid||'',uf:(ps[0]||{}).uf||o.uf||'',rep:(ps[0]||{}).rep||o.rep||(si&&si.rep)||'',selo:selo('do Focco','i'),
           peds:[pn.length?(pn.length>1?'Pedidos '+pn.join(', '):'Pedido '+pn[0]):'',('Carga '+o.num),e?'Empresa '+e.cod:''].filter(Boolean).join(' · '),sol:solTxt(pn),tot:totDia(r),kg:r.kg||o.pl||0,
-          selos:faltaSelo(ss)+pesoSelo(Object.assign({},r,{kg:r.kg||o.pl||0}))+freteSelo(focInfo(o.num))+naoEncSelo(focInfo(o.num))+parcialSelo(si,pn),bt:pode()?`<button type="button" class="btn agq-bt" data-act="ag-focag" data-v="${esc(o.num)}">${j?'Juntar e analisar':'Analisar'}</button>`:''}); })
+          selos:faltaSelo(ss)+pesoSelo(Object.assign({},r,{kg:r.kg||o.pl||0}))+freteSelo(focInfo(o.fid||o.num))+naoEncSelo(focInfo(o.fid||o.num))+parcialSelo(si,pn),bt:pode()?`<button type="button" class="btn agq-bt" data-act="ag-focag" data-v="${esc(o.fid||o.num)}">${j?'Juntar e analisar':'Analisar'}</button>`:''}); })
       .concat(q(ag).sort((a,b)=>String(a.criadoEm||'').localeCompare(String(b.criadoEm||''))).map(x=>{ const r=soma([x]), ss=faltasDe(x), v=x.criadoEm&&(Date.now()-new Date(x.criadoEm).getTime())>3*864e5, pl=pedList(x), si=solInfo(pl);
         return cardCarga({busca:(x.itens||[]).map(i=>i.cod+' '+(i.desc||'')).join(' ')+' '+[x.transp,x.placa,x.obs].join(' '),carga:x.carga&&!x.semCarga?String(x.carga):'',grp:pedCliDe(x),info:[empTxt(x),v?'há mais de 3 dias':''].filter(Boolean).join(' · '),cli:x.cliente||'',cid:x.cidade||'',uf:x.uf||'',rep:x.rep||(si&&si.rep)||'',selo:selo('esperando data','w'),tom:v?'warn':'',
           peds:[pl.length?(pl.length>1?'Pedidos '+pl.join(', '):'Pedido '+pl[0]):'',x.carga?'Carga '+x.carga:'sem carga',empTxt(x),v?'há mais de 3 dias':''].filter(Boolean).join(' · '),sol:solTxt(pl),tot:totDia(r),kg:r.kg||0,
-          selos:faltaSelo(ss)+pesoSelo(r)+freteSelo(focInfo(x.carga))+naoEncSelo(focInfo(x.carga))+parcialSelo(si,pl),bt:pode()?`<button type="button" class="btn sec agq-bt" data-act="ag-abrir" data-v="${esc(x._id)}">Analisar</button>`:''}); }));
+          selos:faltaSelo(ss)+pesoSelo(r)+freteSelo(focInfo(x.carga,x))+naoEncSelo(focInfo(x.carga,x))+parcialSelo(si,pl),bt:pode()?`<button type="button" class="btn sec agq-bt" data-act="ag-abrir" data-v="${esc(x._id)}">Analisar</button>`:''}); }));
     /* coluna 2 · agendados por dia, por carga */
     const g={}; agen.forEach(x=>(g[x.data]=g[x.data]||[]).push(x)); const ds=Object.keys(g).sort();
     const c2=ds.map(d=>{ const xs=g[d], r=soma(xs), fal=diaFaltas(d), fc=new Set(fal.map(o=>String(o.cod).toUpperCase())), pc=lim?Math.min(100,r.pal/lim*100):0;
       return `<div class="agq-dh${d<h?' at':''}"><b>${d<h?'ATRASADO · ':''}${esc(atl(d).toUpperCase())}</b><span>${esc(fP(r.pal))}${lim?' / '+fN(lim):''} pal.</span></div>${lim?`<span class="agq-bar"><i style="width:${pc.toFixed(0)}%"></i></span>`:''}`
         +gruposDia(xs).map((G,i)=>{ const gi=grpInfo(G.ys), fa=G.ys.some(y=>(y.itens||[]).some(it=>fc.has(String(it.cod).toUpperCase()))), x0=G.ys[0];
           const t=G.k==='sem'?'Sem carga':G.k.startsWith('c:')?'Carga '+G.k.slice(2):'Carga · '+gi.ps.length+' pedidos';
-          return qCard({t:(G.k!=='sem'?(i+1)+'º · ':'')+t,tom:d<h||fa?'crit':'',selo:fa?selo('falta material','c'):selo('tem material','ok'),l1:gi.pTxt,l2:[x0.diario?'diário nº '+x0.diario:'',x0.transp,x0.hora,x0.placa].filter(Boolean).join(' · '),pe:`<div class="agq-cf"><b>${esc(totDia(gi.r))}</b></div>`,act:'ag-abrir',v:x0._id}); }).join(''); }).join('');
+          return qCard({t:(G.k!=='sem'?(i+1)+'º · ':'')+t,tom:d<h||fa?'crit':'',selo:fa?selo('falta material','c'):selo('tem material','ok'),l1:gi.pTxt,l2:[diarioDe(x0)?'diário nº '+diarioDe(x0):'',x0.transp,x0.hora,x0.placa].filter(Boolean).join(' · '),pe:`<div class="agq-cf"><b>${esc(totDia(gi.r))}</b></div>`,act:'ag-abrir',v:x0._id}); }).join(''); }).join('');
     /* coluna 3 · na expedição */
-    const ge=gruposDia(naExp), c3=ge.map(G=>{ const gi=grpInfo(G.ys), x0=G.ys[0], ids=G.ys.map(y=>y._id).join(','), k=G.k.startsWith('c:')?G.k.slice(2):'', fo=k&&focDe(k), ok=fo&&focOk(fo);
+    const ge=gruposDia(naExp), c3=ge.map(G=>{ const gi=grpInfo(G.ys), x0=G.ys[0], ids=G.ys.map(y=>y._id).join(','), k=G.k.startsWith('c:')?G.k.slice(2):'', fo=k&&focDe(k,x0), ok=fo&&focOk(fo);
         const pas=[['sep','Separado'],['chegou','Chegou'],['fat','Faturado']].map(([c,n])=>`<span class="${G.ys.some(y=>y[c])?'on':''}">${G.ys.some(y=>y[c])?'✓':'○'} ${n}</span>`).join('');
         return qCard({t:k?'Carga '+k:'Pedido '+pedCurto(x0),selo:x0.fat?selo('Faturado '+hm(x0.fat),'i'):x0.chegou?selo('Chegou '+hm(x0.chegou),''):selo('Separado','') ,l1:gi.pTxt,
           pe:`<div class="agq-pas">${pas}</div>${ok?'<div class="agq-fok">Focco: atendido '+esc(fN(fo.at))+' de '+esc(fN(fo.q))+'</div>':''}<div class="agq-cf"><b>${esc(totDia(gi.r))}</b>${pode()?`<button type="button" class="btn${ok?'':' sec'} agq-bt" data-act="ag-cgcarregou" data-v="${esc(ids)}">Carregou</button>`:''}</div>`}); }).join('');
@@ -1202,7 +1222,7 @@
     if(hj.length) out.push({nivel:'warn',rotulo:'Agendamento',titulo:hj.length+' pedido'+(hj.length>1?'s':'')+' para carregar hoje · '+palTxt(soma(hj)),texto:unTxt(soma(hj))+' · '+hj.slice(0,4).map(x=>x.pedido+(x.cliente?' ('+x.cliente+')':'')).join(', ')+(hj.length>4?'…':''),go:'agendamentos'});
     const velhos=ag.filter(x=>x.criadoEm&&(Date.now()-new Date(x.criadoEm).getTime())>3*864e5);
     if(ag.length) out.push({nivel:velhos.length?'crit':'warn',rotulo:'Agendamento',titulo:ag.length+' pedido'+(ag.length>1?'s':'')+' esperando data'+(velhos.length?' ('+velhos.length+' há mais de 3 dias)':''),texto:velhos.length?'Mais antigos: '+velhos.slice(0,4).map(x=>pedCurto(x)+(x.cliente?' ('+x.cliente+')':'')).join(', '):'Confira o estoque e escolha quando agendar.',go:'agendamentos'});
-    if(A.foc){ const ab=[...new Set(A.abertos.filter(x=>x.status==='agendado'&&x.carga).map(x=>cgN(x.carga)))].map(focDe).filter(Boolean);
+    if(A.foc){ const ab=[...new Set(A.abertos.filter(x=>x.status==='agendado'&&x.carga).map(x=>cgN(x.carga)))].map(k=>focDe(k)).filter(Boolean);
       const fsa=ab.filter(o=>focFechada(o)&&o.at<=0&&o.q>0), fok=ab.filter(focOk);
       if(fsa.length) out.push({nivel:'crit',rotulo:'Agendamento',titulo:fsa.length+(fsa.length>1?' cargas fechadas':' carga fechada')+' no Focco sem nada atendido',texto:'Carga '+fsa.slice(0,4).map(o=>o.num+' ('+fN(o.q)+')').join(', '),go:'agendamentos'});
       if(fok.length) out.push({nivel:'warn',rotulo:'Agendamento',titulo:fok.length+(fok.length>1?' cargas atendidas':' carga atendida')+' no Focco e ainda abertas no painel',texto:'Marque "Carregou": carga '+fok.slice(0,5).map(o=>o.num).join(', '),go:'agendamentos'});
@@ -1700,7 +1720,7 @@
 </style>`);
 
   /* ---------- resumo para o Início do diretor (js/95, 25/11): só leitura, nada grava ---------- */
-  const infoDe=x=>({id:x._id,ped:pedList(x).join(', '),cliente:x.cliente||'',data:x.data||'',st:STN[x.status]||x.status||'',val:+x.total||0,carga:x.carga||'',diario:x.diario||'',transp:x.transp||'',fat:x.fat||null,emp:empTxt(x),reag:reagTxt(x),pal:soma([x]).pal});
+  const infoDe=x=>({id:x._id,ped:pedList(x).join(', '),cliente:x.cliente||'',data:x.data||'',st:STN[x.status]||x.status||'',val:+x.total||0,carga:x.carga||'',diario:diarioDe(x),transp:x.transp||'',fat:x.fat||null,emp:empTxt(x),reag:reagTxt(x),pal:soma([x]).pal});
   function resumoDir(){ const h=hoje(), sd=A.soDiario; let an=null; A.soDiario=false; try{ an=analise(); }catch(e){} finally{ A.soDiario=sd; }
     const ag=A.abertos.filter(x=>x.status==='agendado'&&x.data), es=A.abertos.filter(x=>x.status==='aguardando'), atr=ag.filter(x=>x.data<h), fat=ag.filter(x=>x.fat);
     const ds=[...new Set(ag.map(x=>x.data))].filter(d=>d>=h).sort().slice(0,6);

@@ -18,7 +18,7 @@
 (function(){ const P=window.Painel; if(!P) return;
   if(P.icone){ P.icone('caminhao','<path d="M2.5 6.5h11v9.5h-11z"/><path d="M13.5 9.5h4l3 3.2V16h-7z"/><circle cx="6.5" cy="17.2" r="1.7"/><circle cx="17" cy="17.2" r="1.7"/>'); }
   const esc=P.esc, S=P.S, hoje=()=>P.hojeStr();
-  const B={cfg:{},lido:{},ent:[],diaLive:'',dia:'',outro:null,ag:[],sol:[],falta:[],f:null,ov:null,filt:'todos',tv:{aba:'diario',troca:Date.now(),fixo:0,cheia:false},
+  const B={cfg:{},lido:{},ent:[],diaLive:'',dia:'',outro:null,ag:[],sol:[],falta:[],f:null,ov:null,filt:'todos',tv:(()=>{ let c=null; try{ c=localStorage.getItem('bdTvCong'); }catch(e){} return {aba:c==='agend'?'agend':'diario',troca:Date.now(),fixo:0,cheia:false,cong:!!c}; })(),
     solAba:'quadro',nova:null,libF:{},edRep:null,rel:{mes:'',d:null,lendo:false},port:{feito:null},_fcri:{},_scri:{}};
   window.__bordo=B; B.sinc=()=>sincroniza();
   const ETAPAS=[['mix','Mix'],['fat','Faturado'],['carr','Carregado'],['fim','Finalizado']], ETN=Object.fromEntries(ETAPAS);
@@ -308,10 +308,11 @@
     const mn=w?`<div class="bd-mn"><button type="button" class="bd-mnb${alerta?' crit':''}" data-act="bd-mais" data-v="${id}" aria-expanded="${aberto}" aria-label="Mais ações${alerta?': falta o motivo da demora':''}">⋯</button>${aberto?`<div class="bd-mnl" role="menu">
         ${st.k!=='des'?`<button type="button" role="menuitem" class="${alerta?'crit':''}" data-act="bd-dem" data-v="${id}">${e.dem?'Motivo da demora ✓ (mudar)':alerta?'⚠ Motivo da demora':'Motivo da demora'}</button>`:''}
         ${st.k==='pend'?`<button type="button" role="menuitem" data-act="bd-des" data-v="${id}">Desistiu</button>`:''}
+        ${cargaDaEnt(e)&&P.viewOk('agendamentos')?`<button type="button" role="menuitem" data-act="bd-cg" data-v="${id}">Abrir a ${esc(cargaDaEnt(e).t)}</button>`:''}
         <button type="button" role="menuitem" data-act="bd-ed" data-v="${id}">Corrigir</button></div>`:''}</div>`:'';
     return `<td class="bd-pxc">${px}</td><td class="bd-pdc">${pd}</td><td class="bd-mnc">${mn}</td>`; }
   /* 28/11/2026 · carga do Focco no diário: atendido e a hora real do carregamento (robô das cargas, pelo módulo Agendamentos) */
-  function focDaEnt(e){ if(!P.agFoc) return null; const cg=e.carga||((e.agIds||[]).map(agDe).find(x=>x&&x.carga)||{}).carga; return cg?P.agFoc(cg):null; }
+  function focDaEnt(e){ if(!P.agFoc) return null; const cg=e.carga||((e.agIds||[]).map(agDe).find(x=>x&&x.carga)||{}).carga; return cg?P.agFoc(cg,(e.peds||[]).length?{pedidos:e.peds}:null):null; }
   function focLinha(e){ const f=focDaEnt(e); if(!f) return ''; const pc=f.q?Math.round(f.at/f.q*100):0, et=e.et||{};
     const t=f.ok?'Focco: atendida'+(f.okEm?' às '+hm(f.okEm):''):f.at>0?'Focco: carregando'+(f.iniEm?' desde '+hm(f.iniEm):'')+' · '+pc+'%':'Focco: carga '+f.num+' · nada atendido';
     return `<small class="bd-foc${f.ok?' ok':''}">${esc(t)}</small>${f.ok&&f.okEm&&!et.carr&&!e.des&&pode()?`<button type="button" class="bd-focb" data-act="bd-foccar" data-v="${esc(e._id)}">Carregou às ${esc(hm(f.okEm))}</button>`:''}`; }
@@ -329,7 +330,7 @@
     const linha=e=>{ const st=estado(e), pm=patioMin(e), cls=st.k==='fim'?'fim':st.k==='des'?'des':st.atr?'atr':'';
       return `<tr class="${cls}" data-b="${esc(norm([e.mot,e.cli,e.placa,e.repNome,(e.peds||[]).join(' '),e.obs||'',(e.dem||{}).motivo||'',(e.dem||{}).obs||''].join(' ')))}">
         <td class="bd-ord">${e.ord}</td>
-        <td><b class="bd-nm">${esc(e.mot)}</b>${ficou(e)?`<span class="bd-ficou">Ficou de ${esc(br(ficou(e)))}</span>`:''}<small>${esc(e.cli||'—')}${e.repNome?' · '+esc(e.repNome):''}</small>${e.obs?`<small class="bd-obs" title="${esc(e.obs)}">Obs.: ${esc(e.obs)}</small>`:''}${e.dem?`<small class="bd-dem" title="${esc(e.dem.obs||'')}">Demora: ${esc(e.dem.motivo)}${e.dem.obs?' · '+esc(e.dem.obs):''}</small>`:''}</td>
+        <td><b class="bd-nm">${esc(e.mot)}</b>${ficou(e)?`<span class="bd-ficou">Ficou de ${esc(br(ficou(e)))}</span>`:''}<small>${esc(e.cli||'—')}${e.repNome?' · '+esc(e.repNome):''}</small>${(()=>{ const cg=cargaDaEnt(e); return cg&&P.viewOk('agendamentos')?`<button type="button" class="bd-lk bd-cgl" data-act="bd-cg" data-v="${esc(e._id)}" title="Abrir a carga nos Agendamentos">${esc(cg.t)} ↗</button>`:''; })()}${e.obs?`<small class="bd-obs" title="${esc(e.obs)}">Obs.: ${esc(e.obs)}</small>`:''}${e.dem?`<small class="bd-dem" title="${esc(e.dem.obs||'')}">Demora: ${esc(e.dem.motivo)}${e.dem.obs?' · '+esc(e.dem.obs):''}</small>`:''}</td>
         <td>${placaMini(e.placa)}<small>${esc(veicN(e.veic))}</small></td>
         <td class="bd-num">${esc(hm(e.cheg))}</td>
         <td><span class="bd-ag ${e.agKind||'sem'}">${esc(agTxt(e))}</span>${(e.peds||[]).length?`<small>${esc((e.peds||[]).join(', '))}</small>`:''}${focLinha(e)}</td>
@@ -405,7 +406,7 @@
     return `<div class="bd-tv${so?' so':''}"><header class="bd-tvh"><div class="bd-tvlogo"><img src="icons/logo-colafix-escuro.png" alt="Colafix"></div>
       <nav class="bd-tvt" aria-label="Telas da TV"><button type="button" data-act="bd-tvaba" data-v="diario" aria-pressed="${ab==='diario'}">Diário de bordo</button><button type="button" data-act="bd-tvaba" data-v="agend" aria-pressed="${ab==='agend'}">Agendados</button></nav>
       <span class="bd-tvd">${esc(br(B.diaLive))}</span><div class="bd-tvk">${corpo.k}</div><div class="bd-tvc" data-rtv-clk>${rel}</div>${document.fullscreenElement?'':`<button type="button" class="bd-tvfs" data-act="bd-tvcheia" title="Ocupa a tela toda (ou aperte F11). Esc para sair.">⛶ Tela cheia</button>`}</header>
-      <div class="bd-tvb">${corpo.h}</div><footer class="bd-tvf">${corpo.f}<span class="r">Troca de aba sozinha a cada ${segTV()} s · atualiza sozinho</span></footer></div>`; }
+      <div class="bd-tvb">${corpo.h}</div><footer class="bd-tvf">${corpo.f}<span class="r">${B.tv.cong?'Parada nesta aba':'Troca de aba sozinha a cada '+segTV()+' s'} · atualiza sozinho <button type="button" class="bd-tvcong${B.tv.cong?' on':''}" data-act="bd-tvcong" title="${B.tv.cong?'Voltar a trocar entre Diário e Agendados':'Deixar esta aba parada na tela'}">${B.tv.cong?'▶ Voltar a trocar':'⏸ Congelar nesta aba'}</button></span></footer></div>`; }
   /* 27/11/2026 · TV dos motoristas ("uma tela para deixar lá com os freteiros"): só a fila de hoje, letra grande, sem cliente nem
      representante. Cada caminhão: nº, placa, primeiro nome, em que etapa está (Mix · Faturado · Carregado · Liberado) e há quanto tempo
      espera. Quem mudou de etapa nos últimos 3 minutos pisca em amarelo. Liberado fica 20 minutos com "pode sair" e some.
@@ -476,7 +477,7 @@
     if(!vs.length) return {k,h:'<p class="bd-tvvz">Nenhum caminhão chegou ainda hoje.</p>',f:''};
     const cel=(e,kk,st)=>{ const t=(e.et||{})[kk]; if(e.des) return '<td></td>'; if(t) return `<td>${esc(hm(t))}</td>`; if(st.k==='pend'&&st.etapa===kk) return `<td class="${st.atr?'atr':'pend'}">${st.atr?'⚠ ':''}${esc(dur(st.min))}</td>`; return '<td class="nx"></td>'; };
     const linha=e=>{ const st=estado(e), cls=st.k==='fim'?'fim':st.k==='des'?'des':st.atr?'al':'';
-      return `<tr class="${cls}"><td class="b">${e.ord}</td><td class="l b" title="${esc(e.mot)}">${esc(e.mot)}</td><td class="l" title="${esc(e.cli||'')}">${esc(abrev(e.cli||''))}</td><td class="l" title="${esc(e.repNome||'')}">${esc(abrev(e.repNome||''))}</td><td class="b pl">${esc(e.placa)}</td><td>${diaDe(e.cheg)!==B.diaLive?esc(br(diaDe(e.cheg)))+' ':''}${esc(hm(e.cheg))}</td><td class="ag ${e.agKind||'sem'}">${esc(e.agKind==='antecipado'?'Antec. · '+br(e.agData):e.agKind==='atrasado'?'Atras. · '+br(e.agData):e.agKind==='agendado'?'Agendado':'Sem agenda')}</td><td class="b"${e.des?` title="${esc('Desistente · '+e.des.motivo)}"`:''}>${e.des?'Desist. · '+esc(e.des.motivo):e.tipo==='pit'?'PIT':'Carrega'}</td>${ETAPAS.map(([kk])=>cel(e,kk,st)).join('')}<td class="l">${esc(veicN(e.veic))}</td>${demCel(e,st)}</tr>`; };
+      return `<tr class="${cls}"><td class="b">${e.ord}</td><td class="l b" title="${esc(e.mot)}">${esc(e.mot)}</td><td class="l" title="${esc(e.cli||'')}">${esc(abrev(e.cli||''))}${(()=>{ const cg=cargaDaEnt(e); return cg&&cg.num?`<small class="bd-tvcg">carga ${esc(cg.num)}</small>`:''; })()}</td><td class="l" title="${esc(e.repNome||'')}">${esc(abrev(e.repNome||''))}</td><td class="b pl">${esc(e.placa)}</td><td>${diaDe(e.cheg)!==B.diaLive?esc(br(diaDe(e.cheg)))+' ':''}${esc(hm(e.cheg))}</td><td class="ag ${e.agKind||'sem'}">${esc(e.agKind==='antecipado'?'Antec. · '+br(e.agData):e.agKind==='atrasado'?'Atras. · '+br(e.agData):e.agKind==='agendado'?'Agendado':'Sem agenda')}</td><td class="b"${e.des?` title="${esc('Desistente · '+e.des.motivo)}"`:''}>${e.des?'Desist. · '+esc(e.des.motivo):e.tipo==='pit'?'PIT':'Carrega'}</td>${ETAPAS.map(([kk])=>cel(e,kk,st)).join('')}<td class="l">${esc(veicN(e.veic))}</td>${demCel(e,st)}</tr>`; };
     /* 28/11/2026 ("o motivo da demora tem que aparecer aqui"): coluna Motivo da demora na TV; atrasado sem motivo marcado aparece em vermelho */
     const demCel=(e,st)=>{ if(e.dem&&e.dem.motivo){ const t=e.dem.motivo+(e.dem.obs?' · '+e.dem.obs:''); return `<td class="l dem" title="${esc(t)}">${esc(t)}</td>`; } if(st.k==='pend'&&st.atr) return '<td class="l demsem">⚠ Sem motivo</td>'; return '<td></td>'; };
     const cg='<colgroup><col style="width:3.5%"><col style="width:12%"><col style="width:11%"><col style="width:8%"><col style="width:7%"><col style="width:5%"><col style="width:8%"><col style="width:6%"><col style="width:5%"><col style="width:5.5%"><col style="width:6%"><col style="width:5.5%"><col style="width:5%"><col style="width:12.5%"></colgroup>';
@@ -513,6 +514,15 @@
   function cartaoCarr(s){ const bb=norm([s.cli,s.repNome,(s.peds||[]).join(' '),s.obs,s.diario].join(' '));
     return `<article class="bd-cd carr" data-b="${esc(bb)}" id="bd-cd-${esc(s._id)}"><div class="bd-cdh"><b>${esc(s.cli||'Cliente não informado')}</b><small>${esc(s.repNome||'sem representante')}</small></div>
       <div class="bd-cdp">${esc((s.peds||[]).join(' · '))}</div><div class="bd-pis"><span class="bd-pi ok">✓ Carregado ${esc(dsem(diaDe(s.carregado))+' '+br(diaDe(s.carregado))+' · '+hm(s.carregado))}</span>${s.diario?`<span class="bd-pi">Diário nº ${esc(s.diario)}</span>`:''}</div></article>`; }
+  /* 02/12/2026 ("deixe possível alterar o número dos pedidos"): editar os pedidos da solicitação no próprio cartão */
+  function pedLinha(s){ const E=B.edPed&&B.edPed[s._id];
+    if(E) return `<div class="bd-cdpe"><label class="bd-lb">Pedidos <small>(separe por vírgula ou espaço)</small><input id="bd-pe-${esc(s._id)}" class="bd-in" inputmode="numeric" autocomplete="off" value="${esc(E.txt)}"${E.err?' aria-invalid="true"':''}></label>${E.err?`<p class="bd-err" role="alert">${esc(E.err)}</p>`:''}<div><button type="button" class="bd-b1 sm" data-act="bd-s-pok" data-v="${esc(s._id)}">Salvar pedidos</button><button type="button" class="bd-lk" data-act="bd-s-px" data-v="${esc(s._id)}">Cancelar</button></div></div>`;
+    return `<div class="bd-cdp">${esc((s.peds||[]).join(' · '))}${pode()&&!s.carregado?` <button type="button" class="bd-lk bd-pedit" data-act="bd-s-ped" data-v="${esc(s._id)}" title="Corrigir os números dos pedidos">editar</button>`:''}</div>`; }
+  async function salvaPeds(id){ const s=solDe(id), E=B.edPed&&B.edPed[id]; if(!s||!E) return; const t=document.getElementById('bd-pe-'+id); if(t) E.txt=t.value;
+    const ps=[...new Set(String(E.txt||'').split(/[^0-9]+/).filter(x=>x.length>=3))];
+    if(!ps.length){ E.err='Digite pelo menos um número de pedido.'; P.render(); return; } if(ps.length>20){ E.err='No máximo 20 pedidos.'; P.render(); return; }
+    const antes=(s.peds||[]).join(', '); if(ps.join(',')===(s.peds||[]).join(',')){ delete B.edPed[id]; P.render(); return; }
+    try{ await solMuda(id,{peds:ps},'Pedidos alterados: '+antes+' → '+ps.join(', ')); s.peds=ps; delete B.edPed[id]; P.toast('Pedidos alterados: '+ps.join(', ')+(s.st==='liberado'?'. O agendamento já liberado não foi mudado: confira nos Agendamentos.':'.')); }catch(e){ P.erro(e); } P.render(); }
   function cartao(s){ const cl=solCol(s), ag=Date.now(), conf=s.prazoConf?new Date(s.prazoConf).getTime():0, h=hoje(), lib=s.st==='liberado', pend=!lib;
     const atr=pend&&conf&&ag>conf, vh=pend&&conf&&!atr&&diaDe(s.prazoConf)===h;
     const p1=lib?`<span class="bd-pi ok">${esc(dsem(s.lib.dia)+' '+br(s.lib.dia)+(s.lib.hora?' · '+s.lib.hora:''))}</span>`:atr?`<span class="bd-pi crit">Atrasado · era até ${esc(hm(s.prazoConf))} de ${esc(br(diaDe(s.prazoConf)))}</span>`:vh?`<span class="bd-pi warn">Confirmar em ${esc(dur(minDe(new Date().toISOString(),s.prazoConf)))}</span>`:`<span class="bd-pi">Confirmar até ${esc(dsem(diaDe(s.prazoConf))+' '+br(diaDe(s.prazoConf)))} 12:00</span>`;
@@ -524,8 +534,8 @@
       :s.st==='avaliacao'?`${avalHtml(s)}<button type="button" class="bd-lk" data-act="bd-s-volta" data-v="${esc(s._id)}">Voltar</button><button type="button" class="bd-lk" data-act="bd-s-canc" data-v="${esc(s._id)}">Cancelar</button>`
       :`<button type="button" class="bd-b0 sm" data-act="bd-s-copia" data-v="${esc(s._id)}">Copiar resposta</button><button type="button" class="bd-lk" data-act="bd-s-lib" data-v="${esc(s._id)}">Mudar dia</button><button type="button" class="bd-lk" data-act="bd-s-canc" data-v="${esc(s._id)}">Cancelar</button>`;
     const bb=norm([s.cli,s.repNome,(s.peds||[]).join(' '),s.obs,s.veic,agsLocal(s.peds).map(x=>x.carga||'').join(' '),focCargas(s.peds).map(o=>o.num).join(' ')].join(' '));
-    return `<article class="bd-cd${atr?' atr':vh?' hoje':''}" data-b="${esc(bb)}" id="bd-cd-${esc(s._id)}"${pode()&&cl!=='conf'?` draggable="true" data-bd-drag="${esc(s._id)}"`:''}><div class="bd-cdh"><b>${esc(s.cli||'Cliente não informado')}</b><small>${esc(s.repNome||'sem representante')}</small></div>
-      <div class="bd-cdp">${esc((s.peds||[]).join(' · '))}</div><div class="bd-cdi">${s.origem==='link'?'Pelo link do representante':s.origem==='email'?'Email':'Pelo painel'} · ${esc(br(diaDe(s.recebido))+' '+hm(s.recebido))}${s.quer&&s.quer.dia?' · pediu '+esc(dsem(s.quer.dia)+' '+br(s.quer.dia))+(s.quer.turno?' '+esc(s.quer.turno):''):''}${s.veic?' · '+esc(veicN(s.veic)):''}</div>
+    return `<article class="bd-cd${atr?' atr':vh?' hoje':''}" data-b="${esc(bb)}" id="bd-cd-${esc(s._id)}"${pode()&&cl!=='conf'&&!(B.edPed&&B.edPed[s._id])?` draggable="true" data-bd-drag="${esc(s._id)}"`:''}><div class="bd-cdh"><b>${esc(s.cli||'Cliente não informado')}</b><small>${esc(s.repNome||'sem representante')}</small></div>
+      ${pedLinha(s)}<div class="bd-cdi">${s.origem==='link'?'Pelo link do representante':s.origem==='email'?'Email':'Pelo painel'} · ${esc(br(diaDe(s.recebido))+' '+hm(s.recebido))}${s.quer&&s.quer.dia?' · pediu '+esc(dsem(s.quer.dia)+' '+br(s.quer.dia))+(s.quer.turno?' '+esc(s.quer.turno):''):''}${s.veic?' · '+esc(veicN(s.veic)):''}</div>
       ${s.obs?`<div class="bd-cdo">“${esc(s.obs)}”</div>`:''}<div class="bd-pis">${p1}${p2}</div>
       ${ac?`<div class="bd-acao"><b>${ac.tipo==='cancelar'?'O representante pediu para cancelar':'O representante pediu para reagendar'+(ac.dia?' para '+esc(dsem(ac.dia)+' '+br(ac.dia))+(ac.turno?' ('+esc(ac.turno)+')':''):'')}</b>${ac.motivo?`<span>${esc(ac.motivo)}</span>`:''}${pode()?`<div><button type="button" class="bd-b1 sm" data-act="bd-s-aok" data-v="${esc(s._id)}">${ac.tipo==='cancelar'?'Cancelar o agendamento':'Mudar o dia'}</button><button type="button" class="bd-lk" data-act="bd-s-ano" data-v="${esc(s._id)}">Recusar</button></div>`:''}</div>`:''}
       <div class="bd-cda">${acts}</div></article>`; }
@@ -535,28 +545,36 @@
   const nPed=p=>String(p).replace(/\D/g,'');
   /* cargas do Focco (robô, tela Gerenciar cargas) com algum pedido da solicitação */
   function focCargas(peds){ const ps=(peds||[]).map(nPed).filter(Boolean), C=(B.ger&&B.ger.cargas)||{}; if(!ps.length) return [];
-    return Object.keys(C).map(k=>({num:k.replace(/\D/g,''),c:C[k]})).filter(o=>(o.c.peds||[]).some(p=>ps.includes(nPed(p.n))))
-      .map(o=>({num:o.num,peds:(o.c.peds||[]).map(p=>nPed(p.n)),naoEnc:!!o.c.naoEnc,sit:o.c.sit||'',fat:o.c.fat||'',faturada:/fatur/i.test(o.c.fat||'')&&!/n[ãa]o|parcial/i.test(o.c.fat||'')})); }
+    /* 02/12: a mesma carga (nº) nas duas empresas vem em C[nº].outras (robô de 02/12) */
+    return Object.keys(C).flatMap(k=>[C[k]].concat(C[k].outras||[]).map(c=>({num:k.replace(/\D/g,''),c}))).filter(o=>(o.c.peds||[]).some(p=>ps.includes(nPed(p.n))))
+      .map(o=>({num:o.num,emp:o.c.emp||'',peds:(o.c.peds||[]).map(p=>nPed(p.n)),naoEnc:!!o.c.naoEnc,sit:o.c.sit||'',fat:o.c.fat||'',faturada:/fatur/i.test(o.c.fat||'')&&!/n[ãa]o|parcial/i.test(o.c.fat||'')})); }
+  const empCurta=e=>{ const t=String(e||''); return /fixcol/i.test(t)?'Fixcol':/colafix/i.test(t)?'Colafix':t.replace(/^Empresa\s*\d+\s*-\s*/i,''); };
+  const fcLbl=(o,todas)=>o.num+((todas||[]).filter(x=>x.num===o.num).length>1||(B.ger&&((B.ger.cargas||{})[o.num]||{}).outras&&((B.ger.cargas||{})[o.num].outras||[]).length)?' ('+empCurta(o.emp)+')':'');
+  /* 02/12/2026 ("um atalho no diário de bordo para a carga"): a carga do caminhão pelo agendamento ligado, pelo pedido ou pela carga do Focco */
+  function cargaDaEnt(e){ try{ const ags=(e.agIds||[]).map(agDe).filter(Boolean).concat(agsLocal(e.peds||[])); const a=ags.find(x=>x.carga)||ags[0];
+      if(a) return {k:'ag',id:a._id,num:a.carga||'',t:a.carga?'carga '+a.carga:'agendamento do pedido '+pedsDe(a).join(', ')};
+      const f=focCargas(e.peds||[]).filter(o=>!o.naoEnc); if(f.length) return {k:'foc',num:f[0].num,t:'carga '+fcLbl(f[0],f)+' (Do Focco)'};
+      if(e.carga) return {k:'foc',num:String(e.carga).replace(/\D/g,''),t:'carga '+e.carga}; }catch(er){} return null; }
   const hmB=iso=>{ try{ const d=new Date(iso); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); }catch(e){ return ''; } };
   /* 02/12/2026 ("o que ele faz quando o agendamento tem duas cargas, tem como ele considerar"): a solicitação olha pedido por pedido.
      Cada pedido pode estar num agendamento com dia, num agendamento sem dia, numa carga do Focco ainda sem agendamento ou em lugar nenhum.
      Só fica "pronta para confirmar" quando TODOS os pedidos têm dia; com parte agendada mostra o que falta e deixa confirmar só a parte. */
   function avalCob(s){ const ps=(s.peds||[]).map(nPed).filter(Boolean), ags=agsLocal(s.peds), fc=focCargas(s.peds).filter(o=>!o.naoEnc);
     const por=ps.map(p=>{ const a=ags.find(x=>pedsDe(x).includes(p)); if(a) return {p,k:a.data&&a.status==='agendado'?'ag':'semdia',carga:a.carga||'',ag:a};
-      const f=fc.find(o=>o.peds.includes(p)); if(f) return {p,k:'foc',carga:f.num,faturada:f.faturada}; return {p,k:'nada',carga:''}; });
-    const grp={}; por.forEach(o=>{ const key=o.k+'|'+(o.carga||(o.ag?o.ag._id:''))+'|'+(o.ag&&o.ag.data||''); (grp[key]=grp[key]||Object.assign({},o,{peds:[]})).peds.push(o.p); });
+      const f=fc.find(o=>o.peds.includes(p)); if(f) return {p,k:'foc',carga:f.num,lbl:fcLbl(f,fc),faturada:f.faturada}; return {p,k:'nada',carga:''}; });
+    const grp={}; por.forEach(o=>{ const key=o.k+'|'+(o.lbl||o.carga||(o.ag?o.ag._id:''))+'|'+(o.ag&&o.ag.data||''); (grp[key]=grp[key]||Object.assign({},o,{peds:[]})).peds.push(o.p); });
     return {ps,ags,fc,por,grp:Object.values(grp)}; }
-  const cgTx=o=>o.carga?'carga '+o.carga:'pedido'+(o.peds.length>1?'s ':' ')+o.peds.join(', ');
+  const cgTx=o=>o.carga?'carga '+(o.lbl||o.carga):'pedido'+(o.peds.length>1?'s ':' ')+o.peds.join(', ');
   function avalInfo(s){ const C=avalCob(s), G=C.grp, ag=G.filter(o=>o.k==='ag'), resto=G.filter(o=>o.k!=='ag');
     const dTx=o=>dsem(o.ag.data)+' '+br(o.ag.data)+(o.ag.hora?' às '+o.ag.hora:'');
-    const faltaTx=resto.map(o=>o.k==='semdia'?cgTx(o)+' sem dia no Agendamentos':o.k==='foc'?'carga '+o.carga+' montada no Focco'+(o.faturada?' (já faturada)':'')+', falta agendar':'pedido'+(o.peds.length>1?'s ':' ')+o.peds.join(', ')+' ainda não está em carga no Focco').join(' · ');
+    const faltaTx=resto.map(o=>o.k==='semdia'?cgTx(o)+' sem dia no Agendamentos':o.k==='foc'?'carga '+(o.lbl||o.carga)+' montada no Focco'+(o.faturada?' (já faturada)':'')+', falta agendar':'pedido'+(o.peds.length>1?'s ':' ')+o.peds.join(', ')+' ainda não está em carga no Focco').join(' · ');
     const cargas=ag.map(o=>({carga:o.carga||'',dia:o.ag.data,hora:o.ag.hora||'',peds:o.peds,agId:o.ag._id})).sort((a,b)=>(a.dia+a.hora).localeCompare(b.dia+b.hora));
     if(C.ps.length&&ag.length&&!resto.length){ const p0=cargas[0], dif=new Set(cargas.map(c=>c.dia+' '+c.hora)).size>1;
       return {k:'ok',t:cargas.length>1?(dif?cargas.length+' cargas em horários diferentes: ':cargas.length+' cargas, mesmo dia: ')+ag.map(o=>cgTx(o)+' '+dTx(o)).join(' · '):'Dia escolhido no Agendamentos: '+dTx(ag[0]),dia:p0.dia,hora:p0.hora,veic:(ag[0].ag.veiculo)||'',cargas}; }
     if(ag.length) return {k:'parc',t:'Agendado: '+ag.map(o=>cgTx(o)+' '+dTx(o)).join(' · ')+'. Falta: '+faltaTx,dia:cargas[0].dia,hora:cargas[0].hora,veic:(ag[0].ag.veiculo)||'',cargas,falta:resto.flatMap(o=>o.peds),foc:(resto.find(o=>o.k==='foc')||{}).carga};
-    if(!C.ags.length&&C.fc.length) return {k:'dia',foc:C.fc[0].num,t:'Carga '+C.fc.map(o=>o.num+(o.faturada?' (já faturada)':'')).join(', ')+' montada no Focco'+(B.ger&&B.ger.lido?' (robô leu às '+hmB(B.ger.lido)+')':'')+'. Avalie e agende no Agendamentos'+(resto.some(o=>o.k==='nada')?' · carga parcial: '+resto.filter(o=>o.k==='nada').map(o=>'faltam os pedidos '+o.peds.join(', ')).join(' · '):'')};
+    if(!C.ags.length&&C.fc.length) return {k:'dia',foc:C.fc[0].num,t:'Carga '+C.fc.map(o=>fcLbl(o,C.fc)+(o.faturada?' (já faturada)':'')).join(', ')+' montada no Focco'+(B.ger&&B.ger.lido?' (robô leu às '+hmB(B.ger.lido)+')':'')+'. Avalie e agende no Agendamentos'+(resto.some(o=>o.k==='nada')?' · carga parcial: '+resto.filter(o=>o.k==='nada').map(o=>'faltam os pedidos '+o.peds.join(', ')).join(' · '):'')};
     if(!C.ags.length) return s.montada?{k:'dia',t:'Carga montada no Focco. Esperando ela chegar no Agendamentos para avaliar'}:{k:'imp',t:'Falta montar a carga no Focco: copie os pedidos'};
-    return {k:'dia',t:G.filter(o=>o.k==='semdia').map(o=>(o.carga?'Carga '+o.carga:'O pedido')+' chegou do Focco').join(' · ')+'. Avalie e marque o dia no Agendamentos'+(resto.some(o=>o.k!=='semdia')?' · falta: '+resto.filter(o=>o.k!=='semdia').map(o=>o.k==='foc'?'carga '+o.carga+' montada no Focco':'pedidos '+o.peds.join(', ')+' sem carga').join(' · '):'')}; }
+    return {k:'dia',t:G.filter(o=>o.k==='semdia').map(o=>(o.carga?'Carga '+o.carga:'O pedido')+' chegou do Focco').join(' · ')+'. Avalie e marque o dia no Agendamentos'+(resto.some(o=>o.k!=='semdia')?' · falta: '+resto.filter(o=>o.k!=='semdia').map(o=>o.k==='foc'?'carga '+(o.lbl||o.carga)+' montada no Focco':'pedidos '+o.peds.join(', ')+' sem carga').join(' · '):'')}; }
   /* para o Agendamentos mostrar, na carga do Focco, quem pediu e para quando (29/11/2026) */
   P.bordoSolInfo=peds=>{ try{ const ps=(peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean); if(!ps.length||!B.sol) return null; const x=B.sol.find(s=>s.aberto!==false&&s.st!=='cancelado'&&(s.peds||[]).some(p=>ps.includes(String(p).replace(/\D/g,'')))); return x?{rep:x.repNome||'',dia:(x.quer&&x.quer.dia)||'',turno:(x.quer&&x.quer.turno)||'',cli:x.cli||'',origem:x.origem||'',st:x.st,recebido:x.recebido||'',carrAte:x.prazoCarr||'',peds:(x.peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean)}:null; }catch(e){ return null; } };
   /* 30/11/2026 · "incluir poder pesquisar": filtra os cartões das 3 colunas sem redesenhar */
@@ -864,6 +882,8 @@
     if(t.id==='bd-f-ped'){ addPeds(tx); } else { B.nova.peds=[...new Set(B.nova.peds.concat(pedLimpo(tx)))]; } rr(); });
   document.addEventListener('input',ev=>{ const t=ev.target; if(!t||t.id!=='bd-pq') return; const q=norm(t.value).trim().split(/\s+/).filter(Boolean);
     document.querySelectorAll('.bd-pl3 li[data-b]').forEach(li=>{ li.hidden=q.length&&!q.every(w=>li.dataset.b.includes(w)); }); });
+  document.addEventListener('input',ev=>{ const t=ev.target; if(t&&t.id&&t.id.startsWith('bd-pe-')&&B.edPed){ const E=B.edPed[t.id.slice(6)]; if(E){ E.txt=t.value; E.err=null; } } });
+  document.addEventListener('keydown',ev=>{ const t=ev.target; if(t&&t.id&&t.id.startsWith('bd-pe-')&&ev.key==='Enter'){ ev.preventDefault(); salvaPeds(t.id.slice(6)); return; } });
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(!t||!t.id) return;
     if(ev.key==='Enter'&&(t.id==='bd-f-ped'||t.id==='bd-n-ped')){ ev.preventDefault(); if(t.value.trim()){ if(t.id==='bd-f-ped') addPeds(t.value); else B.nova.peds=[...new Set(B.nova.peds.concat(pedLimpo(t.value)))]; t.value=''; rr(); } return; }
     if(ev.key==='Backspace'&&!t.value&&t.id==='bd-f-ped'&&B.f&&B.f.peds.length){ B.f.peds.pop(); olhaAg(); rr(); return; }
@@ -901,7 +921,8 @@
     if(a==='bd-filt'){ B.filt=v; P.render(); return; }
     if(a==='bd-dia'){ const n=+v; B.dia=n===0?B.diaLive:addD(B.dia,n); if(B.dia>B.diaLive) B.dia=B.diaLive; if(B.dia!==B.diaLive) lerOutro(B.dia); else B.outro=null; P.render(); return; }
     if(a==='bd-csv') return csvDia();
-    if(a==='bd-tvaba'){ B.tv.aba=v; B.tv.troca=Date.now(); B.tv.fixo=Date.now(); P.render(); return; }
+    if(a==='bd-tvcong'){ B.tv.cong=!B.tv.cong; B.tv.troca=Date.now(); try{ if(B.tv.cong) localStorage.setItem('bdTvCong',B.tv.aba); else localStorage.removeItem('bdTvCong'); }catch(er){} P.render(); return; }
+    if(a==='bd-tvaba'){ B.tv.aba=v; B.tv.troca=Date.now(); B.tv.fixo=Date.now(); if(B.tv.cong){ try{ localStorage.setItem('bdTvCong',v); }catch(er){} } P.render(); return; }
     if(a==='bd-tvcheia'){ B.tv.cheia=true; try{ document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().then(()=>P.render()).catch(()=>{}); }catch(e){} P.render(); return; }
     if(a==='bd-saba'){ B.solAba=v; P.render(); return; }
     if(a==='bd-email'){ B.novaAb=true; B.ov={email:1}; P.render(); setTimeout(()=>{ const t=document.getElementById('bd-em-tx'); t&&t.focus(); },60); return; }
@@ -918,6 +939,12 @@
     if(a==='bd-s-desm'){ try{ await solMuda(v,{montada:false,st:'recebido'},'Voltou para recebidas'); }catch(e){ P.erro(e); } P.render(); return; }
     if(a==='bd-s-cpp'){ const x=solDe(v); const ps=((x&&x.peds)||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean); if(!ps.length) return; await copiar(ps.join(',')); P.toast('Copiado: '+ps.join(',')+'. Cole no Focco e monte a carga.'); return; }
     if(a==='bd-s-cpall'){ const ps=semCargaPeds(); if(!ps.length) return; await copiar(ps.join(',')); P.toast(ps.length+' pedido'+(ps.length>1?'s':'')+' copiado'+(ps.length>1?'s':'')+'. Cole no Focco e monte a carga.'); return; }
+    if(a==='bd-cg'){ const e=entDe(v), cg=e&&cargaDaEnt(e); B.menu=null; if(!cg) return P.toast('Não achei a carga deste caminhão.');
+      if(cg.k==='ag'){ P.go('agendamentos'); let n=0; const tenta=()=>{ n++; const pronto=S.view==='agendamentos'&&document.querySelector('#view .ag-head'); if(pronto&&P.agAbrir){ setTimeout(()=>{ try{ P.agAbrir(cg.id); }catch(er){} },120); return; } if(n<40) setTimeout(tenta,150); }; setTimeout(tenta,150); return; }
+      if(window.__agend){ window.__agend.aba='focco'; window.__agend.q=cg.num; } P.go('agendamentos'); return; }
+    if(a==='bd-s-ped'){ const s=solDe(v); if(!s) return; B.edPed=B.edPed||{}; B.edPed[v]={txt:(s.peds||[]).join(', ')}; P.render(); setTimeout(()=>{ const t=document.getElementById('bd-pe-'+v); if(t){ t.focus(); t.select(); } },40); return; }
+    if(a==='bd-s-px'){ if(B.edPed) delete B.edPed[v]; P.render(); return; }
+    if(a==='bd-s-pok') return salvaPeds(v);
     if(a==='bd-s-conf'){ const s=solDe(v); if(!s) return; const I=avalInfo(s); if(I.k==='parc'&&b.dataset.p){ if(!confirm('Confirmar ao representante só o que já tem dia?\n\n'+I.t)) return; return liberar(v,{dia:I.dia,hora:I.hora,veic:I.veic,manter:true,cargas:I.cargas,falta:I.falta}); }
       if(I.k!=='ok') return P.toast(I.t); return liberar(v,{dia:I.dia,hora:I.hora,veic:I.veic,manter:true,cargas:I.cargas}); }
     if(a==='bd-s-volta'){ try{ await solMuda(v,{st:'recebido'},'Voltou para Recebido'); }catch(e){ P.erro(e); } P.render(); return; }
@@ -951,7 +978,7 @@
     if(a==='bd-rcsv'){ const R=B.rel.d; if(!R) return; baixar('diario-de-bordo-'+B.rel.mes+'.csv',[['Dia','Ordem','Motorista','Cliente','Representante','Pedidos','Placa','Veículo','Chegada','Agenda','Tipo','Mix','Faturado','Carregado','Finalizado','No pátio (min)','Desistente','Motivo','Observação','Motivo da demora','Obs. da demora']].concat(ordena(R.ent).sort((a,b)=>String(a.dia).localeCompare(String(b.dia))).map(e=>[br(e.dia),e.ord,e.mot,e.cli,e.repNome,(e.peds||[]).join(' '),e.placa,veicN(e.veic),hm(e.cheg),agTxt(e),e.tipo==='pit'?'PIT':'Carrega'].concat(ETAPAS.map(([k])=>hm((e.et||{})[k]))).concat([patioMin(e),e.des?hm(e.des.em):'',e.des?e.des.motivo:'',e.obs||'',(e.dem||{}).motivo||'',(e.dem||{}).obs||''])))); return; } });
   /* TV: troca de aba sozinha (tocar numa aba segura ela por 2 min) */
   setInterval(()=>{ if(MTV()) return; if(S.view!=='bordotv'){ if(document.body.classList.contains('bd-tvon')) document.body.classList.remove('bd-tvon'); B.tv.cheia=false; return; }
-    const ag=Date.now(); if(ag-B.tv.fixo<120000) return; if(ag-B.tv.troca>=segTV()*1000){ B.tv.aba=B.tv.aba==='diario'?'agend':'diario'; B.tv.troca=ag; P.render(); } },1000);
+    const ag=Date.now(); if(B.tv.cong||ag-B.tv.fixo<120000) return; if(ag-B.tv.troca>=segTV()*1000){ B.tv.aba=B.tv.aba==='diario'?'agend':'diario'; B.tv.troca=ag; P.render(); } },1000);
   /* 27/11/2026: o navegador só deixa ocupar a tela toda depois de um clique: na TV sozinha, o primeiro clique em qualquer lugar já põe em tela cheia */
   document.addEventListener('click',ev=>{ try{ if((S.view!=='bordotv'&&!MTV())||document.fullscreenElement||!document.body.classList.contains('bd-tvon')) return; if(ev.target.closest&&ev.target.closest('[data-act="bd-tvcheia"]')) return;
     document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().then(()=>P.render()).catch(()=>{}); }catch(e){} },true);
@@ -1181,5 +1208,11 @@
   .bd-avl.parc{background:#fdf1dc;color:#7a4b06}
 
   .bd-seg2 .fab[aria-pressed=true]{background:#EEE4F5;color:#6B3E8E;font-weight:800}
+
+  .bd-pedit{font-size:12px;font-weight:600;margin-left:6px}.bd-cdpe{margin:6px 0;display:flex;flex-direction:column;gap:6px}.bd-cdpe>div{display:flex;gap:8px;align-items:center}
+
+  .bd-cgl{display:block;font-size:12px;font-weight:700;margin-top:2px;text-align:left;padding:0}
+
+  .bd-tvcg{display:block;font-size:.72em;font-weight:700;color:#1f5f99;line-height:1.1}.bd-tvcong{margin-left:.8em;font:inherit;font-size:.95em;font-weight:700;border:1px solid currentColor;border-radius:999px;background:transparent;color:inherit;padding:.15em .8em;cursor:pointer}.bd-tvcong.on{background:#163c52;color:#fff;border-color:#163c52}
 </style>`);
 })();

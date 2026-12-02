@@ -279,7 +279,7 @@
       ${F.edit?`<div class="bd-f4">${ETAPAS.map(([k,n])=>`<label class="bd-lb">${k==='fim'?'Finalizado (saiu)':n}<input id="${ETID[k]}" class="bd-in" inputmode="numeric" maxlength="5" autocomplete="off" value="${esc((F.ets||{})[k]||'')}" placeholder="—"${er.id===ETID[k]?' aria-invalid="true"':''}></label>`).join('')}</div>${ETAPAS.map(([k])=>eB(ETID[k])).join('')}`:''}
       <label class="bd-lb">Cliente <small>(opcional)</small><input id="bd-f-cli" class="bd-in" maxlength="80" autocomplete="off" value="${esc(F.cli||'')}" placeholder="Nome do cliente (vem sozinho do pedido agendado)"></label>
       <label class="bd-lb">Observação <small>(opcional)</small><textarea id="bd-f-obs" class="bd-in" rows="2" maxlength="300" placeholder="Ex.: veio sem lona, motorista vai almoçar, carga parcial, chegou com outro caminhão">${esc(F.obs||'')}</textarea></label>
-      <div class="bd-lb">Pedidos<div class="bd-chips" id="bd-f-chips">${F.peds.map((p,i)=>`<span class="bd-chip">${esc(p)}<button type="button" data-act="bd-f-px" data-v="${i}" aria-label="Tirar o pedido ${esc(p)}">×</button></span>`).join('')}<input id="bd-f-ped" inputmode="numeric" autocomplete="off" placeholder="${F.peds.length?'mais pedidos…':'Digite os pedidos ou o nº da carga'}"></div>
+      <div class="bd-lb">Pedidos ou nº da carga<div class="bd-chips" id="bd-f-chips">${F.peds.map((p,i)=>`<span class="bd-chip">${esc(p)}<button type="button" data-act="bd-f-px" data-v="${i}" aria-label="Tirar o pedido ${esc(p)}">×</button></span>`).join('')}<input id="bd-f-ped" inputmode="numeric" autocomplete="off" placeholder="${F.peds.length?'mais pedidos…':'Digite os pedidos ou o nº da carga'}"></div>
         ${F.carga?`<p class="bd-cgf">Carga <b>${esc(F.carga)}</b> <button type="button" class="bd-lk" data-act="bd-f-cgx">tirar</button></p>`:(()=>{ const a=F.peds.length?(agsLocal(F.peds).find(x=>x.carga)||{}).carga||((focCargas(F.peds).filter(o=>!o.naoEnc)[0]||{}).num):''; return a?`<p class="bd-cgf">Carga <b>${esc(a)}</b> <small>(pelo pedido)</small></p>`:''; })()}
         ${F.cgEsc?`<div class="bd-cgesc"><b>A carga ${esc(F.cgEsc.num)} existe nas duas empresas. Qual é?</b>${F.cgEsc.cs.map((c,i)=>`<button type="button" class="bd-b0 sm" data-act="bd-f-cgesc" data-v="${i}">${esc(c.emp||'Empresa '+(i+1))} · pedido${c.peds.length>1?'s':''} ${esc(c.peds.join(', '))}${c.cli?' · '+esc(c.cli):''}</button>`).join('')}</div>`:''}
         ${F.info?`<p class="bd-info ${F.info.t}">${esc(F.info.x)}</p>`:'<p class="bd-hint">Enter ou vírgula separa. Pode colar vários de uma vez. O nº da carga puxa os pedidos dela.</p>'}</div>
@@ -385,9 +385,9 @@
     catch(e){ I.salv=false; P.erro(e); } P.render(); }
   function topoDia(d){ const live=d===B.diaLive, dt=new Date(d+'T12:00:00');
     return `<header class="bd-top"><div><p class="bd-eb"><button type="button" class="bd-dn" data-act="bd-dia" data-v="-1" aria-label="Dia anterior">‹</button>${esc(DSL[dt.getDay()])}, ${esc(br(d))}${live?' · hoje':''}<button type="button" class="bd-dn" data-act="bd-dia" data-v="1" aria-label="Próximo dia"${live?' disabled':''}>›</button>${live?'':'<button type="button" class="bd-lk" data-act="bd-dia" data-v="0">Voltar para hoje</button>'}</p><h1>Diário de bordo</h1>${P.agRobo?`<p class="bd-robo">${P.agRobo()}</p>`:''}</div>
-      <div class="bd-ta">${adm()&&live&&!B.imp?'<button type="button" class="btn sec" data-act="bd-imp">Trazer do programa antigo</button>':''}<button type="button" class="btn sec" data-act="bd-csv">Planilha do dia</button>${P.viewOk('bordotv')?`<a class="btn sec" href="${esc(tvUrl())}" target="_blank" rel="noopener" title="Abre numa aba nova: arraste para o monitor e aperte F11">TV ↗</a>`:''}${pode()&&live?'<button type="button" class="btn" data-act="bd-nova">+ Registrar chegada</button>':''}</div></header>`; }
+      <div class="bd-ta">${adm()&&live&&!B.imp?'<button type="button" class="btn sec" data-act="bd-imp">Trazer do programa antigo</button>':''}<button type="button" class="btn sec" data-act="bd-ib" title="Quanto de cada item nas cargas dos caminhões de hoje">🔍 Itens das cargas</button><button type="button" class="btn sec" data-act="bd-csv">Planilha do dia</button>${P.viewOk('bordotv')?`<a class="btn sec" href="${esc(tvUrl())}" target="_blank" rel="noopener" title="Abre numa aba nova: arraste para o monitor e aperte F11">TV ↗</a>`:''}${pode()&&live?'<button type="button" class="btn" data-act="bd-nova">+ Registrar chegada</button>':''}</div></header>`; }
   function placaMini(p){ p=plN(p); return `<span class="bd-pl" aria-label="Placa ${esc(p)}">${esc(p)}</span>`; }
-  function ovHtml(){ const O=B.ov; if(!O) return '';
+  function ovHtml(){ if(B.ib&&S.view!=='bordotv') return itemBuscaHtml(); const O=B.ov; if(!O) return '';
     if(O.f&&B.f) return `<div class="bd-ov" role="dialog" aria-modal="true" aria-label="${B.f.edit?'Corrigir registro':'Registrar chegada'}"><div class="bd-ovb"><div class="bd-ovh"><h2>${B.f.edit?'Corrigir registro':'Registrar chegada'}</h2><button type="button" class="bd-x" data-act="bd-ovx" aria-label="Fechar">×</button></div>${formChegada(false)}</div></div>`;
     if(O.dem){ const e=entDe(O.dem.id); if(!e) return ''; return `<div class="bd-ov" role="dialog" aria-modal="true" aria-label="Motivo da demora"><div class="bd-ovb sm">${demHtml(e)}</div></div>`; }
     if(O.des){ const e=entDe(O.des.id); if(!e) return ''; return `<div class="bd-ov" role="dialog" aria-modal="true" aria-label="Marcar desistente"><div class="bd-ovb sm">${desHtml(e)}</div></div>`; }
@@ -429,13 +429,32 @@
       ${semPal?`<p class="bd-tvitw">${semPal} ite${semPal>1?'ns':'m'} sem palete cadastrado: o total de paletes não inclui ${semPal>1?'esses itens':'esse item'}.</p>`:''}
       ${ls.length?`<table class="bd-tvitt"><thead><tr><th>Código</th><th class="l">Produto</th><th>Quantidade</th><th>Paletes</th>${cg.k==='foc'?'<th>Já atendido</th>':''}<th class="l">Pedido</th></tr></thead><tbody>${ls.map(i=>{ const pp=S_&&S_.porCod[String(i.c).toUpperCase()]; return `<tr><td class="b cd">${esc(i.c)}</td><td class="l">${esc(i.d)}</td><td class="b">${n(i.q)} <small>${esc(i.un)}</small></td><td>${pp!=null?n(pp):'—'}</td>${cg.k==='foc'?`<td>${i.at?n(i.at):'—'}</td>`:''}<td class="l ps">${esc([...i.peds].join(', '))}</td></tr>`; }).join('')}</tbody></table>`:'<p class="bd-tvvz">Sem itens: a carga ainda não tem os itens do Focco.</p>'}
       <p class="bd-tvitn">Fecha sozinha em 1 minuto · toque fora para fechar</p></div></div>`; }
+  /* 02/12/2026 ("pesquisar totais por item, por exemplo quanto de AC1 em quais cargas"): busca nos itens das cargas dos caminhões do dia */
+  const cdN=c=>String(c||'').toUpperCase().replace(/\s+/g,'').replace(/^([A-Z]+)0*(\d+)$/,'$1$2');
+  function itemBusca(q){ const t=String(q||'').trim(); if(t.length<2) return null; const qn=cdN(t), toks=norm(t).split(/\s+/).filter(Boolean);
+    const bate=i=>{ const c=String(i.c||'').toUpperCase(); if(cdN(c)===qn||c===t.toUpperCase()||cdN(c).startsWith(qn)&&qn.length>=3) return true; const d=norm(i.d||''); return toks.every(w=>d.split(/[^a-z0-9]+/).includes(w)||d.includes(w)&&w.length>=4); };
+    const it={}, vistos=new Set();
+    ordena(vivos(B.ent)).forEach(e=>{ if(e.des) return; const cg=cargaDaEnt(e); if(!cg) return; const chave=(cg.k==='ag'?'a':'f')+cg.num+'|'+cg.id; if(vistos.has(chave)&&cg.num) return; vistos.add(chave); const st=estado(e);
+      cg.it().filter(bate).forEach(i=>{ const k=String(i.c||i.d).toUpperCase(); const o=it[k]||(it[k]={c:i.c,d:i.d,un:i.un,q:0,cs:[]}); o.q+=i.q; let l=o.cs.find(x=>x.e===e._id); if(!l){ l={e:e._id,ord:e.ord,mot:e.mot,placa:e.placa,num:cg.num,q:0,st:st.k==='fim'?'Saiu':st.k==='pend'?ETN[st.etapa]:''}; o.cs.push(l); } l.q+=i.q; }); });
+    const ls=Object.values(it).sort((a,b)=>b.q-a.q); if(P.agSomaItens) ls.forEach(o=>{ const r=P.agSomaItens([{c:o.c,d:o.d,un:o.un,q:o.q}]); o.pal=r&&r.porCod?r.porCod[String(o.c).toUpperCase()]:null; o.pp=o.pal&&o.q?o.q/o.pal:null; });
+    return ls; }
+  function itemBuscaRes(q){ const ls=itemBusca(q), n=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?2:d});
+    if(!ls) return '<p class="bd-ibh">Digite o código ou o nome do produto (ex.: AC1, AC0005, rejunte cinza).</p>';
+    if(!ls.length) return '<p class="bd-ibh">Nenhum item com "'+esc(q)+'" nas cargas dos caminhões de hoje.</p>';
+    return ls.map(o=>`<section class="bd-ibi"><div class="bd-ibt"><div><b>${esc(o.c)}</b><span>${esc(o.d)}</span></div><div class="bd-ibtot"><b>${n(o.q,0)} ${esc((o.un||'').toLowerCase())}</b>${o.pal!=null?`<span>${n(o.pal)} palete${o.pal>=1.995?'s':''}</span>`:''}</div></div>
+      <table class="bd-ibtab"><thead><tr><th>Nº</th><th class="l">Motorista</th><th>Placa</th><th>Carga</th><th>Quantidade</th>${o.pp?'<th>Paletes</th>':''}<th class="l">Etapa</th></tr></thead><tbody>${o.cs.map(l=>`<tr><td class="b">${l.ord}</td><td class="l">${esc(l.mot)}</td><td class="b">${esc(l.placa)}</td><td>${esc(l.num||'—')}</td><td class="b">${n(l.q,0)} ${esc((o.un||'').toLowerCase())}</td>${o.pp?`<td>${n(l.q/o.pp)}</td>`:''}<td class="l">${esc(l.st==='Saiu'?'✓ Saiu':l.st?'Esperando '+l.st.toLowerCase():'')}</td></tr>`).join('')}</tbody></table></section>`).join(''); }
+  function itemBuscaHtml(){ const Q=B.ib; if(!Q) return '';
+    return `<div class="bd-tvit bd-ibov" role="dialog" aria-modal="true" aria-label="Itens nas cargas de hoje" data-act="bd-ibx"><div class="bd-tvitb" data-act="bd-ibin">
+      <div class="bd-tvith"><div><span class="bd-tvitk">Cargas dos caminhões de hoje</span><b>Quanto tem de cada item</b></div><button type="button" class="bd-tvitc" data-act="bd-ibx" aria-label="Fechar">✕ Fechar</button></div>
+      <div class="bd-ibq"><input id="bd-ib-q" class="bd-in" autocomplete="off" placeholder="Código ou nome do produto: AC1, AC0005, rejunte cinza…" value="${esc(Q.q||'')}"></div>
+      <div id="bd-ib-res" class="bd-ibres">${itemBuscaRes(Q.q)}</div></div></div>`; }
   function vTV(){ iniciar(); Promise.resolve().then(tvCabe); setTimeout(tvCabe,400); const so=tvSolo(); try{ document.body.classList.toggle('bd-tvon',so); }catch(e){}
     const ab=B.tv.aba, ag=new Date(), rel=String(ag.getHours()).padStart(2,'0')+':'+String(ag.getMinutes()).padStart(2,'0');
     const corpo=ab==='agend'?tvAgend():tvDiario();
     return `<div class="bd-tv${so?' so':''}"><header class="bd-tvh"><div class="bd-tvlogo"><img src="icons/logo-colafix-escuro.png" alt="Colafix"></div>
       <nav class="bd-tvt" aria-label="Telas da TV"><button type="button" data-act="bd-tvaba" data-v="diario" aria-pressed="${ab==='diario'}">Diário de bordo</button><button type="button" data-act="bd-tvaba" data-v="agend" aria-pressed="${ab==='agend'}">Agendados</button></nav>
       <span class="bd-tvd">${esc(br(B.diaLive))}</span><div class="bd-tvk">${corpo.k}</div><div class="bd-tvc" data-rtv-clk>${rel}</div>${document.fullscreenElement?'':`<button type="button" class="bd-tvfs" data-act="bd-tvcheia" title="Ocupa a tela toda (ou aperte F11). Esc para sair.">⛶ Tela cheia</button>`}</header>
-      <div class="bd-tvb">${corpo.h}</div>${tvItensHtml()}<footer class="bd-tvf">${corpo.f}<span class="r">${B.tv.cong?'Parada nesta aba':'Troca de aba sozinha a cada '+segTV()+' s'} · atualiza sozinho <button type="button" class="bd-tvcong${B.tv.cong?' on':''}" data-act="bd-tvcong" title="${B.tv.cong?'Voltar a trocar entre Diário e Agendados':'Deixar esta aba parada na tela'}">${B.tv.cong?'▶ Voltar a trocar':'⏸ Congelar nesta aba'}</button></span></footer></div>`; }
+      <div class="bd-tvb">${corpo.h}</div>${tvItensHtml()}${itemBuscaHtml()}<footer class="bd-tvf">${corpo.f}<span class="r"><button type="button" class="bd-tvcong" data-act="bd-ib" title="Quanto de cada item nas cargas de hoje">🔍 Buscar item</button> ${B.tv.cong?'Parada nesta aba':'Troca de aba sozinha a cada '+segTV()+' s'} · atualiza sozinho <button type="button" class="bd-tvcong${B.tv.cong?' on':''}" data-act="bd-tvcong" title="${B.tv.cong?'Voltar a trocar entre Diário e Agendados':'Deixar esta aba parada na tela'}">${B.tv.cong?'▶ Voltar a trocar':'⏸ Congelar nesta aba'}</button></span></footer></div>`; }
   /* 27/11/2026 · TV dos motoristas ("uma tela para deixar lá com os freteiros"): só a fila de hoje, letra grande, sem cliente nem
      representante. Cada caminhão: nº, placa, primeiro nome, em que etapa está (Mix · Faturado · Carregado · Liberado) e há quanto tempo
      espera. Quem mudou de etapa nos últimos 3 minutos pisca em amarelo. Liberado fica 20 minutos com "pode sair" e some.
@@ -914,6 +933,7 @@
     if(t.id==='bd-f-ped'){ addPeds(tx); } else { B.nova.peds=[...new Set(B.nova.peds.concat(pedLimpo(tx)))]; } rr(); });
   document.addEventListener('input',ev=>{ const t=ev.target; if(!t||t.id!=='bd-pq') return; const q=norm(t.value).trim().split(/\s+/).filter(Boolean);
     document.querySelectorAll('.bd-pl3 li[data-b]').forEach(li=>{ li.hidden=q.length&&!q.every(w=>li.dataset.b.includes(w)); }); });
+  document.addEventListener('input',ev=>{ const t=ev.target; if(t&&t.id==='bd-ib-q'&&B.ib){ B.ib.q=t.value; B.ib.em=Date.now(); const r=document.getElementById('bd-ib-res'); if(r) r.innerHTML=itemBuscaRes(t.value); } });
   document.addEventListener('input',ev=>{ const t=ev.target; if(t&&t.id&&t.id.startsWith('bd-pe-')&&B.edPed){ const E=B.edPed[t.id.slice(6)]; if(E){ E.txt=t.value; E.err=null; } } });
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(t&&t.id&&t.id.startsWith('bd-pe-')&&ev.key==='Enter'){ ev.preventDefault(); salvaPeds(t.id.slice(6)); return; } });
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(!t||!t.id) return;
@@ -955,6 +975,8 @@
     if(a==='bd-filt'){ B.filt=v; P.render(); return; }
     if(a==='bd-dia'){ const n=+v; B.dia=n===0?B.diaLive:addD(B.dia,n); if(B.dia>B.diaLive) B.dia=B.diaLive; if(B.dia!==B.diaLive) lerOutro(B.dia); else B.outro=null; P.render(); return; }
     if(a==='bd-csv') return csvDia();
+    if(a==='bd-ib'){ B.ib={q:'',em:Date.now()}; B.tv.fixo=Date.now(); P.render(); setTimeout(()=>{ const i=document.getElementById('bd-ib-q'); if(i) i.focus(); },60); return; }
+    if(a==='bd-ibx'){ B.ib=null; P.render(); return; }
     if(a==='bd-tvit'){ B.tv.itens={id:v,em:Date.now()}; B.tv.fixo=Date.now(); P.render(); return; }
     if(a==='bd-tvitx'){ B.tv.itens=null; P.render(); return; }
     if(a==='bd-tvcong'){ B.tv.cong=!B.tv.cong; B.tv.troca=Date.now(); try{ if(B.tv.cong) localStorage.setItem('bdTvCong',B.tv.aba); else localStorage.removeItem('bdTvCong'); }catch(er){} P.render(); return; }
@@ -1014,7 +1036,7 @@
     if(a==='bd-rcsv'){ const R=B.rel.d; if(!R) return; baixar('diario-de-bordo-'+B.rel.mes+'.csv',[['Dia','Ordem','Motorista','Cliente','Representante','Pedidos','Placa','Veículo','Chegada','Agenda','Tipo','Mix','Faturado','Carregado','Finalizado','No pátio (min)','Desistente','Motivo','Observação','Motivo da demora','Obs. da demora']].concat(ordena(R.ent).sort((a,b)=>String(a.dia).localeCompare(String(b.dia))).map(e=>[br(e.dia),e.ord,e.mot,e.cli,e.repNome,(e.peds||[]).join(' '),e.placa,veicN(e.veic),hm(e.cheg),agTxt(e),e.tipo==='pit'?'PIT':'Carrega'].concat(ETAPAS.map(([k])=>hm((e.et||{})[k]))).concat([patioMin(e),e.des?hm(e.des.em):'',e.des?e.des.motivo:'',e.obs||'',(e.dem||{}).motivo||'',(e.dem||{}).obs||''])))); return; } });
   /* TV: troca de aba sozinha (tocar numa aba segura ela por 2 min) */
   setInterval(()=>{ if(MTV()) return; if(S.view!=='bordotv'){ if(document.body.classList.contains('bd-tvon')) document.body.classList.remove('bd-tvon'); B.tv.cheia=false; return; }
-    const ag=Date.now(); if(B.tv.itens&&ag-B.tv.itens.em>60000){ B.tv.itens=null; P.render(); } if(B.tv.itens||B.tv.cong||ag-B.tv.fixo<120000) return; if(ag-B.tv.troca>=segTV()*1000){ B.tv.aba=B.tv.aba==='diario'?'agend':'diario'; B.tv.troca=ag; P.render(); } },1000);
+    const ag=Date.now(); if(B.tv.itens&&ag-B.tv.itens.em>60000){ B.tv.itens=null; P.render(); } if(B.ib&&ag-B.ib.em>180000){ B.ib=null; P.render(); } if(B.ib||B.tv.itens||B.tv.cong||ag-B.tv.fixo<120000) return; if(ag-B.tv.troca>=segTV()*1000){ B.tv.aba=B.tv.aba==='diario'?'agend':'diario'; B.tv.troca=ag; P.render(); } },1000);
   /* 27/11/2026: o navegador só deixa ocupar a tela toda depois de um clique: na TV sozinha, o primeiro clique em qualquer lugar já põe em tela cheia */
   document.addEventListener('click',ev=>{ try{ if((S.view!=='bordotv'&&!MTV())||document.fullscreenElement||!document.body.classList.contains('bd-tvon')) return; if(ev.target.closest&&ev.target.closest('[data-act="bd-tvcheia"]')) return;
     document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().then(()=>P.render()).catch(()=>{}); }catch(e){} },true);
@@ -1270,5 +1292,11 @@
   .bd-tvitn{padding:0 1.3em 1em}
 
   .bd-cgf{margin:.35em 0 0;font-size:13px;color:#1f5f99}.bd-cgf small{color:var(--muted)}.bd-cgesc{display:flex;flex-direction:column;gap:6px;margin-top:8px;padding:10px;border-radius:10px;background:#fdf1dc}.bd-cgesc b{color:#7a4b06;font-size:13px}.bd-cgesc .bd-b0{text-align:left;white-space:normal}
+
+  .bd-ibq{padding:1em 1.3em .3em}.bd-ibq input{width:100%;font-size:1.3em;padding:.5em .7em}
+  .bd-ibres{padding:0 1.3em 1em}.bd-ibh{color:#5d6e77;margin:.8em 0}
+  .bd-ibi{border:1px solid #dde4e8;border-radius:.6em;margin-top:.8em;overflow:hidden}.bd-ibt{display:flex;justify-content:space-between;gap:1em;align-items:center;background:#f2f5f7;padding:.6em .9em}
+  .bd-ibt b{font-size:1.25em;color:#163c52;margin-right:.5em}.bd-ibt span{color:#33464f}.bd-ibtot{text-align:right}.bd-ibtot b{display:block;font-size:1.5em;margin:0}.bd-ibtot span{color:#1f5f99;font-weight:700}
+  .bd-ibtab{width:100%;border-collapse:collapse}.bd-ibtab th{font-size:.8em;color:#5d6e77;font-weight:600;padding:.35em .6em;border-bottom:1px solid #dde4e8}.bd-ibtab td{padding:.4em .6em;border-bottom:1px solid #eef2f4;text-align:center}.bd-ibtab .l{text-align:left}.bd-ibtab .b{font-weight:800}
 </style>`);
 })();

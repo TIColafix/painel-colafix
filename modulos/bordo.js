@@ -114,7 +114,7 @@
     return [...out.values()]; }
   function classAg(ags,dia){ const ag=ags.filter(x=>x.status==='agendado'&&x.data); if(!ag.length) return {k:'sem'}; const d=ag.map(x=>x.data).sort()[0];
     return d===dia?{k:'agendado',d}:d>dia?{k:'antecipado',d}:{k:'atrasado',d}; }
-  const agTxt=e=>e.agKind==='agendado'?'Agendado':e.agKind==='antecipado'?'Antecipado · era '+br(e.agData):e.agKind==='atrasado'?'Atrasado · era '+br(e.agData):'Sem agenda';
+  const agTxt=e=>e.agKind==='agendado'?'Agendado':e.agKind==='antecipado'?'Agendado para '+br(e.agData)+' (veio antes)':e.agKind==='atrasado'?'Atrasado · era '+br(e.agData):'Sem agenda';
   async function gravaAg(x,o,t){ const em=new Date().toISOString(); o=Object.assign({},o,{alteradoEm:em,alteradoPor:S.uid,alteradoPorNome:eu()}); if(t) o.hist=(x.hist||[]).concat([{em,por:eu(),t}]).slice(-40);
     await P.db().collection('agendamentos').doc(x._id).set(o,{merge:true}); Object.assign(x,o); }
   const solDosPeds=peds=>B.sol.find(s=>(s.peds||[]).some(p=>peds.includes(String(p))));
@@ -125,10 +125,18 @@
      média, relatório) descontam as pausas, e durante o pernoite não há atraso nem aviso. */
   const ABRE=()=>{ const a=String((B.cfg||{}).abre||''); return /^([01]?\d|2[0-3]):[0-5]\d$/.test(a)?a:'07:00'; };
   const pernAte=em=>{ const d=new Date(em), dia=diaDe(em), [hh,mm]=ABRE().split(':').map(Number), alvo=(d.getHours()*60+d.getMinutes()<hh*60+mm)?dia:proxUtil(dia,1); const x=new Date(alvo+'T00:00:00'); x.setHours(hh,mm,0,0); return x.toISOString(); };
-  const pausasDe=e=>(e.pausas||[]).concat(e.pern&&e.pern.em?[{de:e.pern.em,ate:e.pern.ate||pernAte(e.pern.em)}]:[]);
+  const abreDe=dia=>{ const [hh,mm]=ABRE().split(':').map(Number), x=new Date(dia+'T00:00:00'); x.setHours(hh,mm,0,0); return x.toISOString(); };
+  /* 02/12/2026 ("por que antec.? não pode ficar cinza e deixar escrito que vai ficar para amanhã?"): quem chegou antes do dia agendado
+     já fica "para o dia dele" sozinho (relógio parado da chegada até a abertura do dia agendado), a não ser que alguém marque uma etapa
+     antes disso (então está carregando hoje) ou toque em "Carregar hoje" (pernNao). */
+  function autoPern(e){ if(!e||e.pern||e.pernNao||e.agKind!=='antecipado'||!e.agData||!e.cheg||e.agData<=diaDe(e.cheg)) return null; const ate=abreDe(e.agData);
+    const et=e.et||{}; if(Object.values(et).some(t=>t&&t<ate)) return null; return {em:e.cheg,ate,auto:true}; }
+  const pernDe=e=>e&&e.pern&&e.pern.em?{em:e.pern.em,ate:e.pern.ate||pernAte(e.pern.em)}:autoPern(e);
+  const pausasDe=e=>(e.pausas||[]).concat(pernDe(e)?[pernDe(e)]:[]);
+  const pernTxt=e=>{ const p=pernDe(e); if(!p) return ''; const d=diaDe(p.ate), h=hoje(); return d===addD(h,1)?'amanhã':d===h?'hoje '+hm(p.ate):dsem(d)+' '+br(d); };
   function pausaMin(e,a,b){ if(!a) return 0; const A=new Date(a).getTime(), Z=b?new Date(b).getTime():Date.now(); let t=0;
     pausasDe(e).forEach(p=>{ const x=Math.max(A,new Date(p.de).getTime()), y=Math.min(Z,new Date(p.ate).getTime()); if(y>x) t+=y-x; }); return Math.round(t/60000); }
-  const emPern=e=>!!(e&&e.pern&&e.pern.em&&!e.des&&!(e.et||{}).fim&&Date.now()<new Date(e.pern.ate||pernAte(e.pern.em)).getTime());
+  const emPern=e=>{ const p=pernDe(e); return !!(p&&!e.des&&!(e.et||{}).fim&&Date.now()<new Date(p.ate).getTime()); };
   function estado(e){ if(e.removido) return {k:'rem'}; if(e.des) return {k:'des'}; const et=e.et||{}; if(et.fim) return {k:'fim'}; let prev=e.cheg;
     for(const [k] of ETAPAS){ if(et[k]){ prev=et[k]; continue; } const m=Math.max(0,minDe(prev)-pausaMin(e,prev)), pn=emPern(e); return {k:'pend',etapa:k,min:m,atr:!pn&&m>lim(k),desde:prev,pern:pn}; } return {k:'fim'}; }
   const patioMin=e=>{ const fim=(e.et||{}).fim||(e.des&&e.des.em); return e.cheg?Math.max(0,minDe(e.cheg,fim||null)-pausaMin(e,e.cheg,fim||null)):null; };
@@ -226,10 +234,11 @@
     try{ await P.db().collection('bordo').doc(id).update(o); Object.assign(e,o); if(msg) P.toast(msg); }catch(er){ P.erro(er); } P.render(); }
   const marca=()=>({em:new Date().toISOString(),por:eu()});
   function pernoite(id){ const e=entDe(id); if(!e) return; const ps=(e.pausas||[]).slice();
-    if(emPern(e)){ if(!confirm('Desfazer "ficou para outro dia" de '+e.mot+'? O relógio volta a contar desde a chegada.')) return; return grava1(id,{pern:null},'Desfeito: o relógio voltou a contar.'); }
+    if(emPern(e)){ if(!confirm((e.pern?'Desfazer "ficou para outro dia"':'Carregar '+e.mot+' hoje (ele veio antes do dia agendado)')+'? O relógio volta a contar desde a chegada.')) return;
+      return grava1(id,e.pern?{pern:null}:{pernNao:true},e.pern?'Desfeito: o relógio voltou a contar.':'Vai carregar hoje: o relógio voltou a contar.'); }
     if(e.pern&&e.pern.em) ps.push({de:e.pern.em,ate:e.pern.ate||pernAte(e.pern.em)});
     const em=new Date().toISOString(), ate=pernAte(em), d=diaDe(ate);
-    return grava1(id,{pern:{em,ate,por:eu()},pausas:ps},'Ficou para outro dia: o relógio para até '+hm(ate)+' de '+dsem(d)+' '+br(d)+'.'); }
+    return grava1(id,{pern:{em,ate,por:eu()},pausas:ps,pernNao:null},'Ficou para outro dia: o relógio para até '+hm(ate)+' de '+dsem(d)+' '+br(d)+'.'); }
   function chamar(id){ const e=entDe(id); if(!e) return; if(e.cham){ if(!confirm('Desfazer o chamado de '+e.mot+'? A TV volta para AGUARDANDO.')) return; return grava1(id,{cham:null,entrou:null},'Chamado desfeito.'); }
     return grava1(id,{cham:marca()},e.mot+' chamado · a TV dos motoristas mostra ENTRADA LIBERADA.'); }
   function entrou(id){ const e=entDe(id); if(!e) return; if(e.entrou){ if(!confirm('Desfazer a entrada de '+e.mot+'?')) return; return grava1(id,{entrou:null},'Entrada desfeita.'); }
@@ -340,7 +349,7 @@
     if(aberto) setTimeout(mnPos,0);
     const mn=w?`<div class="bd-mn"><button type="button" class="bd-mnb${alerta?' crit':''}" data-act="bd-mais" data-v="${id}" aria-expanded="${aberto}" aria-label="Mais ações${alerta?': falta o motivo da demora':''}">⋯</button>${aberto?`<div class="bd-mnl" role="menu">
         ${st.k!=='des'?`<button type="button" role="menuitem" class="${alerta?'crit':''}" data-act="bd-dem" data-v="${id}">${e.dem?'Motivo da demora ✓ (mudar)':alerta?'⚠ Motivo da demora':'Motivo da demora'}</button>`:''}
-        ${st.k==='pend'?`<button type="button" role="menuitem" data-act="bd-pern" data-v="${id}">${st.pern?'🌙 Ficou para outro dia ✓ (desfazer)':'🌙 Ficou para outro dia'}</button>`:''}
+        ${st.k==='pend'?`<button type="button" role="menuitem" data-act="bd-pern" data-v="${id}">${st.pern?(e.pern?'🌙 Fica para '+esc(pernTxt(e))+' ✓ (desfazer)':'Carregar hoje (veio antes do dia)'):'🌙 Ficou para outro dia'}</button>`:''}
         ${st.k==='pend'?`<button type="button" role="menuitem" data-act="bd-des" data-v="${id}">Desistiu</button>`:''}
         ${cargaDaEnt(e)&&P.viewOk('agendamentos')?`<button type="button" role="menuitem" data-act="bd-cg" data-v="${id}">Abrir a ${esc(cargaDaEnt(e).t)}</button>`:''}
         <button type="button" role="menuitem" data-act="bd-ed" data-v="${id}">Corrigir</button></div>`:''}</div>`:'';
@@ -361,10 +370,10 @@
       <div><span>Tempo médio no pátio</span><b>${esc(dur(K.med))}</b><small>da chegada ao finalizado</small></div>
       <div><span>Etapa mais lenta</span><b class="warn">${K.lenta?esc(K.lenta.n):'—'}</b><small>${K.lenta?esc(dur(K.lenta.m))+' em média':'sem etapas marcadas'}</small></div></section>`;
     const ch=(k,n,c)=>`<button type="button" class="bd-fc" data-act="bd-filt" data-v="${k}" aria-pressed="${f===k}">${n} <b>${c}</b></button>`;
-    const linha=e=>{ const st=estado(e), pm=patioMin(e), cls=st.k==='fim'?'fim':st.k==='des'?'des':st.atr?'atr':'';
+    const linha=e=>{ const st=estado(e), pm=patioMin(e), cls=st.k==='fim'?'fim':st.k==='des'?'des':st.pern?'pn':st.atr?'atr':'';
       return `<tr class="${cls}" data-b="${esc(norm([e.mot,e.cli,e.placa,e.repNome,(e.peds||[]).join(' '),e.obs||'',(e.dem||{}).motivo||'',(e.dem||{}).obs||''].join(' ')))}">
         <td class="bd-ord">${e.ord}</td>
-        <td><b class="bd-nm">${esc(e.mot)}</b>${ficou(e)?`<span class="bd-ficou">Ficou de ${esc(br(ficou(e)))}</span>`:''}${st.pern?`<span class="bd-pern">🌙 Fica para ${esc(dsem(diaDe(e.pern.ate))+' '+br(diaDe(e.pern.ate)))}</span>`:''}<small>${esc(e.cli||'—')}${e.repNome?' · '+esc(e.repNome):''}</small>${(()=>{ const cg=cargaDaEnt(e); return cg&&P.viewOk('agendamentos')?`<button type="button" class="bd-lk bd-cgl" data-act="bd-cg" data-v="${esc(e._id)}" title="Abrir a carga nos Agendamentos">${esc(cg.t)} ↗</button>`:''; })()}${e.obs?`<small class="bd-obs" title="${esc(e.obs)}">Obs.: ${esc(e.obs)}</small>`:''}${e.dem?`<small class="bd-dem" title="${esc(e.dem.obs||'')}">Demora: ${esc(e.dem.motivo)}${e.dem.obs?' · '+esc(e.dem.obs):''}</small>`:''}</td>
+        <td><b class="bd-nm">${esc(e.mot)}</b>${ficou(e)?`<span class="bd-ficou">Ficou de ${esc(br(ficou(e)))}</span>`:''}${st.pern?`<span class="bd-pern">🌙 Fica para ${esc(pernTxt(e))}</span>`:''}<small>${esc(e.cli||'—')}${e.repNome?' · '+esc(e.repNome):''}</small>${(()=>{ const cg=cargaDaEnt(e); return cg&&P.viewOk('agendamentos')?`<button type="button" class="bd-lk bd-cgl" data-act="bd-cg" data-v="${esc(e._id)}" title="Abrir a carga nos Agendamentos">${esc(cg.t)} ↗</button>`:''; })()}${e.obs?`<small class="bd-obs" title="${esc(e.obs)}">Obs.: ${esc(e.obs)}</small>`:''}${e.dem?`<small class="bd-dem" title="${esc(e.dem.obs||'')}">Demora: ${esc(e.dem.motivo)}${e.dem.obs?' · '+esc(e.dem.obs):''}</small>`:''}</td>
         <td>${placaMini(e.placa)}<small>${esc(veicN(e.veic))}</small></td>
         <td class="bd-num">${esc(hm(e.cheg))}</td>
         <td><span class="bd-ag ${e.agKind||'sem'}">${esc(agTxt(e))}</span>${(e.peds||[]).length?`<small>${esc((e.peds||[]).join(', '))}</small>`:''}${focLinha(e)}</td>
@@ -548,14 +557,14 @@
     if(!vs.length) return {k,h:'<p class="bd-tvvz">Nenhum caminhão chegou ainda hoje.</p>',f:''};
     /* 02/12/2026: quem pode marcar (faturamento) marca as etapas tocando na própria TV; login só da TV continua só vendo */
     const mk=(e,kk,h,tt)=>pode()&&!e.des?`<button type="button" class="bd-tvet" data-act="bd-et" data-v="${esc(e._id)}|${kk}" title="${esc(tt)}">${h}</button>`:h;
-    const cel=(e,kk,st)=>{ const t=(e.et||{})[kk]; if(e.des) return '<td></td>'; if(t) return `<td>${mk(e,kk,esc(hm(t)),'Desmarcar '+ETN[kk])}</td>`; if(st.k==='pend'&&st.etapa===kk) return st.pern?`<td class="pern">${mk(e,kk,'🌙 '+esc(br(diaDe(e.pern.ate))),'Marcar '+ETN[kk]+' agora')}</td>`:`<td class="${st.atr?'atr':'pend'}">${mk(e,kk,(st.atr?'⚠ ':'')+esc(dur(st.min)),'Marcar '+ETN[kk]+' agora')}</td>`; return `<td class="nx">${mk(e,kk,'','Marcar '+ETN[kk]+' agora')}</td>`; };
-    const linha=e=>{ const st=estado(e), cls=st.k==='fim'?'fim':st.k==='des'?'des':st.atr?'al':'';
-      return `<tr class="${cls}"><td class="b">${e.ord}</td><td class="l b" title="${esc(e.mot)}">${esc(e.mot)}</td><td class="l" title="${esc(e.cli||'')}">${esc(abrev(e.cli||''))}</td>${(()=>{ const cg=cargaDaEnt(e); return cg?`<td class="cg"><button type="button" class="bd-tvcgb" data-act="bd-tvit" data-v="${esc(e._id)}" title="Ver os itens da carga">${esc(cg.num||'ver')}</button>${cg.emp?`<small class="bd-tvemp ${/fixcol/i.test(cg.emp)?'fx':'cf'}">${esc(cg.emp)}</small>`:''}</td>`:'<td class="nx"></td>'; })()}<td class="l" title="${esc(e.repNome||'')}">${esc(abrev(e.repNome||''))}</td><td class="b pl">${esc(e.placa)}</td><td>${diaDe(e.cheg)!==B.diaLive?esc(br(diaDe(e.cheg)))+' ':''}${esc(hm(e.cheg))}</td><td class="ag ${e.agKind||'sem'}">${esc(e.agKind==='antecipado'?'Antec. · '+br(e.agData):e.agKind==='atrasado'?'Atras. · '+br(e.agData):e.agKind==='agendado'?'Agendado':'Sem agenda')}</td><td class="b"${e.des?` title="${esc('Desistente · '+e.des.motivo)}"`:''}>${e.des?'Desist. · '+esc(e.des.motivo):e.tipo==='pit'?'PIT':'Carrega'}</td>${ETAPAS.map(([kk])=>cel(e,kk,st)).join('')}<td class="l">${esc(veicN(e.veic))}</td>${demCel(e,st)}</tr>`; };
+    const cel=(e,kk,st)=>{ const t=(e.et||{})[kk]; if(e.des) return '<td></td>'; if(t) return `<td>${mk(e,kk,esc(hm(t)),'Desmarcar '+ETN[kk])}</td>`; if(st.k==='pend'&&st.etapa===kk) return st.pern?`<td class="pern">${mk(e,kk,'🌙 '+esc(pernTxt(e)),'Marcar '+ETN[kk]+' agora')}</td>`:`<td class="${st.atr?'atr':'pend'}">${mk(e,kk,(st.atr?'⚠ ':'')+esc(dur(st.min)),'Marcar '+ETN[kk]+' agora')}</td>`; return `<td class="nx">${mk(e,kk,'','Marcar '+ETN[kk]+' agora')}</td>`; };
+    const linha=e=>{ const st=estado(e), cls=st.k==='fim'?'fim':st.k==='des'?'des':st.pern?'pn':st.atr?'al':'';
+      return `<tr class="${cls}"><td class="b">${e.ord}</td><td class="l b" title="${esc(e.mot)}">${esc(e.mot)}</td><td class="l" title="${esc(e.cli||'')}">${esc(abrev(e.cli||''))}</td>${(()=>{ const cg=cargaDaEnt(e); return cg?`<td class="cg"><button type="button" class="bd-tvcgb" data-act="bd-tvit" data-v="${esc(e._id)}" title="Ver os itens da carga">${esc(cg.num||'ver')}</button>${cg.emp?`<small class="bd-tvemp ${/fixcol/i.test(cg.emp)?'fx':'cf'}">${esc(cg.emp)}</small>`:''}</td>`:'<td class="nx"></td>'; })()}<td class="l" title="${esc(e.repNome||'')}">${esc(abrev(e.repNome||''))}</td><td class="b pl">${esc(e.placa)}</td><td>${diaDe(e.cheg)!==B.diaLive?esc(br(diaDe(e.cheg)))+' ':''}${esc(hm(e.cheg))}</td><td class="ag ${e.agKind||'sem'}">${esc(e.agKind==='antecipado'?'Agendado '+br(e.agData):e.agKind==='atrasado'?'Atras. · '+br(e.agData):e.agKind==='agendado'?'Agendado':'Sem agenda')}</td><td class="b"${e.des?` title="${esc('Desistente · '+e.des.motivo)}"`:''}>${e.des?'Desist. · '+esc(e.des.motivo):e.tipo==='pit'?'PIT':'Carrega'}</td>${ETAPAS.map(([kk])=>cel(e,kk,st)).join('')}<td class="l">${esc(veicN(e.veic))}</td>${demCel(e,st)}</tr>`; };
     /* 28/11/2026 ("o motivo da demora tem que aparecer aqui"): coluna Motivo da demora na TV; atrasado sem motivo marcado aparece em vermelho */
     const demCel=(e,st)=>{ if(e.dem&&e.dem.motivo){ const t=e.dem.motivo+(e.dem.obs?' · '+e.dem.obs:''); return `<td class="l dem" title="${esc(t)}">${esc(t)}</td>`; } if(st.k==='pend'&&st.atr) return '<td class="l demsem">⚠ Sem motivo</td>'; return '<td></td>'; };
     const cg='<colgroup><col style="width:3%"><col style="width:10%"><col style="width:9%"><col style="width:8.5%"><col style="width:5.5%"><col style="width:7%"><col style="width:5%"><col style="width:6.5%"><col style="width:7%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:6%"><col style="width:5%"><col style="width:9.5%"></colgroup>';
     const h=`<table class="bd-tvtab fixa">${cg}<thead><tr><th>Nº</th><th class="l">Motorista</th><th class="l">Cliente</th><th>Carga</th><th class="l">Representante</th><th>Placa</th><th>Chegada</th><th>Agenda</th><th>Tipo</th>${ETAPAS.map(([,n])=>`<th>${n}</th>`).join('')}<th class="l">Veículo</th><th class="l">Motivo da demora</th></tr></thead><tbody>${rows.map(linha).join('')}</tbody></table><p class="bd-tvmais" hidden></p>`;
-    return {k,h,f:lg('#c9ecd6','Finalizado')+lg('#e64640','Etapa pendente (tempo esperando)')+lg('#8f1d19','Atrasado: passou do tempo combinado')+lg('#d5dadd','Desistente')+lg('#efe7fb','Veio antes do dia agendado')}; }
+    return {k,h,f:lg('#c9ecd6','Finalizado')+lg('#e64640','Etapa pendente (tempo esperando)')+lg('#8f1d19','Atrasado: passou do tempo combinado')+lg('#d5dadd','Desistente')+lg('#e3e6e9','🌙 Fica para outro dia (relógio parado)')}; }
   function tvAgend(){ if(!B.lido.ag) return {k:'',h:'<p class="bd-tvvz">Carregando os agendamentos…</p>',f:''};
     const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], vs=vivos(B.ent), agora=new Date();
     const entDoAg=x=>vs.find(e=>(e.agIds||[]).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p)));
@@ -908,12 +917,12 @@
     const sit=e=>{ const st=estado(e), si=mtSit(e);
       if(si.k==='cham') return `<span class="bd-st3 cham">ENTRADA LIBERADA ${esc(hm(e.cham.em))}</span><small class="bd-pchm">📣 Chamado às ${esc(hm(e.cham.em))} · entrada liberada</small>`;
       if(si.k==='carr') return `<span class="bd-st3 carr">CARREGANDO${e.entrou?' · '+esc(dur(minDe(e.entrou.em))):''}</span>${e.entrou?`<small>Entrou às ${esc(hm(e.entrou.em))}</small>`:''}`;
-      if(st.pern){ const d=diaDe(e.pern.ate); return `<span class="bd-st3 pern">🌙 FICA PARA ${esc((dsem(d)+' '+br(d)).toUpperCase())}</span><small>Marcado às ${esc(hm(e.pern.em))} · o tempo volta a contar às ${esc(hm(e.pern.ate))}</small>`; }
+      if(st.pern){ const pp=pernDe(e); return `<span class="bd-st3 pern">🌙 FICA PARA ${esc(pernTxt(e).toUpperCase())}</span><small>${pp.auto?'Agendado para '+esc(dsem(e.agData)+' '+br(e.agData)):'Marcado às '+esc(hm(pp.em))} · o tempo volta a contar às ${esc(hm(pp.ate))}</small>`; }
       return `<span class="bd-st3${st.atr?' atr':''}">AGUARDANDO · ${esc(dur(patioMin(e)))}</span><small>Chegou ${esc(hm(e.cheg))} · esperando ${esc(ETN[st.etapa].toLowerCase())}</small>`; };
     const acao=e=>{ if(!pode()) return ''; const id=esc(e._id), k=mtSit(e).k;
       if(k==='cham') return `<button type="button" class="bd-ab1" data-act="bd-entrou" data-v="${id}">Entrou</button>`;
       if(k==='carr') return `<button type="button" class="bd-ab1 ok" data-act="bd-et" data-v="${id}|fim">Saiu</button>`;
-      return `<button type="button" class="bd-ab0" data-act="bd-entrou" data-v="${id}">Entrou</button><button type="button" class="bd-ab0 sm${emPern(e)?' on':''}" data-act="bd-pern" data-v="${id}" title="${emPern(e)?'Desfazer':'O relógio para até amanhã cedo'}">${emPern(e)?'🌙 Desfazer':'🌙 Outro dia'}</button><button type="button" class="bd-ab0 sm" data-act="bd-des" data-v="${id}">Desistiu</button>`; };
+      return `<button type="button" class="bd-ab0" data-act="bd-entrou" data-v="${id}">Entrou</button><button type="button" class="bd-ab0 sm${emPern(e)?' on':''}" data-act="bd-pern" data-v="${id}" title="${emPern(e)?(e.pern?'Desfazer':'Ele veio antes do dia agendado: toque se vai carregar hoje'):'O relógio para até amanhã cedo'}">${emPern(e)?(e.pern?'🌙 Desfazer':'Carregar hoje'):'🌙 Outro dia'}</button><button type="button" class="bd-ab0 sm" data-act="bd-des" data-v="${id}">Desistiu</button>`; };
     const linha=e=>`<li class="bd-r3 ${mtSit(e).k}${estado(e).atr?' atr':''}" data-b="${bus(e)}"><span class="bd-po">${e.ord}</span>${placaMini(e.placa)}
       <span class="bd-r3m"><b>${esc(e.mot)}</b><small>${esc([e.cli,veicN(e.veic)].filter(Boolean).join(' · '))}</small>${ficou(e)?`<small class="bd-ficou">Ficou de ${esc(br(ficou(e)))}</small>`:''}${e.obs?`<small class="bd-obs">Obs.: ${esc(e.obs)}</small>`:''}</span>
       <span class="bd-r3s">${sit(e)}</span><span class="bd-r3a">${acao(e)}${pode()?`<button type="button" class="bd-lk" data-act="bd-ed" data-v="${esc(e._id)}">Corrigir</button>`:''}</span></li>`;
@@ -1353,9 +1362,10 @@
 
   .bd-tvemp{display:block;font-size:.6em;font-weight:800;line-height:1.1;margin-top:.1em}.bd-tvemp.cf{color:#c0392b}.bd-tvemp.fx{color:#1f6f43}
   /* 02/12/2026 · ficou para outro dia */
-  .bd-pern{display:inline-block;margin-left:.4em;font-size:.72em;font-weight:800;color:#3d3a8f;background:#ebeafb;border-radius:1em;padding:.05em .55em;vertical-align:middle}
-  .bd-st3.pern{background:#3d3a8f!important;color:#fff!important}.bd-ab0.on{background:#ebeafb;border-color:#3d3a8f;color:#3d3a8f}
-  .bd-tvtab td.pern{background:#3d3a8f;color:#fff;font-weight:800}
+  .bd-pern{display:inline-block;margin-left:.4em;font-size:.72em;font-weight:800;color:#3f4a52;background:#e3e6e9;border-radius:1em;padding:.05em .55em;vertical-align:middle}
+  .bd-st3.pern{background:#6b7780!important;color:#fff!important}.bd-ab0.on{background:#e3e6e9;border-color:#6b7780;color:#3f4a52}
+  .bd-tvtab tr.pn{background:#e3e6e9;color:#4b565d}.bd-tvtab tr.pn td.ag.antecipado{background:transparent;color:#4b565d}.bd-tvtab td.pern{background:#6b7780;color:#fff;font-weight:800;font-size:.85em}
+  .bd-tab tr.pn{background:#eef0f2}
 
   /* 02/12/2026 · TV Agendados com visual novo */
   .bd-tvtab.ag2 td{padding:.38em .55em;vertical-align:middle}.bd-tvtab.ag2 tbody tr:not(.dia):not(.fim):not(.fatr):not(.vz):nth-child(even){background:#f6f9fb}

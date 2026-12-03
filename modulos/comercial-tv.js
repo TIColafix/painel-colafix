@@ -39,7 +39,8 @@
     return `<svg class="ctv-gr" viewBox="0 0 ${w} ${h+30}" width="100%" role="img" aria-label="Pedidos dos últimos 7 dias úteis">${v.map((x,i)=>{ const bh=x?Math.max(3,x/m*(h-18)):2; return `<rect x="${i*bw+6}" y="${h-bh}" width="${bw-12}" height="${bh}" rx="4" class="${i===v.length-1?'hj':x?'ok':'z'}"/><text x="${i*bw+bw/2}" y="${h-bh-5}" text-anchor="middle" class="v">${x?Math.round(x/1000)+'k':'0'}</text><text x="${i*bw+bw/2}" y="${h+18}" text-anchor="middle" class="d">${lb[i]}</text>`; }).join('')}</svg>`; }
   const tom=pm=>pm>=1?'ok':pm>=.85?'at':'ba', tomT=pm=>pm>=1?'Vai bater':pm>=.85?'Perto':'Abaixo';
   const mob=()=>innerWidth<760;
-  function render(){ carregaReps(); carregaMes(hojeM()); const L=linhas(), du=diasUteis(), h=new Date(), tot=L.reduce((a,r)=>({meta:a.meta+r.meta,ped:a.ped+r.pedHoje,fat:a.fat+r.fat,proj:a.proj+r.proj}),{meta:0,ped:0,fat:0,proj:0}), pmT=tot.meta?tot.proj/tot.meta:0, esp=du.pas/du.tot;
+  const solo=()=>/[?&]tv=comercial\b/.test(location.search);
+  function render(){ try{ document.body.classList.toggle('ctv-on',solo()); }catch(e){} carregaReps(); carregaMes(hojeM()); const L=linhas(), du=diasUteis(), h=new Date(), tot=L.reduce((a,r)=>({meta:a.meta+r.meta,ped:a.ped+r.pedHoje,fat:a.fat+r.fat,proj:a.proj+r.proj}),{meta:0,ped:0,fat:0,proj:0}), pmT=tot.meta?tot.proj/tot.meta:0, esp=du.pas/du.tot;
     const kpi=`<span>Meta <b>${mil(tot.meta)}</b></span><span>Pedidos hoje <b>${mil(tot.ped)}</b></span><span>Faturado <b>${mil(tot.fat)}</b></span><span>Projeção <b class="${tom(pmT)}">${mil(tot.proj)} · ${Math.round(pmT*100)}%</b></span>`;
     const barra=r=>`<div class="ctv-bar" title="Faturado ${Math.round(r.fm*100)}% da meta · esperado hoje ${Math.round(esp*100)}%"><i class="${tom(r.pm)}" style="width:${Math.min(100,r.fm*100)}%"></i><u style="left:${Math.min(100,esp*100)}%"></u></div>`;
     const alerta=r=>r.semPed>=3?`<span class="ctv-al" title="Sem pedido nos últimos ${r.semPed} dias úteis">⚠ ${r.semPed} dias sem pedido</span>`:r.bateu?'<span class="ctv-ok">✓ bateu a meta</span>':'';
@@ -66,7 +67,7 @@
         <div><small>Precisa por dia útil</small><b>${S0.bateu?'—':brl(S0.fdia)}</b></div><div><small>Ritmo até hoje</small><b>${brl(S0.rdia)}</b><span>por dia útil</span></div></div>
       ${barra(S0)}<h3>Pedidos nos últimos 7 dias úteis</h3>${grande(S0.ped7)}
       <h3>Pedidos de hoje</h3>${(S0.peds||[]).length?`<ul class="ctv-shp">${S0.peds.map(x=>`<li><b>${esc(x.h)}</b><span>${esc(x.cli)}</span><b>${brl(x.v)}</b></li>`).join('')}</ul>`:'<p class="mut">Nenhum pedido hoje.</p>'}</aside></div>`:'';
-    return `<div class="ctv${T.cheia?' cheia':''}" id="ctv">
+    return `<div class="ctv${T.cheia||solo()?' cheia':''}" id="ctv">
       <div class="ctv-h"><img src="icons/logo-colafix-escuro.png" alt="Colafix"><div class="ctv-ti"><b>Comercial</b><small>${esc(MES[h.getMonth()])} · dia útil ${du.pas} de ${du.tot}</small></div>
         <div class="ctv-k">${kpi}</div><div class="ctv-c">${pad(h.getHours())}:${pad(h.getMinutes())}</div><button type="button" class="ctv-fs" data-act="ctv-fs">${document.fullscreenElement?'Sair da tela cheia':'⛶ Tela cheia'}</button></div>
       ${T.real?'':(()=>{ carregaMes(hojeM()); const D=MT.docs[hojeM()], n=D&&D.reps?Object.values(D.reps).filter(x=>+x.meta>0).length:0; const cad=(MT.reps||[]).length; return `<div class="ctv-teste" role="note"><b>Layout de teste.</b> ${cad?'Representantes do cadastro, mas pedidos, faturado e projeção <b>inventados</b>':'Representantes e valores <b>inventados</b>'}: ainda falta o acesso aos dados do Focco.${n?` Metas de verdade: ${n} representante${n>1?'s':''} (${brl(Object.values(D.reps).reduce((a,x)=>a+(+x.meta||0),0))}); quem não tem meta cadastrada aparece com meta inventada.`:' As metas também são inventadas: cadastre em Comercial › Metas.'}</div>`; })()}
@@ -74,7 +75,8 @@
       <div class="ctv-f"><span><i class="ok"></i>Vai bater a meta (projeção ≥ 100%)</span><span><i class="at"></i>Perto (85% a 99%)</span><span><i class="ba"></i>Abaixo de 85%</span><span><u></u>onde o faturado deveria estar hoje</span><span>toque no representante para ver os detalhes</span><span class="r">Projeção = faturado ÷ dias úteis passados × dias úteis do mês</span></div></div>
     <style>
     .ctv{background:#f3f6f8;border:1px solid #d5dfe5;border-radius:16px;overflow:hidden;font-size:16px;color:#16323f;display:flex;flex-direction:column;min-height:calc(100vh - 140px)}
-    .ctv.cheia,.ctv:fullscreen{border-radius:0;min-height:100vh;font-size:clamp(14px,1.15vw,22px)}
+    body.ctv-on .side,body.ctv-on header.top,body.ctv-on .bottomnav,body.ctv-on nav.tabs,body.ctv-on .mob-top,body.ctv-on .crumbs,body.ctv-on .head{display:none!important}body.ctv-on .content{padding:0!important;max-width:none!important}body.ctv-on .main{margin:0!important}
+    .ctv.cheia,.ctv:fullscreen{border-radius:0;min-height:100vh;font-size:clamp(12px,.86vw,20px)}.ctv.cheia .ctv-tab td,.ctv:fullscreen .ctv-tab td{padding:.55em .5em}.ctv.cheia .ctv-hero,.ctv:fullscreen .ctv-hero{padding:.7em 1.4em}.ctv.cheia .ctv-b,.ctv:fullscreen .ctv-b{padding:.7em 1.4em}
     .ctv-h{display:flex;align-items:center;gap:20px;background:#163c52;color:#fff;padding:14px 22px}.ctv-h img{height:40px}.ctv-logo{font-size:30px;font-weight:900;color:#fff}
     .ctv-ti{display:flex;flex-direction:column}.ctv-ti b{font-size:1.5em}.ctv-ti small{opacity:.8}
     .ctv-k{display:flex;gap:22px;margin-left:auto;font-size:1.05em;flex-wrap:wrap}.ctv-k b{font-weight:800}.ctv-k b.ok{color:#8ef0b7}.ctv-k b.at{color:#ffd27a}.ctv-k b.ba{color:#ff9b93}
@@ -131,6 +133,9 @@
     T.sel=x.dataset.v||null; P.rerender(); });
   document.addEventListener('keydown',ev=>{ if(!(P.S&&P.S.view==='comtv')) return; if(ev.key==='Escape'&&T.sel){ T.sel=null; P.rerender(); } else if(ev.key==='Enter'&&ev.target.matches&&ev.target.matches('[data-act="ctv-sel"]')){ T.sel=ev.target.dataset.v||null; P.rerender(); } });
   setInterval(()=>{ try{ if(P.S&&P.S.view==='comtv'&&!document.querySelector('.ctv input:focus')) P.rerender(); }catch(e){} },30000);
+  /* aba própria da TV: ?tv=comercial abre direto na TV, sem menu; ao sair da TV, o menu volta */
+  { let foi=false; const t=setInterval(()=>{ try{ const A=P.S&&P.S.acs; if(!A||!A.pronto) return; clearInterval(t); if(!foi&&solo()&&P.viewOk('comtv')){ foi=true; P.go('comtv'); } }catch(e){ clearInterval(t); } },400); }
+  setInterval(()=>{ try{ if(P.S&&P.S.view!=='comtv'&&document.body.classList.contains('ctv-on')) document.body.classList.remove('ctv-on'); }catch(e){} },1500);
   let _m=null; window.addEventListener('resize',()=>{ const m=mob(); if(_m!==null&&m!==_m&&P.S&&P.S.view==='comtv') P.rerender(); _m=m; });
   /* ---------- Metas dos representantes (03/12: "a meta vai ser cadastrada no login do gestor e do analista comercial") ----------
      Doc comercial/metas-AAAA-MM: { mes, reps:{ id:{nome,reg,meta} }, em, por, hist:[{em,por,t}] }.

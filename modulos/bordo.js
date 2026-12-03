@@ -837,7 +837,9 @@
     const abertas=B.sol.filter(s=>s.st!=='cancelado'&&s.aberto!==false);
     const pend=abertas.filter(s=>s.st!=='liberado'), atr=pend.filter(s=>s.prazoConf&&ag>new Date(s.prazoConf).getTime()), vh=pend.filter(s=>s.prazoConf&&ag<=new Date(s.prazoConf).getTime()&&diaDe(s.prazoConf)===h);
     const recIso=N.rec?new Date(N.rec).toISOString():new Date().toISOString(), pz=prazos(recIso);
-    const nova=pode()&&B.novaAb?`<section class="card bd-nova" aria-label="Nova solicitação"><div class="bd-nh"><h2>Nova solicitação</h2><span><button type="button" class="bd-lk" data-act="bd-email">Colar email do Outlook</button> · <button type="button" class="bd-lk" data-act="bd-n-fecha">Fechar</button></span></div>
+    /* 03/12 ("ao invés de abrir ali em cima, abrir que nem o porteiro coloca a placa"): janela por cima da tela */
+    const nova=pode()&&B.novaAb?`<div class="bd-ov bd-novao" role="dialog" aria-modal="true" aria-label="Nova solicitação"><div class="bd-ovb bd-novab"><div class="bd-ovh"><h2>Nova solicitação</h2><button type="button" class="bd-x" data-act="bd-n-fecha" aria-label="Fechar">×</button></div>
+      <p class="bd-novae"><button type="button" class="bd-lk" data-act="bd-email">Colar email do Outlook</button></p>
       <div class="bd-ng"><div class="bd-lb">Pedidos ou nº da carga<div class="bd-chips" id="bd-n-chips">${N.peds.map((p,i)=>`<span class="bd-chip">${esc(p)}<button type="button" data-act="bd-n-px" data-v="${i}" aria-label="Tirar ${esc(p)}">×</button></span>`).join('')}<input id="bd-n-ped" inputmode="numeric" autocomplete="off" placeholder="${N.peds.length?'mais…':'Pedidos do email ou nº da carga'}"></div>${N.info?`<small class="bd-ninfo">${esc(N.info)}</small>`:''}${N.cgEsc?`<div class="bd-cgesc"><b>A carga ${esc(N.cgEsc.num)} existe nas duas empresas. Qual é?</b>${N.cgEsc.cs.map((c,i)=>`<button type="button" class="bd-b0 sm" data-act="bd-n-cgesc" data-v="${i}">${esc(c.emp||'Empresa '+(i+1))} · ${esc(c.peds.join(', '))}${c.cli?' · '+esc(c.cli):''}</button>`).join('')}</div>`:''}</div>
         <label class="bd-lb">Cliente<input id="bd-n-cli" class="bd-in" maxlength="80" value="${esc(N.cli)}" placeholder="Nome do cliente"></label>
         <label class="bd-lb">Representante<select id="bd-n-rep" class="bd-in"><option value="">Escolha…</option>${repsAt().map(r=>`<option value="${esc(r.id)}"${N.repId===r.id?' selected':''}>${esc(r.nome)}${r.reg?' · '+esc(r.reg):''}</option>`).join('')}</select></label>
@@ -847,7 +849,7 @@
         <label class="bd-lb bd-lbw">Observação<input id="bd-n-obs" class="bd-in" maxlength="200" value="${esc(N.obs||'')}" placeholder="Opcional"></label>
         <label class="bd-lb">Recebido às<input id="bd-n-rec" type="datetime-local" class="bd-in" value="${esc(N.rec||'')}"></label>
         <div class="bd-lb">Prazos<span class="bd-pz">Confirmar até <b>${esc(diaDe(pz.conf)===h?'hoje':dsem(diaDe(pz.conf))+' '+br(diaDe(pz.conf)))} 12:00</b><br>Carregar até <b>${esc(dsem(pz.carr)+' '+br(pz.carr))}</b></span></div>
-        <button type="button" class="bd-b1" data-act="bd-n-ok">Adicionar</button></div>${N.err?`<p class="bd-err" role="alert">${esc(N.err)}</p>`:''}</section>`:'';
+        <div class="bd-novaf">${N.err?`<p class="bd-err" role="alert">${esc(N.err)}</p>`:''}<button type="button" class="bd-b0" data-act="bd-n-fecha">Cancelar</button><button type="button" class="bd-b1" data-act="bd-n-ok">Adicionar</button></div></div></div></div>`:'';
     const fs=B.falta.filter(f=>!f.acao).sort((a,b)=>String(a.dia).localeCompare(String(b.dia)));
     const nFalta=cli=>B.falta.filter(f=>norm(f.cli)===norm(cli)&&String(f.dia).slice(0,7)===h.slice(0,7)&&f.acao!=='veio'&&f.acao!=='resolvido').length;
     const faltas=fs.length?`<section class="card bd-falta" aria-label="Não compareceram"><div class="bd-nh"><h2>Não compareceram · ${fs.length}</h2><span class="bd-sub">Passou o dia agendado e o caminhão não chegou. Reagende ou cancele.</span></div>
@@ -1126,6 +1128,7 @@
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(!t||!t.id) return;
     if(ev.key==='Enter'&&(t.id==='bd-f-ped'||t.id==='bd-n-ped')){ ev.preventDefault(); if(t.value.trim()){ if(t.id==='bd-f-ped') addPeds(t.value); else addPedsN(t.value); t.value=''; rr(); } return; }
     if(ev.key==='Backspace'&&!t.value&&t.id==='bd-f-ped'&&B.f&&B.f.peds.length){ B.f.peds.pop(); olhaAg(); rr(); return; }
+    if(ev.key==='Escape'&&B.novaAb&&!B.ov){ B.novaAb=false; P.render(); return; }
     if(ev.key==='Escape'&&B.ov){ B.ov=null; if(S.view!=='bdport') B.f=null; P.render(); } });
   document.addEventListener('click',ev=>{ if(B.menu&&!(ev.target.closest&&ev.target.closest('.bd-mn'))){ B.menu=null; P.render(); } },true);
   document.addEventListener('keydown',ev=>{ if(ev.key==='Escape'&&B.menu){ B.menu=null; P.render(); } });
@@ -1316,6 +1319,10 @@
   /* solicitações */
   .bd-tabs{display:flex;gap:6px;margin:0 0 14px;flex-wrap:wrap}.bd-tabs{align-items:center}.bd-sq{margin-left:auto;flex:0 1 380px;min-width:220px;height:38px;padding:0 14px 0 36px;border-radius:999px;border:1px solid var(--line);background:var(--surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='16' height='16' fill='none' stroke='%23667' stroke-width='2'%3E%3Ccircle cx='7' cy='7' r='5'/%3E%3Cpath d='m11 11 4 4'/%3E%3C/svg%3E") no-repeat 13px 50%;font:inherit;font-size:14px;color:inherit}.bd-sq:focus{outline:2px solid var(--teal);outline-offset:1px}@media (max-width:640px){.bd-sq{margin-left:0;flex:1 1 100%}}.bd-tabs button{font:inherit;font-size:14px;min-height:38px;padding:0 16px;border-radius:999px;border:1px solid var(--line);background:var(--surface);color:inherit;cursor:pointer}.bd-tabs button[aria-pressed=true]{background:#163c52;border-color:#163c52;color:#fff;font-weight:700}
   .bd-kp{border-radius:12px;padding:8px 14px;font-size:14px}.bd-kp b{font-size:20px;margin-right:2px}.bd-kp.crit{background:#fbe9e8;color:#8f1d19}.bd-kp.warn{background:#fff4e5;color:#7a4a06}
+  .bd-novab{max-width:720px}.bd-novae{margin:-4px 0 10px;font-size:14px}
+  .bd-novab .bd-ng{grid-template-columns:repeat(2,minmax(0,1fr));align-items:start}.bd-novab .bd-ng>.bd-lb:first-child,.bd-novab .bd-ng>.bd-lbw,.bd-novab .bd-ng>.bd-novaf{grid-column:1/-1}
+  .bd-novab .bd-ng>.bd-lb:first-child .bd-chips{min-height:52px}.bd-novaf{display:flex;justify-content:flex-end;align-items:center;gap:10px;flex-wrap:wrap;margin-top:4px}.bd-novaf .bd-err{margin:0 auto 0 0}
+  @media (max-width:560px){.bd-novab .bd-ng{grid-template-columns:1fr}.bd-novaf>button{flex:1}}
   .bd-nova{padding:14px 16px}.bd-nova h2{margin:0;font-size:17px}.bd-nh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;flex-wrap:wrap;margin-bottom:10px}
   .bd-ng{display:grid;grid-template-columns:minmax(0,1.8fr) minmax(0,1.3fr) minmax(0,1.3fr) minmax(0,1.25fr) minmax(0,1fr) auto;gap:12px;align-items:end}.bd-ng.r{grid-template-columns:repeat(3,minmax(0,1fr)) auto;margin-top:10px}
   .bd-pz{font-size:13.5px;font-weight:500;color:inherit;line-height:1.35}

@@ -28,5 +28,6 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.selectOption('#bd-n-rep','r1'); await p.click('[data-act="bd-n-ok"]').catch(()=>{}); await H.dorme(1000);
  const sv=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('__srv')).docs).filter(([k])=>k.startsWith('bordosol/')).map(([,v])=>v));
  ok('A solicitação grava os pedidos e o nº da carga', sv.some(x=>(x.peds||[]).includes('700001')&&x.carga==='212202604'), JSON.stringify(sv.map(x=>({p:x.peds,c:x.carga}))));
+ if(process.env.SHOT){ await p.click('[data-act="bd-n-abre"]'); await H.dorme(500); await p.fill('#bd-n-ped','312202306 '); await H.dorme(400); await p.screenshot({path:'/tmp/solnova.png'}); }
  ok('Sem erros', !er.length, er.join('|'));
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

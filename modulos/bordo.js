@@ -95,6 +95,9 @@
   const ficou=e=>{ const f=e.ficouDe||[]; return f.length?f[0]:(e.dia&&e.dia<B.diaLive?e.dia:''); };
   function iniciar(){ iniciarBase(); if(iniEsc||!P.db()) return; iniEsc=true;
     ouvir('ag',()=>P.db().collection('agendamentos').where('aberto','==',true).limit(600),s=>{ B.ag=docs(s); B.lido.ag=true; P.rerender(); });
+    /* 03/12 ("não está considerando todas no filtro Tudo"): o agendamento que carregou fecha (aberto:false) e sumia dos Totais do dia;
+       lê também os agendamentos de hoje até 2 dias úteis, abertos ou não */
+    { const h0=hoje(), h2=proxUtil(h0,2); ouvir('agd',()=>P.db().collection('agendamentos').where('data','>=',h0).where('data','<=',h2).limit(400),s=>{ B.agD=docs(s); if(B.tot) P.rerender(); }); }
     /* 30/11/2026 · "não reconheceu que a carga veio do sistema": a carga montada no Focco (lida pelo robô, ainda sem agendamento) também conta */
     ouvir('ger',()=>P.db().doc('cargasfocco/gerenciar'),g=>{ B.ger=g&&g.exists?g.data():null; P.rerender(); });
     /* 30/11/2026 · coluna "Carregada": solicitações carregadas nos últimos 3 dias */
@@ -503,14 +506,14 @@
       <ol class="bd-tvcl">${cl.map(c=>`<li>${esc(c)}</li>`).join('')}</ol>${cg?`<p><button type="button" class="bd-tvcgb" data-act="bd-tvit" data-v="${esc(e._id)}">Ver os itens da carga</button></p>`:''}
       <p class="bd-tvitn">Fecha sozinha em 1 minuto · toque fora para fechar</p></div></div>`; }
   function itensCorpo(cg,sub,fora){
-    const its=cg.it(), tot={}; its.forEach(i=>{ const k=String(i.c||i.d).toUpperCase(); const t=tot[k]||(tot[k]={c:i.c,d:i.d,un:i.un,q:0,at:0,peds:new Set()}); t.q+=i.q; t.at+=i.at||0; if(i.ped) t.peds.add(i.ped); });
+    let its=[]; try{ its=typeof cg.it==='function'?cg.it()||[]:[]; }catch(er){ console.warn('[bordo] itens da carga',er); } const tot={}; its.forEach(i=>{ const k=String(i.c||i.d).toUpperCase(); const t=tot[k]||(tot[k]={c:i.c,d:i.d,un:i.un,q:0,at:0,peds:new Set()}); t.q+=i.q; t.at+=i.at||0; if(i.ped) t.peds.add(i.ped); });
     const ls=Object.values(tot).sort((a,b)=>String(a.c).localeCompare(String(b.c))), S_=P.agSomaItens?P.agSomaItens(ls.map(i=>({c:i.c,d:i.d,un:i.un,q:i.q}))):null;
     const n=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?2:d}), un={}; ls.forEach(i=>{ const u=(i.un||'un').toUpperCase(); un[u]=(un[u]||0)+i.q; });
     const sc=un.SC||0, outras=Object.entries(un).filter(([u])=>u!=='SC'), pal=S_&&S_.pal>0?S_.pal:0, semPal=S_?S_.semPal.length:0, kg=S_?S_.kg:0;
     let pf=0, solto=0; ls.forEach(i=>{ const pp=S_&&S_.porCod[String(i.c).toUpperCase()]; if(pp>0){ const z=palSc(i.q,i.q/pp,i.un); pf+=z.f; if(String(i.un||'').toUpperCase()==='SC') solto+=z.r; } else if(String(i.un||'').toUpperCase()==='SC') solto+=i.q; });
     const chip=(v,r,c)=>`<div class="bd-tvchip${c?' '+c:''}"><b>${v}</b><span>${r}</span></div>`;
     return `<div class="bd-tvit${fora?' fora':''}" role="dialog" aria-modal="true" aria-label="Itens da carga" data-act="bd-tvitx"><div class="bd-tvitb" data-act="bd-tvitin">
-      <div class="bd-tvith"><div><span class="bd-tvitk">${cg.k==='foc'?'Carga do Focco':'Carga'}</span><b>${esc(cg.num||cg.t)}</b><span>${esc(sub)}</span></div><button type="button" class="bd-tvitc" data-act="bd-tvitx" aria-label="Fechar">✕ Fechar</button></div>
+      <div class="bd-tvith"><div><span class="bd-tvitk">${cg.k==='foc'?'Carga do Focco':'Carga'}</span><b>${esc(cg.num?String(cg.num).replace(/^0+(?=\d)/,''):cg.t)}</b><span>${esc(sub)}</span></div><button type="button" class="bd-tvitc" data-act="bd-tvitx" aria-label="Fechar">✕ Fechar</button></div>
       <div class="bd-tvchips">${chip(pal?String(pf):'—','paletes fechados','pal')}${chip(n(solto,0),'sacos soltos','sc')}${chip(n(sc,0),'sacos no total')}${pal?chip(n(pal),'paletes (com os soltos)'):''}${outras.map(([u,q])=>chip(n(q,0),esc(u.toLowerCase()))).join('')}${kg?chip(n(kg/1000,1)+' t','peso'):''}${chip(ls.length,'ite'+(ls.length===1?'m':'ns'))}</div>
       ${semPal?`<p class="bd-tvitw">${semPal} ite${semPal>1?'ns':'m'} sem palete cadastrado: o total de paletes não inclui ${semPal>1?'esses itens':'esse item'}.</p>`:''}
       ${ls.length?`<table class="bd-tvitt"><thead><tr><th>Código</th><th class="l">Produto</th><th>Quantidade</th><th>Paletes fechados</th><th>Soltos</th>${cg.k==='foc'?'<th>Já atendido</th>':''}<th class="l">Pedido</th></tr></thead><tbody>${ls.map(i=>{ const pp=S_&&S_.porCod[String(i.c).toUpperCase()]; return `<tr><td class="b cd">${esc(i.c)}</td><td class="l">${esc(i.d)}</td><td class="b">${n(i.q)} <small>${esc(i.un)}</small></td>${(()=>{ const z=pp>0?palSc(i.q,i.q/pp,i.un):null; return z?`<td class="b">${z.f||'—'}</td><td>${z.r?n(z.r)+' <small>'+esc(i.un)+'</small>':'—'}</td>`:'<td>—</td><td>—</td>'; })()}${cg.k==='foc'?`<td>${i.at?n(i.at):'—'}</td>`:''}<td class="l ps">${esc([...i.peds].join(', '))}</td></tr>`; }).join('')}</tbody></table>`:`<p class="bd-tvvz">${cg.k==='ag'?'Sem itens: o agendamento ainda não tem o PDF do pedido e a carga ainda não chegou do Focco.':'Sem itens: a carga ainda não tem os itens do Focco.'}</p>`}
@@ -520,7 +523,7 @@
   /* 03/12 ("essas buscas tem que separar o que já foi e o que ainda não foi"): carga que já carregou = agendamento "carregado"
      ou o caminhão dela já marcou Carregado/Finalizado no diário */
   const jaFoi=x=>{ if(x.status==='carregado') return true; const e=vivos(B.ent||[]).find(e=>(e.agIds||[]).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p))); return !!(e&&e.et&&(e.et.carr||e.et.fim)); };
-  function totDia(d,ver){ const todos=(B.ag||[]).filter(x=>x.data===d&&(x.status==='agendado'||x.status==='carregado')), vistos=new Set(), it={}; let nC=0, semIt=0, nFoi=0, nFal=0;
+  function totDia(d,ver){ const vis=new Set(), base=(B.ag||[]).concat(B.agD||[]).filter(x=>!vis.has(x._id)&&vis.add(x._id)), todos=base.filter(x=>x.data===d&&(x.status==='agendado'||x.status==='carregado')), vistos=new Set(), it={}; let nC=0, semIt=0, nFoi=0, nFal=0;
     const vk=new Set(); todos.forEach(x=>{ const k=x.carga?'c'+x.carga:'a'+x._id; if(vk.has(k)) return; vk.add(k); if(jaFoi(x)) nFoi++; else nFal++; });
     const xs=todos.filter(x=>ver==='tudo'||(ver==='foi'?jaFoi(x):!jaFoi(x)));
     xs.forEach(x=>{ const k=x.carga?'c'+x.carga:'a'+x._id; if(vistos.has(k)) return; vistos.add(k); const cg=cargaDoAg(x), its=cg?cg.it():[]; nC++; if(!its.length){ semIt++; return; }
@@ -776,12 +779,16 @@
         return {k:'ag',id:a._id,num:a.carga||'',emp:empCurta((a.empresa&&(a.empresa.nome||a.empresa.cod&&('Empresa '+a.empresa.cod)))||''),t:a.carga?'carga '+a.carga:'agendamento do pedido '+pedsDe(a).join(', '),cli:[...new Set(xs.map(x=>x.cliente).filter(Boolean))].join(' / '),
           it:()=>xs.flatMap(x=>(x.itens||[]).map(i=>({ped:pedsDe(x).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||''})))}; }
       const f=focObj(e.peds||[]); if(f) return f;
-      if(e.carga) return {k:'foc',num:String(e.carga).replace(/\D/g,''),t:'carga '+e.carga}; }catch(er){} return null; }
+      /* 03/12 ("quando clico na carga não puxa os itens"): só o nº da carga gravado → procura a carga no Focco (com ou sem o 0); sem ela, lista vazia em vez de erro */
+      if(e.carga){ const num=String(e.carga).replace(/\D/g,''), C=(B.ger&&B.ger.cargas)||{}, z=num.replace(/^0+/,''), k=Object.keys(C).find(x=>x.replace(/^0+/,'')===z), c=k&&C[k];
+        if(c&&!c.naoEnc) return {k:'foc',num:k,t:'carga '+z+' (Do Focco)',emp:empCurta(c.emp),cli:[...new Set((c.peds||[]).map(p=>p.cli).filter(Boolean))].join(' / '),
+          it:()=>(c.peds||[]).flatMap(p=>(p.it||[]).map(i=>({ped:p.n,c:i.c||'',d:i.d||'',q:Math.max(0,(+i.q||0)-(+i.ca||0)),at:+i.at||0,un:i.um||''})))};
+        return {k:'foc',num,t:'carga '+z,it:()=>[]}; } }catch(er){ console.warn('[bordo] carga do caminhão',er); } return null; }
   function focObj(peds){ const f=focCargas(peds||[]).filter(o=>!o.naoEnc); if(!f.length) return null; const f0=f[0];
     return {k:'foc',num:f0.num,t:'carga '+fcLbl(f0,f)+' (Do Focco)',emp:empCurta(f0.emp),cli:[...new Set((f0.c.peds||[]).map(p=>p.cli).filter(Boolean))].join(' / '),
       it:()=>(f0.c.peds||[]).flatMap(p=>(p.it||[]).map(i=>({ped:p.n,c:i.c||'',d:i.d||'',q:Math.max(0,(+i.q||0)-(+i.ca||0)),at:+i.at||0,un:i.um||''})))}; }
   /* 02/12/2026 (TV Agendados, "incluir a possibilidade de ver os itens"): os itens do agendamento (PDF do pedido); sem itens, os da carga do Focco */
-  function cargaDoAg(x){ if(!x) return null; const xs=x.carga?B.ag.filter(y=>y.carga===x.carga&&y.status!=='cancelado'&&y.status!=='devolvido'):[x];
+  function cargaDoAg(x){ if(!x) return null; const vz=new Set(), pool=(B.ag||[]).concat(B.agD||[]).filter(y=>!vz.has(y._id)&&vz.add(y._id)); let xs=x.carga?pool.filter(y=>y.carga===x.carga&&y.status!=='cancelado'&&y.status!=='devolvido'):[x]; if(!xs.length) xs=[x];
     const its=xs.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||''})));
     const emp=empCurta((x.empresa&&(x.empresa.nome||x.empresa.cod&&('Empresa '+x.empresa.cod)))||'');
     if(its.length) return {k:'ag',id:x._id,num:x.carga||'',emp,t:x.carga?'carga '+x.carga:'pedido '+pedsDe(x).join(', '),cli:[...new Set(xs.map(y=>y.cliente).filter(Boolean))].join(' / '),it:()=>its};

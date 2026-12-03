@@ -1,0 +1,20 @@
+/* 03/12/2026 · TV do diário: clicar na carga sempre abre os itens (carga só com o nº gravado, com ou sem o 0; carga não lida = lista vazia, sem quebrar a tela). Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T0=new Date(Date.now()-30*60000).toISOString();
+ D['cargasfocco/gerenciar']={lido:T0,em:T0,cargas:{'0312202399':{dia:HJ,emp:'Empresa 9 - FIXCOL ARGAMASSAS',peds:[{n:'170900',cli:'CLIENTE NOVO',it:[{c:'AC0001',d:'ARGAMASSA AC1',q:96,um:'SC'}]}]}}};
+ D['bordo/k1']={dia:HJ,ord:1,placa:'AAA1A11',mot:'SO A CARGA',cli:'X',peds:[],carga:'312202399',cheg:T0,et:{},agKind:'sem',veic:'truck',tipo:'carrega'};
+ D['bordo/k2']={dia:HJ,ord:2,placa:'BBB2B22',mot:'CARGA NAO LIDA',cli:'Y',peds:[],carga:'26112604',cheg:T0,et:{},agKind:'sem',veic:'truck',tipo:'carrega'};
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1920,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(800);
+ await p.click('[data-act="bd-tvit"][data-v="k1"]'); await H.dorme(600);
+ let t=await p.evaluate(()=>{ const x=document.querySelector('.bd-tvit'); return x?x.innerText.replace(/\s+/g,' '):''; });
+ ok('Carga só com o nº (sem o 0) acha a carga do Focco e mostra os itens', /AC0001/.test(t)&&/96/.test(t), t.slice(0,200));
+ await p.click('.bd-tvit .bd-tvitc'); await H.dorme(300);
+ await p.click('[data-act="bd-tvit"][data-v="k2"]'); await H.dorme(600);
+ const quebrou=await p.evaluate(()=>/Não foi possível mostrar esta tela/.test(document.body.innerText));
+ ok('Carga não lida do Focco: abre sem quebrar a tela', !quebrou&&!!(await p.$('.bd-tvit')), quebrou);
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

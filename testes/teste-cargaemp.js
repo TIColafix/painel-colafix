@@ -39,7 +39,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Faturamento marca a etapa tocando na TV', await p.evaluate(()=>!!JSON.parse(localStorage.getItem('__srv')).docs['bordo/b2'].et.mix));
  await p.click('[data-act="bd-tvit"][data-v="b1"]'); await H.dorme(500);
  const it=await p.evaluate(()=>(document.querySelector('.bd-tvit')||{}).innerText||'');
- ok('Tocar na carga mostra os itens, com sacos e paletes', /0212202604/.test(it)&&/96\s*\|?\s*sacos/.test(it.replace(/\n/g,' | '))&&/paletes/.test(it)&&/FX0001/.test(it)&&/700001/.test(it), it.replace(/\n/g,' | ').slice(0,200));
+ ok('Tocar na carga mostra os itens, com sacos e paletes', /0?212202604/.test(it)&&/96\s*\|?\s*sacos/.test(it.replace(/\n/g,' | '))&&/paletes/.test(it)&&/FX0001/.test(it)&&/700001/.test(it), it.replace(/\n/g,' | ').slice(0,200));
  await p.click('.bd-tvitb h2, .bd-tvitb table'); await H.dorme(300); ok('Tocar dentro não fecha', await p.evaluate(()=>!!document.querySelector('.bd-tvit')));
  await p.click('.bd-tvitc'); await H.dorme(300); ok('Fechar fecha', await p.evaluate(()=>!document.querySelector('.bd-tvit')));
  await p.click('[data-act="bd-tvcong"]'); await H.dorme(300);

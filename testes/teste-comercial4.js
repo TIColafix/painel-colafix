@@ -15,7 +15,7 @@ const H=require('./harness'); const fs=require('fs'); const res=[]; const ok=(n,
   const B=await H.abrir({viewport:{width:1440,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('dialog',x=>x.accept('Volta o motivo'));
   await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'ana','ana123'); await H.dorme(3000);
   await p.evaluate(()=>__T.go('comprev')); await H.dorme(2500);
-  const h1=await p.evaluate(()=>(document.querySelector('#view h1')||{}).innerText||'');
+  const h1=await p.evaluate(()=>(document.querySelector('#view .head')||{}).innerText||''); /* 02/12 noite: o mês fica no seletor ‹ › do título */
   const esperadoMes=await p.evaluate(m=>{ const M=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']; return M[+m.slice(5,7)-1]; },cur);
   const dia=+new Date().getDate();
   ok('Abre na previsão do mês que ainda falta montar (o atual, até o dia 20)', dia>20||h1.toLowerCase().includes(esperadoMes), h1);
@@ -27,8 +27,8 @@ const H=require('./harness'); const fs=require('fs'); const res=[]; const ok=(n,
   ok('Colunas da planilha: previsto 8.000, realizado 17.744, 222%, produção, estoque', /8\.000/.test(r1)&&/17\.744/.test(r1)&&/222%/.test(r1)&&/17\.284/.test(r1)&&/3\.366/.test(r1), r1);
   const esp=await p.evaluate(([bm,cp,ly,lyb])=>{ const du=window.__comercial.duM; const fat=Math.max(.5,Math.min(2,(16000/du(ly))/(15000/du(lyb)))); return Math.round(17744/du(bm)*fat*du(cp)); },[bm,cur,ly,lyb]).catch(()=>null);
   ok('Sugestão do AC0001 = venda por dia útil × como o mês vendeu no ano passado × dias úteis', esp&&r1.includes(esp.toLocaleString('pt-BR'))&&/\/dia em/.test(r1), r1+' · esperado '+esp);
-  const resumo=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.cm3 .card, .cm3 section')].find(x=>/Resumo por tipo/.test(x.innerText)); return c?c.innerText.replace(/\s+/g,' '):''; });
-  ok('Resumo por tipo com unidades e toneladas', /ARG CINZA/.test(resumo)&&/Toneladas/i.test(resumo)&&/REJ FLEX/.test(resumo), resumo.slice(0,200));
+  const resumo=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.cm3 .card, .cm3 section')].find(x=>/Por tipo de produto/.test(x.innerText)); return c?c.innerText.replace(/\s+/g,' '):''; });
+  ok('Por tipo de produto (barras) com toneladas e unidades', /ARG CINZA/.test(resumo)&&/\d t · [\d.]+ unid/.test(resumo)&&/REJ FLEX/.test(resumo), resumo.slice(0,200));
   const herói=await p.evaluate(()=>(document.querySelector('.cm3-hero')||{}).innerText||'');
   ok('Herói com o total, os dias úteis e o acerto do mês passado', /dias úteis/.test(herói)&&/acertou/.test(herói)&&/Preencher com a sugestão/.test(herói)&&/Enviar ao gestor/.test(herói), herói.replace(/\s+/g,' '));
   await p.click('tr.cm3-gh[data-v="ARG CINZA"]'); await H.dorme(400);

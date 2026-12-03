@@ -79,7 +79,7 @@
       /* 02/12: abre no mês que ainda falta montar (o atual, se ainda não foi aprovado nem importado do Focco até o dia 20; senão o próximo) */
       const feita=['aprovada','lancada'].includes(Dc.st)||!!((((O.b.prev||{}).mes)||{})[cur]); O.cp=!feita&&+P.hojeStr().slice(8,10)<=20?cur:addM(cur,1); }
     const cp=alvo(); ligaPrev(cp);
-    const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL · PREVISÃO DE VENDA</div><h1>${esc(mL(cp).replace(/^./,x=>x.toUpperCase()))}</h1></div>${mesNav(cp,'cm2-mesv',addM(cur,-12),addM(cur,3))}</div>`;
+    const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL · PREVISÃO DE VENDA</div><h1>Previsão de venda</h1></div>${mesNav(cp,'cm2-mesv',addM(cur,-12),addM(cur,3))}</div>`;
     if(!(baseOk()&&O.histOk)) return topo+'<section class="card"><div class="empty">Carregando…</div></section>';
     return topo+(perfil()==='comgestor'?'':avisoDados())+vPrev3(cp); }
 
@@ -375,22 +375,42 @@
     const tS=xs.reduce((a,z)=>a+z.r.s,0), tV=xs.reduce((a,z)=>a+(z.v!=null?z.v:0),0), nV=xs.filter(z=>z.v!=null).length, nAj=xs.filter(z=>z.mud).length;
     const tPb=xs.reduce((a,z)=>a+N(z.r.pb),0), tVb=xs.reduce((a,z)=>a+N(z.r.vb),0), a1=C.anos[0], tA1=a1?xs.reduce((a,z)=>a+N(vend(z.r.c,a1)),0):0;
     const k=passoDe(D,C);
-    const hero=`<section class="cm2-st cm3-hero ${stC} ${gest&&gestor()&&st==='enviada'?'tem-bf':''}"><div><div class="cm3-big">${fN(nV?tV:tS)}</div><div class="cm3-lb">${nV?'previsão'+(nAj?' · sugestão '+fN(tS):''):'sugestão do painel'}</div>
-      <div class="cm3-tags"><span>${duA} dias úteis</span>${tPb?`<span>${esc(mC(bm))} acertou ${pcT(tVb/tPb)}</span>`:''}${a1&&tA1?`<span>${esc(mC(a1))} vendeu ${fN(tA1)}</span>`:''}</div></div>
-      <div class="cm3-dir"><div class="cm3-dots">${[0,1,2].map(i=>`<i class="${i<=Math.min(k,2)?'on':''}"></i>`).join('')}<span>${esc(stT)}</span></div>${stInfo(D)}<div class="cm2-sta">${stAcoes(D,cp,C,{})}</div></div></section>`;
+    /* 02/12/2026 (noite) · "transmitir a ideia da planilha de forma visual e dar a sugestão do próximo mês; o comercial tem muita
+       informação mas é muito difícil de entender": a parte de cima conta a história em toneladas, em 4 blocos:
+       1) quanto sugerimos e como se compara (ano passado, mês-base); 2) como chegamos nesse número (conta em 3 passos);
+       3) por tipo, em barras (ano passado · mês-base · este mês); 4) quem erra menos, numa frase. A tabela da planilha fica embaixo. */
+    const kgD=(f)=>xs.reduce((a,z)=>a+N(f(z))*kgIt(z.r),0), tSkg=kgD(z=>z.r.s), tVkg=kgD(z=>z.vv), tVbkg=kgD(z=>z.r.vb), tA1kg=a1?kgD(z=>vend(z.r.c,a1)):0;
+    const tf=kg=>tFmt(kg)+' t', var_=(a,b)=>b>0?Math.round((a/b-1)*100):null, vS=v=>v==null?'':(v>0?'▲ ':v<0?'▼ ':'')+Math.abs(v)+'%';
+    const tAlvo=nV?tVkg:tSkg, okR=(a,b)=>b>0&&a/b>=1/3&&a/b<=3, vA=okR(tAlvo,tA1kg)?var_(tAlvo,tA1kg):null, vB=okR(tAlvo/duA,tVbkg/duB)?var_(tAlvo/duA,tVbkg/duB):null;
+    const PASSOS=['Preencher','Gestor aprova','Lançar no Focco','Conferir'];
+    const hero=`<section class="cm2-st cm3-hero cm4-hero ${stC} ${gest&&gestor()&&st==='enviada'?'tem-bf':''}"><div class="cm4-hl">
+        <div class="cm4-k">${nV?'Previsão':'Sugestão do painel'} para ${esc(mL(cp))}</div>
+        <div class="cm3-big">${tf(tAlvo)}</div><div class="cm3-lb">${fN(nV?tV:tS)} unidades${nV&&nAj?' · sugestão era '+tf(tSkg):''}</div>
+        <div class="cm4-cmp">${a1&&tA1kg&&vA!=null?`<div class="${vA>0?'up':vA<0?'dn':''}"><b>${esc(vS(vA))}</b><span>que ${esc(mL(a1))}<br>(vendeu ${tf(tA1kg)})</span></div>`:''}${tVbkg&&vB!=null?`<div class="${vB>0?'up':vB<0?'dn':''}"><b>${esc(vS(vB))}</b><span>por dia útil que ${esc(mL(bm))}<br>(vendeu ${tf(tVbkg)} em ${duB} dias)</span></div>`:''}</div>
+        <div class="cm4-sub">${duA} dias úteis${tPb?' · '+esc(mC(bm))+' acertou '+pcT(tVb/tPb):''}${a1&&tA1kg&&vA==null?' · '+esc(mC(a1))+' vendeu '+tf(tA1kg)+' (histórico incompleto: sem comparação)':''}</div></div>
+      <div class="cm3-dir"><div class="cm4-st">${esc(stT)}</div><ol class="cm4-stp">${PASSOS.map((t,i)=>`<li class="${i<k?'ok':i===k?'ag':''}"><i>${i<k?'✓':i+1}</i>${esc(t)}</li>`).join('')}</ol>${stInfo(D)}<div class="cm2-sta">${stAcoes(D,cp,C,{})}</div></div></section>`;
     if(gest) return `<div class="cm2 cm3">${hero}${gestorCartoes(cp,D,C,xs)}</div>`;
     const sem=!C.anos.length?P.ui.aviso({tom:'info',tit:'Sem histórico de '+MES[+cp.slice(5,7)-1]+' dos anos anteriores',txt:'A sugestão usa só a venda por dia útil de '+mC(bm)+'. Importe o histórico em "Importar do Focco" para ela considerar a época do ano.',bts:[`<button class="btn sec" data-go="comimp">Importar histórico</button>`]}):'';
-    const dus=[]; C.anos.slice(0,2).reverse().forEach(m=>{ const mb=addM(m,-monthsBetween(bm,cp)); dus.push([mb,duM(mb),0],[m,duM(m),0]); }); dus.push([bm,duB,0],[cp,duA,1]);
-    const mx=Math.max(...dus.map(x=>x[1]),1);
-    const cDu=P.ui.cartao({tit:'Dias úteis',corpo:dus.map(([m,d,cur])=>`<div class="cm3-db ${cur?'cur':''}"><span>${esc(mC(m))}</span><s style="width:${d/mx*100}%"></s><b>${d}</b></div>`).join('')+'<small class="cm2-mu">Feriados do calendário do painel.</small>'});
+    /* 2) a conta da sugestão no total (toneladas) */
+    const pdB=tVbkg/duB, fatT=pdB>0?(tSkg/duA)/pdB:null, mesA=MES[+cp.slice(5,7)-1], mesB=MES[+bm.slice(5,7)-1];
+    const cConta=P.ui.cartao({tit:'Como chegamos na sugestão',acoes:`<small class="cm2-mu">a mesma conta, item a item</small>`,corpo:pdB>0?`<div class="cm4-ct">
+        <div><b>${(pdB/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})} t</b><span>por dia útil em ${esc(mL(bm))}</span></div><i>×</i>
+        <div><b>${fatT!=null?pcT(fatT):'100%'}</b><span>${C.anos.length?`ritmo de ${esc(mesA)} sobre ${esc(mesB)} nos anos anteriores`:'sem histórico: mesmo ritmo'}</span></div><i>×</i>
+        <div><b>${duA}</b><span>dias úteis em ${esc(mL(cp))}${C.anos[0]?` (${esc(mC(C.anos[0]))} teve ${duM(C.anos[0])})`:''}</span></div><i>=</i>
+        <div class="tot"><b>${tf(tSkg)}</b><span>sugestão</span></div></div>`:`<p class="cm2-mu">Sem venda em ${esc(mL(bm))}: a sugestão usa a média de ${esc(mesA)} nos anos anteriores.</p>`});
+    /* 4) quem erra menos, numa frase */
     const bt=backtest(cp);
-    const cErr=bt?P.ui.cartao({tit:'Quem erra menos',acoes:`<small class="cm2-mu">${esc(mL(bt.m))}</small>`,corpo:`<div class="cm3-vs">${bt.erP!=null?`<div><u class="crit" style="height:${Math.min(70,bt.erP*220+6)}px"></u><b class="crit">${pcT(bt.erP)}</b><small>previsão lançada</small></div>`:''}<div><u class="ok" style="height:${Math.min(70,bt.erS*220+6)}px"></u><b class="ok">${pcT(bt.erS)}</b><small>sugestão do painel</small></div></div><small class="cm2-mu">Erro = diferença item a item ÷ o que vendeu.</small>`}):'';
+    const cErr=bt?P.ui.cartao({tit:'Dá para confiar na sugestão?',acoes:`<small class="cm2-mu">teste em ${esc(mL(bt.m))}</small>`,corpo:`<p class="cm4-fr">Se o painel tivesse sugerido ${esc(mL(bt.m))} com esta conta, teria errado <b class="${bt.erS<=.2?'ok':'warn'}">${pcT(bt.erS)}</b>${bt.erP!=null?`; a previsão lançada naquele mês errou <b class="${bt.erP<=bt.erS?'ok':'crit'}">${pcT(bt.erP)}</b>.`:'.'}</p>
+        <div class="cm4-er">${bt.erP!=null?`<div><span>Previsão lançada</span><s class="${bt.erP<=bt.erS?'ok':'crit'}" style="width:${Math.min(100,bt.erP*200)}%"></s><b>${pcT(bt.erP)}</b></div>`:''}<div><span>Sugestão do painel</span><s class="${bt.erS<=(bt.erP==null?.2:bt.erP)?'ok':'warn'}" style="width:${Math.min(100,bt.erS*200)}%"></s><b>${pcT(bt.erS)}</b></div></div><small class="cm2-mu">Erro = soma das diferenças item a item ÷ o que vendeu. Quanto menor, melhor.</small>`}):'';
+    /* 3) por tipo, em barras */
     const tipos=[...new Set(xs.map(z=>z.r.famN))];
-    const res=tipos.map(t=>{ const g=xs.filter(z=>z.r.famN===t), u=g.reduce((a,z)=>a+z.vv,0), kg=g.reduce((a,z)=>a+z.vv*kgIt(z.r),0); return {t,u,kg,pb:g.reduce((a,z)=>a+N(z.r.pb),0),vb:g.reduce((a,z)=>a+N(z.r.vb),0)}; }).sort((a,b)=>b.kg-a.kg||b.u-a.u);
-    const tKg=res.reduce((a,x)=>a+x.kg,0);
-    const cRes=P.ui.cartao({tit:'Resumo por tipo',acoes:`<small class="cm2-mu">${esc(mL(cp))} · ${duA} dias úteis</small>`,corpo:`<div class="cm3-tw"><table class="cm3-t"><thead><tr><th>Tipo</th><th class="n">Unid.</th><th class="n">Toneladas</th><th class="n cm3-me">t por dia útil</th><th class="n">${esc(mC(bm))}</th></tr></thead><tbody>
+    const res=tipos.map(t=>{ const g=xs.filter(z=>z.r.famN===t), sk=f=>g.reduce((a,z)=>a+N(f(z))*kgIt(z.r),0); return {t,u:g.reduce((a,z)=>a+z.vv,0),kg:sk(z=>z.vv),ly:a1?sk(z=>vend(z.r.c,a1)):0,bk:sk(z=>z.r.vb),pb:g.reduce((a,z)=>a+N(z.r.pb),0),vb:g.reduce((a,z)=>a+N(z.r.vb),0)}; }).sort((a,b)=>b.kg-a.kg||b.u-a.u);
+    const tKg=res.reduce((a,x)=>a+x.kg,0), mxT=Math.max(1,...res.map(x=>Math.max(x.kg,x.ly,x.bk)));
+    const cRes=P.ui.cartao({tit:'Por tipo de produto',acoes:`<span class="cm4-lg"><i class="ly"></i>${a1?esc(mC(a1)):'ano passado'}<i class="bm"></i>${esc(mC(bm))} (vendeu)<i class="al"></i>${esc(mC(cp))} (${nV?'previsão':'sugestão'})</span>`,corpo:`<div class="cm4-tp">${res.map(x=>`<div class="cm4-tr"><div class="cm4-tn"><b>${esc(x.t)}</b><small>${tFmt(x.kg)} t · ${fN(x.u)} unid.</small></div><div class="cm4-tb">${a1?`<s class="ly" style="width:${x.ly/mxT*100}%" title="${esc(mC(a1))}: ${tFmt(x.ly)} t"></s>`:''}<s class="bm" style="width:${x.bk/mxT*100}%" title="${esc(mC(bm))}: ${tFmt(x.bk)} t"></s><s class="al" style="width:${x.kg/mxT*100}%" title="${esc(mC(cp))}: ${tFmt(x.kg)} t"></s></div><div class="cm4-tv">${acPill(x.vb,x.pb)}<small>acerto ${esc(mC(bm))}</small></div></div>`).join('')}</div>
+      <details class="cm4-det"><summary>Ver em tabela</summary><div class="cm3-tw"><table class="cm3-t"><thead><tr><th>Tipo</th><th class="n">Unid.</th><th class="n">Toneladas</th><th class="n cm3-me">t por dia útil</th><th class="n">${esc(mC(bm))}</th></tr></thead><tbody>
       ${res.map(x=>`<tr><td>${esc(x.t)}</td><td class="n">${fN(x.u)}</td><td class="n">${tFmt(x.kg)}</td><td class="n cm3-me">${(x.kg/1000/duA).toLocaleString('pt-BR',{maximumFractionDigits:1})}</td><td class="n">${acPill(x.vb,x.pb)}</td></tr>`).join('')}</tbody>
-      <tfoot><tr><td>Total</td><td class="n">${fN(res.reduce((a,x)=>a+x.u,0))}</td><td class="n">${tFmt(tKg)}</td><td class="n cm3-me">${(tKg/1000/duA).toLocaleString('pt-BR',{maximumFractionDigits:1})}</td><td class="n">${acPill(tVb,tPb)}</td></tr></tfoot></table></div>`});
+      <tfoot><tr><td>Total</td><td class="n">${fN(res.reduce((a,x)=>a+x.u,0))}</td><td class="n">${tFmt(tKg)}</td><td class="n cm3-me">${(tKg/1000/duA).toLocaleString('pt-BR',{maximumFractionDigits:1})}</td><td class="n">${acPill(tVb,tPb)}</td></tr></tfoot></table></div></details>`});
+    const cDu='';
     const q=O.q.trim().toLowerCase();
     const barra=`<div class="cm2-bar"><input id="cm2-q" class="txt" placeholder="Procurar item…" value="${esc(O.q)}" autocomplete="off"><select id="cm2-fam"><option value="">Todos os tipos</option>${tipos.map(f=>`<option ${O.fam===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
       <select id="cm2-so"><option value="">Todos os itens</option><option value="alt" ${O.so==='alt'?'selected':''}>Só os ajustados</option><option value="vaz" ${O.so==='vaz'?'selected':''}>Só sem previsão</option></select>
@@ -405,7 +425,7 @@
     const tab=`<div class="cm2-tw"><table class="cm2-t cm2-ct cm3-it"><thead><tr><th>Produto</th><th class="n cm3-me">Previsto ${esc(mC(bm))}</th><th class="n">Realizado</th><th class="n">%</th><th class="n cm3-me">Produção</th><th class="n cm3-me">Estoque hoje</th><th class="n cm3-me">Sugestão</th><th class="n">Previsão ${esc(mC(cp))}</th></tr></thead><tbody>${corpo||'<tr><td colspan="8" class="empty">Nenhum item com venda ou previsão.</td></tr>'}</tbody>
       <tfoot><tr><td>Total</td><td class="n cm3-me">${fN(tPb)}</td><td class="n">${fN(tVb)}</td><td class="n">${acPill(tVb,tPb)}</td><td class="n cm3-me">${fN(xs.reduce((a,z)=>a+N(z.r.prodB),0))}</td><td class="n cm3-me">${fN(xs.reduce((a,z)=>a+N(z.r.est),0))}</td><td class="n cm3-me">${fN(tS)}</td><td class="n"><b>${nV?fN(tV):'—'}</b></td></tr></tfoot></table></div>`;
     const leg=`<div class="cm3-leg"><span><i class="ok"></i>85% a 115%</span><span><i class="crit"></i>acima de 115%</span><span><i class="warn"></i>abaixo de 85%</span><span>· vazio = usa a sugestão quando você tocar em "Preencher com a sugestão"</span></div>`;
-    return `<div class="cm2 cm3">${hero}${sem}<div class="cm3-g2">${cDu}${cErr}</div>${cRes}${barra}${tab}${leg}</div>`; }
+    return `<div class="cm2 cm3">${hero}${sem}<div class="cm3-g2 cm4-g2">${cConta}${cErr}</div>${cRes}<h2 class="cm4-h2">Item a item <small>como na planilha: previsto e realizado de ${esc(mC(bm))}, produção, estoque, sugestão e a previsão de ${esc(mC(cp))}</small></h2>${barra}${tab}${leg}</div>`; }
 
   function gestorCartoes(cp,D,C,xs){ const st=D.st||'', duA=duM(cp), ok=gestor()&&st==='enviada';
     const L=xs.map(z=>({...z,muda:z.r.vb?Math.abs(z.vv/(z.r.vb/duM(C.bm)*duA)-1)>.2:false}));
@@ -629,6 +649,32 @@
 }`;
   document.head.appendChild(css);
   /* 02/12: previsão nova (cm3-) */
+  /* 02/12/2026 (noite) · previsão visual (cm4-) */
+  const css4=document.createElement('style'); css4.id='cm4-css'; css4.textContent=`
+  .cm4-hero{align-items:stretch}.cm4-k{font-size:14px;font-weight:700;opacity:.85;margin-bottom:2px}.cm4-hero .cm3-big{font-size:46px;line-height:1.05}
+  .cm4-cmp{display:flex;gap:18px;flex-wrap:wrap;margin-top:12px}.cm4-cmp>div{display:flex;align-items:center;gap:8px;background:rgba(255,255,255,.1);border-radius:12px;padding:8px 12px}
+  .cm4-cmp b{font-size:20px;white-space:nowrap}.cm4-cmp span{font-size:12.5px;line-height:1.3;opacity:.85}.cm4-cmp .up b{color:#9be3b8}.cm4-cmp .dn b{color:#ffc39a}
+  .cm4-stp{list-style:none;margin:0 0 10px;padding:0;display:flex;gap:6px;flex-wrap:wrap;justify-content:flex-end}.cm4-stp li{display:flex;align-items:center;gap:6px;font-size:12.5px;font-weight:700;opacity:.6}
+  .cm4-stp li i{font-style:normal;width:22px;height:22px;border-radius:50%;display:inline-grid;place-items:center;border:1.5px solid rgba(255,255,255,.6);font-size:11.5px}
+  .cm4-stp li.ok{opacity:.9}.cm4-stp li.ok i{background:#9be3b8;border-color:#9be3b8;color:#123}.cm4-stp li.ag{opacity:1}.cm4-stp li.ag i{background:#fff;color:#16323f;border-color:#fff}
+  .cm4-stp li+li::before{content:'';width:14px;height:1.5px;background:rgba(255,255,255,.4);margin-right:2px}
+  .cm4-ct{display:grid;grid-template-columns:1fr auto 1fr auto 1fr auto 1fr;align-items:stretch;gap:6px}.cm4-ct>div{min-width:0;background:color-mix(in srgb,var(--line) 35%,transparent);border-radius:12px;padding:10px 12px;display:flex;flex-direction:column;gap:2px}
+  .cm4-ct>div b{font-size:22px;color:var(--ink,#16323f)}.cm4-ct>div span{font-size:12.5px;color:var(--muted);line-height:1.3}.cm4-ct>div.tot{background:#16323f}.cm4-ct>div.tot b,.cm4-ct>div.tot span{color:#fff}
+  .cm4-ct>i{font-style:normal;font-size:22px;font-weight:800;color:var(--muted);align-self:center}
+  .cm4-fr{font-size:14.5px;line-height:1.45;margin:0 0 10px}.cm4-fr b.ok{color:var(--ok,#17694a)}.cm4-fr b.warn{color:#9a5b00}.cm4-fr b.crit{color:var(--crit,#b0322a)}
+  .cm4-er{display:flex;flex-direction:column;gap:6px;margin-bottom:6px}.cm4-er>div{display:grid;grid-template-columns:130px 1fr 48px;gap:8px;align-items:center;font-size:13px}.cm4-er s{display:block;height:12px;border-radius:6px;text-decoration:none}
+  .cm4-er s.ok{background:#3b9a6b}.cm4-er s.warn{background:#e0a33a}.cm4-er s.crit{background:#c4473f}.cm4-er b{text-align:right}
+  .cm4-lg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);flex-wrap:wrap}.cm4-lg i{width:12px;height:8px;border-radius:3px;display:inline-block;margin-left:6px}
+  .cm4-lg i.ly,.cm4-tb s.ly{background:#c9d4da}.cm4-lg i.bm,.cm4-tb s.bm{background:#7fa7c2}.cm4-lg i.al,.cm4-tb s.al{background:#16323f}
+  .cm4-tp{display:flex;flex-direction:column;gap:10px}.cm4-tr{display:grid;grid-template-columns:minmax(120px,190px) minmax(0,1fr) 90px;gap:12px;align-items:center}
+  .cm4-tn b{display:block;font-size:14px}.cm4-tn small{font-size:12px;color:var(--muted)}.cm4-tb{display:flex;flex-direction:column;gap:3px}.cm4-tb s{display:block;height:9px;border-radius:5px;text-decoration:none;min-width:2px}.cm4-tb s.al{height:12px}
+  .cm4-tv{text-align:right}.cm4-tv small{display:block;font-size:11px;color:var(--muted)}
+  .cm4-det{margin-top:12px}.cm4-det summary{cursor:pointer;font-weight:700;color:var(--teal-strong,#1f5f99);font-size:13.5px}
+  .cm4-sub{margin-top:10px;font-size:12.5px;opacity:.8}.cm4-st{font-size:13px;font-weight:800;text-align:right;margin-bottom:6px;opacity:.9}
+  .cm4-h2{font-size:18px;margin:22px 0 8px}.cm4-h2 small{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:2px}
+  @media (max-width:1100px){.cm4-ct{grid-template-columns:1fr 1fr}.cm4-ct>i{display:none}}
+  @media (max-width:760px){.cm4-tr{grid-template-columns:1fr 70px}.cm4-tb{grid-column:1/-1;order:3}.cm4-ct>i{display:none}.cm4-er>div{grid-template-columns:110px 1fr 44px}.cm4-stp{justify-content:flex-start}}
+  `; document.head.appendChild(css4);
   const css3=document.createElement('style'); css3.id='cm3-css'; css3.textContent=`
 .cm3{--cm3-prev:#c3cdd3}
 .cm3-hero{background:linear-gradient(135deg,var(--teal-strong,#143f54),#1f5f7c)!important;color:#fff;border:0!important;border-radius:20px!important;padding:20px 24px!important;display:flex;gap:18px;align-items:center;justify-content:space-between;flex-wrap:wrap}

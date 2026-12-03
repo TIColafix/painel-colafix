@@ -13,7 +13,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Número "Agendado hoje" mostra o não agendado do diário', /Agendado hoje/.test(k)&&/não agendado/.test(k)&&/2,00/.test(k), k.slice(0,300));
  await p.evaluate(()=>{ __T.go('agcal'); }); await H.dorme(1200);
  const c=await p.evaluate(()=>({cel:(document.querySelector('.ag-cd.nag')||{}).innerText||'',pn:(document.querySelector('.ag-dp')||{}).innerText||''}));
- ok('Calendário: hoje mostra ~2,00 "não agend."', /~2,00/.test(c.cel)&&/não agend/.test(c.cel), c.cel.replace(/\n/g,' '));
+ ok('Calendário: hoje mostra 2,00 "sem agenda"', /2,00/.test(c.cel)&&/sem agenda/.test(c.cel), c.cel.replace(/\n/g,' '));
  ok('Painel do dia: estimativa e a carga do diário à parte; a carga sem caminhão não entra', /Estimativa do dia/i.test(c.pn)&&/2,00/.test(c.pn)&&/Carga 2711202602/.test(c.pn)&&!/2711202603/.test(c.pn), c.pn.replace(/\n/g,' | ').slice(300,900));
  ok('Sem erros', !er.length, er.join(' | '));
  const f=res.filter(x=>!x.ok).length; console.log(f?f+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); await B.browser.close(); process.exit(f?1:0); })();

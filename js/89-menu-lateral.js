@@ -54,3 +54,23 @@ document.head.insertAdjacentHTML('beforeend',`<style id="sm-css">
  body.side-min .side .navbtn .badge{display:inline-flex!important;position:absolute;top:2px;right:3px;min-width:16px;height:16px;padding:0 4px;font-size:10px;line-height:16px;justify-content:center;border-radius:8px}
 }
 </style>`);
+/* 02/12/2026 ("tem como abrir e recolher o módulo nessa lateral?"): cada módulo que tem telas embaixo (Agendamentos, Diário de bordo…)
+   ganha uma setinha ▾ no fim do botão; tocar nela recolhe/abre só as telas daquele módulo, sem trocar de tela.
+   Lembrado no aparelho (localStorage colafix.navFech = ids recolhidos). Prefixo `nf-`. */
+const NF_KEY='colafix.navFech';
+function nfLer(){ try{ return JSON.parse(smLer(NF_KEY)||'[]')||[]; }catch(e){ return []; } }
+function nfAplica(){ const nl=document.getElementById('navlist'); if(!nl) return; const fe=new Set(nfLer());
+  nl.querySelectorAll('.navbtn[data-mod]').forEach(b=>{ const sub=b.nextElementSibling; if(!sub||!sub.classList.contains('gxg-sub')) return; const id=b.dataset.mod, f=fe.has(id);
+    let t=b.querySelector('.nf-tg'); if(!t){ t=document.createElement('span'); t.className='nf-tg'; t.setAttribute('role','button'); t.tabIndex=0; t.dataset.navtog=id; b.appendChild(t); }
+    t.textContent=f?'▸':'▾'; t.setAttribute('aria-expanded',String(!f)); t.setAttribute('aria-label',(f?'Abrir':'Recolher')+' as telas de '+(b.textContent||'').replace(/[▸▾]/g,'').trim()); t.title=f?'Abrir as telas deste módulo':'Recolher as telas deste módulo';
+    if(sub.hidden!==f) sub.hidden=f; b.classList.toggle('nf-fech',f); }); }
+function nfToca(id){ const fe=new Set(nfLer()); if(fe.has(id)) fe.delete(id); else fe.add(id); smGrava(NF_KEY,fe.size?JSON.stringify([...fe]):null); nfAplica(); }
+document.addEventListener('click',ev=>{ const t=ev.target.closest&&ev.target.closest('[data-navtog]'); if(!t) return; ev.preventDefault(); ev.stopPropagation(); nfToca(t.dataset.navtog); },true);
+document.addEventListener('keydown',ev=>{ const t=ev.target.closest&&ev.target.closest('[data-navtog]'); if(!t||(ev.key!=='Enter'&&ev.key!==' ')) return; ev.preventDefault(); ev.stopPropagation(); nfToca(t.dataset.navtog); },true);
+(function(){ const nl=document.getElementById('navlist'); if(!nl) return; let ag=0; new MutationObserver(()=>{ if(ag) return; ag=1; requestAnimationFrame(()=>{ ag=0; nfAplica(); }); }).observe(nl,{childList:true,subtree:true}); nfAplica(); })();
+document.head.insertAdjacentHTML('beforeend',`<style id="nf-css">
+.side .navbtn[data-mod]{position:relative}
+.nf-tg{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;font-size:13px;color:rgba(255,255,255,.7);flex-shrink:0;cursor:pointer}
+.nf-tg:hover,.nf-tg:focus-visible{background:rgba(255,255,255,.12);color:#fff;outline:none}
+@media (min-width:901px){ body.side-min .nf-tg{display:none} }
+</style>`);

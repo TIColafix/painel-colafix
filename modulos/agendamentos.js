@@ -853,13 +853,15 @@
     for(let dd=1;dd<=nd;dd++){ const d=A.mes+'-'+String(dd).padStart(2,'0'), c=cs[d], fer=feriado(d), util=diaUtil(d);
       const pend=c?c.pen:null, feito=c&&c.n&&c.ncar===c.n, pct=c&&c.tot.pal>0?Math.round(c.car.pal/c.tot.pal*100):(c&&c.n?Math.round(c.ncar/c.n*100):0);
       const over=c&&lim&&c.tot.pal>lim, fal=c&&c.pen.n&&diaFaltas(d).length, al=c?Math.round(8+26*Math.min(1,c.tot.pal/mx)):0;
-      const na=!c&&d===h?naoAgDia(d):[]; if(na.length){ const rn=soma(na); cel.push(`<button type="button" class="ag-cd hj${d===A.cal?' on':''} tem nag" data-act="ag-cal" data-v="${d}" aria-pressed="${d===A.cal}" title="Não agendado: ${esc(totDia(rn))} no diário de bordo"><b>${dd}</b><small>~${esc(rn.pal>0?fP(rn.pal):'•')}</small><small class="nag">não agend.</small></button>`); continue; }
+      const na=!c&&d===h?naoAgDia(d):[]; if(na.length){ const rn=soma(na); cel.push(`<button type="button" class="ag-cd hj${d===A.cal?' on':''} tem nag" data-act="ag-cal" data-v="${d}" aria-pressed="${d===A.cal}" title="Caminhões no diário de bordo sem agendamento: ${esc(totDia(rn))} (estimado)"><b>${dd}</b><small>${esc(rn.pal>0?fP(rn.pal):'•')}</small><small class="nag">sem agenda</small></button>`); continue; }
       const v=!c?'':feito?'✓':(pend.pal>0?fP(pend.pal):fora(pend).length?fN(fora(pend)[0][1])+' '+String(fora(pend)[0][0]).toLowerCase():'•');
       cel.push(`<button type="button" class="ag-cd${d===h?' hj':''}${d===A.cal?' on':''}${c?' tem':''}${c&&d<h&&!feito?' atr':''}${feito?' ok':''}${over?' over':''}${fal?' fal':''}${!util?' nu':''}"${c&&!over&&!feito&&!(d<h)?` style="--ag-al:${al}%"`:''} data-act="ag-cal" data-v="${d}" aria-pressed="${d===A.cal}" title="${esc([fer?'Feriado: '+(fer.nome||''):'',!util&&!fer?'Sem expedição':'',c?c.ncar+' de '+c.n+' pedidos carregados':'',over?'Passa do limite de '+fN(lim)+' paletes':'',fal?'Falta material':''].filter(Boolean).join(' · '))}" aria-label="${esc(br(d))}${c?': pendente '+esc(totDia(pend)):''}">
         <b>${dd}</b>${v?`<small>${esc(v)}</small>`:fer?'<small class="fer">feriado</small>':''}${c&&!feito&&c.ncar?`<i class="ag-cbar"><i style="width:${pct}%"></i></i>`:''}</button>`); }
     /* painel do dia */
     const d=A.cal, xs=g[d]||[], c=cxp(xs), D=plano().porDia[d]||{}, fer=feriado(d), r=c.tot;
     const tit=d<h?'Já passou':d===h?'Hoje':d===addD(h,1)?'Amanhã':semana(d)[0].toUpperCase()+semana(d).slice(1);
+    /* 02/12/2026 (layout): paletes em destaque e as outras unidades em etiquetas pequenas */
+    const bigT=t=>{ const ps=String(t||'').split(' · '); return ps.length>1&&/palete/.test(ps[0])?`${esc(ps[0])}<span class="ag-bt2">${ps.slice(1).map(x=>`<span>${esc(x)}</span>`).join('')}</span>`:esc(t); };
     const pctP=r.pal>0?Math.min(100,Math.round(c.car.pal/r.pal*100)):(c.n?Math.round(c.ncar/c.n*100):0);
     const nota=i=>{ const o=D[String(i.cod).toUpperCase()]; if(!o||!(i.pq>0)) return ''; if(o.falta>0) return `<small class="ag-tfl c">falta ${esc(fN(o.falta))}</small>`; if(o.faltaSemProd>0) return '<small class="ag-tfl">com a produção</small>'; return ''; };
     const itens=c.it.map(i=>`<tr data-b="${esc(norm(i.cod+' '+(i.desc||'')))}"${i.pq>0?'':' class="feito"'}><td><b>${esc(i.cod)}</b><span>${esc(i.desc||'')}</span>${nota(i)}</td><td class="dir">${esc(vq(i.pal,i.q,i.un))}${i.pal!=null?`<small>${esc(qtdUn(i.q,i.un))}</small>`:''}</td><td class="dir ag-cq">${i.cq>0?esc(vq(i.cpal,i.cq,i.un)):'—'}</td><td class="dir ag-pq">${i.pq>0?`<b>${esc(vq(i.ppal,i.pq,i.un))}</b>${i.ppal!=null?`<small>${esc(qtdUn(i.pq,i.un))}</small>`:''}`:'<span class="ag-okt">✓</span>'}</td></tr>`).join('');
@@ -869,33 +871,36 @@
     if(comSaldo()) soma(xs.filter(x=>x.status==='agendado')).it.forEach(i=>i.trf.filter(t=>t.falta>0).forEach(t=>{ const k=d+'|'+i.cod+'|'+t.emp, f=tf[k]; if(f&&+f.q>=t.falta) trfOk.push({i,t,f}); else trf.push({i,t,k}); }));
     const gs=gruposDia(xs.filter(x=>x.status==='agendado')), carrs=xs.filter(x=>x.status==='carregado');
     const cargaL=(k,ys,i)=>{ const x0=ys[0], rr=soma(ys), sep=ys.every(y=>y.sep), che=ys.every(y=>y.chegou), fat=ys.every(y=>y.fat), ids=ys.map(y=>y._id).join(',');
-      const nome=k==='sem'?'Pedido '+pedCurto(x0):k[0]==='r'?'Carga com '+pedList(x0).length+' pedidos':'Carga '+k.slice(2);
-      return `<div class="ag-dc"><b class="ag-dco">${i+1}º</b><div class="ag-dcn"><b>${esc(nome)}</b><small>${esc([[...new Set(ys.map(y=>y.transp).filter(Boolean))].join(' / '),x0.placa||'',(veicDe(x0.veiculo)||{}).nome||'',x0.hora||'',ys.length>1&&k!=='sem'?ys.length+' pedidos':''].filter(Boolean).join(' · ')||(x0.cliente||''))}</small></div>
-        <span class="ag-dcp">${esc(totDia(rr))}</span><span class="ag-stx ${che?'info':sep?'ok':'warn'}">${che?'Chegou '+hm(x0.chegou):sep?'Separado '+hm(x0.sep):'Pendente'}</span>${fat?`<span class="ag-fat">Faturado ${esc(hm(x0.fat))}</span>`:''}${pode()?`<button type="button" class="ag-bt" data-act="ag-cgcarregou" data-v="${esc(ids)}">Carregou</button>`:''}</div>`; };
+      const nome=k==='sem'?'Pedido '+pedCurto(x0):k[0]==='r'?'Carga com '+pedList(x0).length+' pedidos':'Carga '+k.slice(2), cls=[...new Set(ys.map(y=>y.cliente).filter(Boolean))], e=ys.map(y=>y.empresa).find(Boolean), cE=e?empCurto(e):'';
+      const det=[x0.hora?'<b>'+esc(x0.hora)+'</b>':'',[...new Set(ys.map(y=>y.transp).filter(Boolean))].map(esc).join(' / '),esc(x0.placa||''),esc((veicDe(x0.veiculo)||{}).nome||''),ys.length>1&&k!=='sem'?ys.length+' pedidos':''].filter(Boolean).join(' · ');
+      return `<div class="ag-dc ag-dc2"><b class="ag-dco">${i+1}º</b><div class="ag-dcn"><div class="ag-dct"><span>${esc(nome)}</span>${cE?`<span class="ag-emp ${/fixcol/i.test(cE)?'fx':'cf'}">${esc(cE)}</span>`:''}<span class="ag-stx ${che?'info':sep?'ok':'warn'}">${che?'Chegou '+hm(x0.chegou):sep?'Separado '+hm(x0.sep):'Pendente'}</span>${fat?`<span class="ag-fat">Faturado ${esc(hm(x0.fat))}</span>`:''}</div>
+        <b class="ag-dccl" title="${esc(cls.join(' / '))}">${cls.length?esc(cls[0])+(cls.length>1?` <span class="ag-ccm">+${cls.length-1}</span>`:''):'<span class="ag-scl">Sem cliente</span>'}</b>${det?`<small>${det}</small>`:''}</div>
+        <span class="ag-dcp">${esc(totDia(rr))}${rr.kg?`<small>${esc(fKg(rr.kg))}</small>`:''}</span><span class="ag-dca">${itBt('ag-itens',ids,'ag-bt sec')}${pode()?`<button type="button" class="ag-bt" data-act="ag-cgcarregou" data-v="${esc(ids)}">Carregou</button>`:''}</span></div>`; };
     const lista=[]; gs.forEach(gq=>{ if(gq.k==='sem') gq.ys.forEach(y=>lista.push({k:'sem',ys:[y]})); else lista.push(gq); });
     const painel=`<section class="ag-dp" aria-label="Dia ${esc(br(d))}">
       <header class="ag-dph"><div><h2>${esc(tit)} <span>${esc(br(d))}</span></h2><p>${fer?'Feriado: '+esc(fer.nome||'')+' · ':!diaUtil(d)?'Sem expedição · ':''}${c.n?`${c.n} pedido${c.n>1?'s':''} · ${c.ncar} carregado${c.ncar===1?'':'s'}`:naoAgDia(d).length?'Nada agendado, mas há carga no diário de bordo sem agenda.':'Nada agendado neste dia.'}</p></div>
         ${c.n?`<div class="ag-dpa"><button type="button" class="ag-bt" data-act="ag-pdfdia" data-v="${d}">PDF do dia</button><button type="button" class="ag-bt sec" data-act="ag-verdia" data-v="${d}">Ver na lista</button></div>`:''}</header>
       ${(()=>{ const na=naoAgDia(d); if(!na.length) return ''; const rn=soma(na), tt=soma(xs.filter(x=>x.status==='agendado'||x.status==='carregado').concat(na));
         return `<div class="ag-est"><span>Estimativa do dia</span><b>${esc(totDia(tt))}</b><small>${c.n?esc(totDia(r))+' agendado + ':''}${esc(totDia(rn))} não agendado (no diário de bordo)</small></div>${naoAgHtml(d)}`; })()}
-      ${c.n?`<div class="ag-prog"><div class="ag-pgl"><div><span>Pendente</span><b>${esc(c.pen.n?totDia(c.pen):'Tudo carregado')}</b></div><div class="dir"><span>Carregado</span><b class="ag-okt">${esc(c.ncar?totDia(c.car):'—')}</b></div></div>
+      ${c.n?`<div class="ag-prog"><div class="ag-pgl"><div><span>Pendente</span><b>${c.pen.n?bigT(totDia(c.pen)):'Tudo carregado'}</b></div><div class="dir"><span>Carregado</span><b class="ag-okt">${esc(c.ncar?totDia(c.car):'—')}</b></div></div>
         <i class="ag-pgb" role="progressbar" aria-valuenow="${pctP}" aria-valuemin="0" aria-valuemax="100"><i style="width:${pctP}%"></i></i>
         <div class="ag-pgk"><span>Total do dia <b>${esc(totDia(r))}</b></span>${r.kg?`<span>Peso <b>${esc(fKg(r.kg))}</b></span>`:''}${lim?`<span class="${r.pal>lim?'ag-wn':''}">Limite <b>${fN(lim)}</b></span>`:''}</div></div>
-      <h3 class="ag-h3">Cargas do dia</h3><div class="ag-dcs">${lista.map((gq,i)=>cargaL(gq.k,gq.ys,i)).join('')||'<p class="ag-dica">Todas as cargas do dia já foram carregadas.</p>'}${carrs.length?`<p class="ag-dcok">Já carregados: ${carrs.map(x=>esc(pedCurto(x))+(x.carregadoEm&&String(x.carregadoEm).length>10?' ('+hm(x.carregadoEm)+')':'')).join(', ')}</p>`:''}</div>
-      <div class="ag-h3r"><h3 class="ag-h3">Itens do dia</h3>${c.it.length>=3?`<input type="search" id="ag-tq" class="txt ag-tq" placeholder="Buscar item…" aria-label="Buscar item do dia" autocomplete="off" value="${esc(A.tq||'')}">`:''}</div>
+      <div class="ag-dtab" role="tablist" aria-label="Cargas ou itens do dia"><button type="button" role="tab" data-act="ag-caltab" data-v="cargas" aria-selected="${A.calTab!=='itens'}">Cargas do dia <span>${lista.length}</span></button><button type="button" role="tab" data-act="ag-caltab" data-v="itens" aria-selected="${A.calTab==='itens'}">Itens do dia <span>${c.it.length}</span></button></div>
+      <div class="ag-dpc"${A.calTab==='itens'?' hidden':''}><div class="ag-dcs">${lista.map((gq,i)=>cargaL(gq.k,gq.ys,i)).join('')||'<p class="ag-dica">Todas as cargas do dia já foram carregadas.</p>'}${carrs.length?`<p class="ag-dcok">Já carregados: ${carrs.map(x=>esc(pedCurto(x))+(x.carregadoEm&&String(x.carregadoEm).length>10?' ('+hm(x.carregadoEm)+')':'')).join(', ')}</p>`:''}</div>
+      </div><div class="ag-dpi"${A.calTab==='itens'?'':' hidden'}><div class="ag-h3r">${c.it.length>=3?`<input type="search" id="ag-tq" class="txt ag-tq" placeholder="Buscar item…" aria-label="Buscar item do dia" autocomplete="off" value="${esc(A.tq||'')}">`:''}</div>
       <div class="pc-rola"><table class="ag-pit ag-dit"><thead><tr><th>Item</th><th class="dir">Total</th><th class="dir">Carregado</th><th class="dir">Pendente</th></tr></thead><tbody class="ag-tl">${itens}</tbody>
         <tfoot><tr><td>Total</td><td class="dir">${esc(totDia(r))}</td><td class="dir">${esc(c.ncar?totDia(c.car):'—')}</td><td class="dir"><b>${esc(c.pen.n?totDia(c.pen):'✓')}</b></td></tr></tfoot></table></div><p class="ag-tqv" hidden>Nenhum item com essa busca.</p>${focSaiuHtml(d,xs)}
       ${empr.length>1||trf.length||trfOk.length?`<details class="ag-dpe"${A.dpe?' open':''}><summary>Por empresa${trf.length?' e transferências ('+trf.length+')':trfOk.length?' e transferências (feitas)':''}</summary>
         ${empr.length>1?`<table class="ag-pit"><tbody>${empr.map(e=>{ const ce=cxp(xs.filter(x=>empK(x)===e)); return `<tr><td>${esc(e)}</td><td class="dir">pendente <b>${esc(ce.pen.n?totDia(ce.pen):'✓')}</b></td><td class="dir">total ${esc(totDia(ce.tot))}</td></tr>`; }).join('')}</tbody></table>`:''}
         ${trf.length?`<table class="ag-pit"><thead><tr><th>Transferir</th><th>Para</th><th class="dir">Pedido</th><th class="dir">Saldo</th><th class="dir">Transferir</th><th></th></tr></thead><tbody>${trf.map(o=>`<tr><td><b>${esc(o.i.cod)}</b></td><td>${esc(o.t.emp)}</td><td class="dir">${esc(fN(o.t.q))}</td><td class="dir">${esc(fN(o.t.saldo||0))}</td><td class="dir ag-f">${esc(fN(o.t.falta))}</td><td class="dir">${pode()?`<button type="button" class="ag-bt sec ag-trb" data-act="ag-trf" data-v="${esc(o.k)}|${o.t.falta}">Transferido</button>`:''}</td></tr>`).join('')}</tbody></table>`:''}
-        ${trfOk.length?`<p class="ag-dcok">Já transferido: ${trfOk.map(o=>esc(o.i.cod)+' '+esc(fN(o.f.q))+' para '+esc(o.t.emp)+(o.f.em?' ('+esc(hm(o.f.em))+')':'')).join(' · ')}${pode()?` <button type="button" class="lnk" data-act="ag-trfdesf" data-v="${esc(d)}">desfazer</button>`:''}</p>`:''}</details>`:''}`:''}
+        ${trfOk.length?`<p class="ag-dcok">Já transferido: ${trfOk.map(o=>esc(o.i.cod)+' '+esc(fN(o.f.q))+' para '+esc(o.t.emp)+(o.f.em?' ('+esc(hm(o.f.em))+')':'')).join(' · ')}${pode()?` <button type="button" class="lnk" data-act="ag-trfdesf" data-v="${esc(d)}">desfazer</button>`:''}</p>`:''}</details>`:''}</div>`:''}
     </section>`;
     const head=`<div class="head ag-head"><div><div class="eyebrow">AGENDAMENTOS</div><h1>Calendário de carregamentos</h1><div class="sub">Toque num dia para ver os itens, o que já foi carregado e o que ainda está pendente.</div></div>
       <div class="ag-acts">${(()=>{ const cl=classesOpc(); return cl.length>1||A.cls?`<select id="ag-cls" class="txt ag-fs${A.cls?' on':''}" aria-label="Tipo de produto"><option value="">Todos os produtos</option>${cl.map(c=>`<option value="${esc(c)}"${A.cls===c?' selected':''}>${esc(c)}</option>`).join('')}</select>`:''; })()}<button type="button" class="ag-fdb${A.soDiario?' on':''}" data-act="ag-sodiario" aria-pressed="${!!A.soDiario}">${A.soDiario?'✓ ':''}Só do diário de bordo</button>${A.emp||A.soDiario||A.cls||A.tq?'<button type="button" class="lnk ag-limpa" data-act="ag-limpar">Limpar filtros</button>':''}${eo.length>1||A.emp?`<select id="ag-emp" class="txt ag-esel${A.emp?' on':''}" aria-label="Filtrar por empresa"><option value="">Todas as empresas</option>${eo.map(e=>`<option value="${esc(e)}"${A.emp===e?' selected':''}>${esc(e)}</option>`).join('')}</select>`:''}<button type="button" class="btn sec" data-act="ag-pdfsem" data-v="${d}">PDF da semana</button><button type="button" class="btn sec" data-act="ag-csv">Planilha</button></div></div>`;
     if(A.tq) setTimeout(tqFiltra,0);
     return head+faixaSaldo()+faixaDiario()+`<div class="ag-cl2"><section class="ag-cal ag-calg" aria-label="Calendário"><div class="ag-ch"><button type="button" class="ag-mv" data-act="ag-mes" data-v="-1" aria-label="Mês anterior">‹</button><b>${esc(nomeMes)}</b><button type="button" class="ag-mv" data-act="ag-mes" data-v="1" aria-label="Próximo mês">›</button></div>
       <div class="ag-cg7">${cel.join('')}</div>
-      <div class="ag-leg"><span><i class="l1"></i>paletes pendentes</span><span><i class="l4"></i>carregado</span>${lim?`<span><i class="l2"></i>passa de ${fN(lim)}</span>`:''}<span><i class="l3"></i>falta material</span><span>← → mudam o dia</span></div></section>${painel}</div>`; }
+      <div class="ag-leg"><span><i class="l1"></i>paletes pendentes</span><span><i class="l4"></i>carregado</span>${lim?`<span><i class="l2"></i>passa de ${fN(lim)}</span>`:''}<span><i class="l3"></i>falta material</span><span><i class="l5"></i>sem agenda (caminhão no diário)</span><span>← → mudam o dia</span></div></section>${painel}</div>`; }
 
   /* ---------- PDF do dia (24/11: "precisamos da quantidade de cada empresa para poder transferir e um PDF") ---------- */
   async function pdfDia(d){ const PP=window.Painel&&window.Painel.pdf; if(!PP||!PP.novo){ P.toast('O gerador de PDF ainda não carregou. Tente de novo.'); return; }
@@ -1170,7 +1175,13 @@
   /* estado vazio que ensina o caminho */
   const vazioPassos=()=>`<div class="ag-vz"><h3>Nenhum agendamento ainda</h3><ol><li>O faturamento <b>monta a carga no Focco</b>: ela aparece em "Para decidir" em até um minuto (robô das cargas).</li><li><b>Analise</b> e escolha o dia: o painel mostra os paletes do dia e o estoque.</li><li><b>Confirme</b>: a solicitação do representante fica liberada e ele é avisado.</li></ol>${pode()?`<p class="ag-impl">Sem o robô? <label class="lnk">Importar PDF do Focco<input type="file" class="ag-file2" accept=".pdf,application/pdf" multiple hidden></label></p>`:''}</div>`;
   function vTela(){ setTimeout(()=>{ focVigia().catch(()=>{}); },1500); setTimeout(()=>{ try{ agBusca(); }catch(e){} },0); const u=U(); if(!u) return '<section class="card"><div class="empty">Carregando…</div></section>';
-    const h=hoje(), ab=fE(A.abertos), ag=ab.filter(x=>x.status!=='agendado'), agd=ab.filter(x=>x.status==='agendado');
+    /* 02/12/2026 ("ainda está aparecendo aqui as cargas"): agendamento esperando data cuja carga sumiu do Focco ou já foi faturada
+       inteira no Focco, e sem solicitação de representante, sai de "Esperando data" e do Quadro e vai para "Saíram do Focco" */
+    const solOk=!P.bordoSolPronto||P.bordoSolPronto();
+    const saiuFoc=x=>{ if(!solOk||x.status!=='aguardando'||!x.carga||x.semCarga) return ''; const fi=focInfo(String(x.carga),x); if(!fi) return '';
+      const fat=/fatur/i.test(fi.fat||'')&&!/n[ãa]o|parcial|pendente/i.test(fi.fat||''); const m=fi.naoEnc?'não está mais no Focco':fat?'já faturada no Focco ('+fi.fat+')':''; if(!m) return ''; return solInfo(pedList(x))?'':m; };
+    const h=hoje(), ab=fE(A.abertos), ag0=ab.filter(x=>x.status!=='agendado'), fora=ag0.filter(x=>saiuFoc(x)), ag=ag0.filter(x=>!saiuFoc(x)), agd=ab.filter(x=>x.status==='agendado');
+    A._fora=fora.map(x=>x._id);
     const atr=agd.filter(x=>x.data<h), velhos=ag.filter(x=>x.criadoEm&&(Date.now()-new Date(x.criadoEm).getTime())>3*864e5);
     const car=fE(A.fechados).filter(x=>x.status==='carregado'), can=fE(A.fechados).filter(x=>x.status==='cancelado');
     const eo=empOpcoes(); if(A.emp&&!eo.includes(A.emp)) A.emp='';
@@ -1200,7 +1211,8 @@
     else if(A.aba==='quadro') corpo=vQuadro(ag,agd,car);
     else if(!todos().length) corpo=vazioPassos();
     else if(A.aba==='aguardando'){ const xs=filtra(ag).sort((a,b)=>String(a.criadoEm||'').localeCompare(String(b.criadoEm||'')));
-      corpo=xs.length?'<div class="ag-grp">'+xs.map(x=>linha(x,{bt:['Agendar','ag-abrir'],ck:true})).join('')+'</div>':u.vazio({tom:A.q?'':'ok',tit:A.q?'Nada com essa busca':'Nenhum pedido esperando data',txt:A.q?'':'Quando o faturamento mandar um pedido, importe o PDF do Focco.'}); }
+      corpo=(xs.length?'<div class="ag-grp">'+xs.map(x=>linha(x,{bt:['Agendar','ag-abrir'],ck:true})).join('')+'</div>':u.vazio({tom:A.q?'':'ok',tit:A.q?'Nada com essa busca':'Nenhum pedido esperando data',txt:A.q?'':'Quando o faturamento mandar um pedido, importe o PDF do Focco.'}))
+        +(fora.length?`<details class="ag-fld ag-fora"><summary>Saíram do Focco (${fora.length})</summary><p class="ag-dm">Estavam esperando data, mas a carga não está mais no Focco ou já foi faturada inteira, e ninguém pediu agendamento. Não entram mais na lista nem nos totais.${pode()?` <button type="button" class="ag-bt sec" data-act="ag-foracanc">Cancelar todas (${fora.length})</button>`:''}</p><div class="ag-grp">${fora.map(x=>linha(x,{bt:['Abrir','ag-abrir',1]}).replace('<div class="ag-sub">','<div class="ag-sub"><span class="ag-stx warn">'+esc(saiuFoc(x))+'</span> · ')).join('')}</div></details>`:''); }
     else if(A.aba==='agendado'){ let xs=filtra(agd).filter(naPer); if(A.dia) xs=xs.filter(x=>x.data===A.dia); const g={}; xs.forEach(x=>(g[x.data]=g[x.data]||[]).push(x));
       const ds=Object.keys(g).sort();
       corpo=(A.dia?`<div class="ag-fil">Mostrando só <b>${esc(atl(A.dia))} · ${esc(br(A.dia))}</b> <button type="button" class="lnk" data-act="ag-dia" data-v="">Ver todos os dias</button></div>`:'')
@@ -1327,6 +1339,9 @@
     if(act==='ag-dvsalvar'){ salvarDividir(v); return; }
     if(act==='ag-pdfsep'){ pdfSep(v.split(',').filter(Boolean)); return; }
     if(act==='ag-itens'){ itensAg(v); return; }
+    if(act==='ag-foracanc'){ const ids=(A._fora||[]).slice(); if(!ids.length) return; if(!confirm('Cancelar '+ids.length+' agendamento(s) que saíram do Focco? Ficam em "Cancelados" com o motivo.')) return;
+      (async()=>{ for(const id of ids){ try{ await mudaStatus(id,'cancelado','Cancelado: a carga saiu do Focco ou já foi faturada, sem solicitação'); }catch(e){ console.warn(e); } } P.toast(ids.length+' cancelado(s).'); P.rerender(); })(); return; }
+    if(act==='ag-caltab'){ A.calTab=v; P.render(); return; }
     if(act==='ag-focit'){ const L=focLivres(), o=[].concat(L.ab||[],L.ok||[],L.ign||[],L.sum||[]).find(x=>String(x.fid||x.num)===String(v)); if(o) itensFoc(o); return; }
     if(act==='ag-pdfsem'){ pdfSemana(v); return; }
     if(act==='ag-csv'){ planilha(); return; }
@@ -1695,6 +1710,20 @@
   @media (min-width:1101px){.ag-ln{grid-template-columns:minmax(118px,190px) minmax(0,1fr) 120px 104px}}.ag-pd{min-width:0}.ag-pd b{overflow-wrap:anywhere;line-height:1.2}
   .ag-scl{font-size:14px;font-weight:600;color:var(--muted)}
   @media (min-width:761px) and (max-width:1100px){.ag-ln{grid-template-columns:minmax(104px,170px) minmax(0,1fr) 110px 96px}}
+  /* 02/12/2026 (noite 8) · Calendário: calendário mais estreito e painel do dia mais largo; hoje com contorno e dia escolhido
+     preenchido; paletes em destaque; cargas com cliente, empresa e Ver itens; abas Cargas | Itens do dia */
+  @media (min-width:1101px){.ag-cl2{grid-template-columns:minmax(340px,.8fr) minmax(0,1.2fr)!important}}
+  .ag-calg .ag-cd.hj:not(.on){box-shadow:inset 0 0 0 2px var(--teal-strong,#1f5f99)}.ag-calg .ag-cd.on{box-shadow:0 0 0 3px color-mix(in srgb,var(--teal-strong,#1f5f99) 35%,transparent)}
+  .ag-calg .ag-cd small.nag{font-size:10.5px;font-weight:800;color:#9a5b00}.ag-leg{font-size:12.5px!important;gap:6px 14px!important}.ag-leg i.l5{background:#f6e7c8}
+  .ag-bt2{display:flex;flex-wrap:wrap;gap:4px;margin-top:4px}.ag-bt2 span{font-size:12.5px;font-weight:700;border:1px solid var(--line);border-radius:6px;padding:1px 7px;color:var(--muted);background:var(--card,#fff)}
+  .ag-dtab{display:flex;gap:4px;border-bottom:1px solid var(--line);margin:14px 0 8px}.ag-dtab button{font:inherit;font-size:14.5px;font-weight:700;background:none;border:0;border-bottom:3px solid transparent;padding:8px 12px;cursor:pointer;color:var(--muted)}
+  .ag-dtab button[aria-selected=true]{color:var(--ink,#16323f);border-bottom-color:var(--teal-strong,#1f5f99)}.ag-dtab button span{font-size:12px;background:color-mix(in srgb,var(--line) 60%,transparent);border-radius:999px;padding:0 7px;margin-left:4px}
+  .ag-dc.ag-dc2{display:grid;grid-template-columns:34px minmax(0,1fr) auto auto;grid-template-areas:none;gap:4px 12px;align-items:center;padding:10px 4px;border-bottom:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+  .ag-dct{display:flex;align-items:center;gap:6px;flex-wrap:wrap;font-size:13px;color:var(--muted);font-weight:700}.ag-dct .ag-stx{font-size:11.5px}
+  .ag-dccl{display:block;font-size:15.5px;color:var(--ink,#16323f);line-height:1.25;overflow-wrap:anywhere}.ag-dc2 .ag-dcn small{display:block;font-size:12px;color:var(--muted)}
+  .ag-dc2 .ag-dcp{font-weight:800;text-align:right;white-space:nowrap}.ag-dc2 .ag-dcp small{display:block;font-weight:600;font-size:11.5px;color:var(--muted)}
+  .ag-dc2>*{grid-area:auto!important}.ag-dc2 .ag-dcn b.ag-dccl{font-weight:800}.ag-dca{display:flex;gap:6px;align-items:center}.ag-dca .ag-bt{padding:5px 11px}
+  @media (max-width:760px){.ag-dc.ag-dc2{grid-template-columns:28px minmax(0,1fr) auto}.ag-dc2 .ag-dca{grid-column:2/-1!important}}
   @media (prefers-reduced-motion:reduce){.ag-dia.ag-pisca .ag-dh{animation:none}}
   /* calendário: intensidade, limite, falta, feriado, alvo do arrastar */
   .ag-cd.tem{background:color-mix(in srgb,var(--teal) var(--ag-al,10%),transparent)}

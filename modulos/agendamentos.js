@@ -567,7 +567,12 @@
   function focLivres(){ const ag=new Set(), ign0=A.cfg.focIgn||{}, ign={}; todos().forEach(x=>{ if(x.status==='devolvido') return; const k=fidDe(x.carga,x); if(k) ag.add(k); });
     focLista().forEach(o=>{ const f=o.fid||o.num; if(ign0[f]) ign[o.num===f?o.num:f]=1; }); const ig=o=>!!ign0[o.fid||o.num];
     const xs=focLista().filter(o=>!ag.has(o.fid||o.num)).sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||b.num.localeCompare(a.num));
-    return {ab:xs.filter(o=>!ig(o)&&!focOk(o)&&o.q>0), ok:xs.filter(o=>!ig(o)&&focOk(o)), ign:xs.filter(o=>ig(o))}; }
+    /* 02/12/2026 ("se não está no Focco e não está pedindo agendamento não tem por que estar aqui"): carga que sumiu da última leitura
+       do robô (naoEnc) só fica na lista se algum pedido dela tiver solicitação de representante; senão vai para "Sumiram do Focco" */
+    const solOk=!P.bordoSolPronto||P.bordoSolPronto();
+    const sumiu=o=>{ const fi=focInfo(o.fid||o.num); if(!(fi&&fi.naoEnc)&&!o.naoEnc) return false; if(!solOk) return false; return !solInfo((o.peds||[]).map(p=>String(p.n))); };
+    const ys=xs.filter(o=>!sumiu(o));
+    return {ab:ys.filter(o=>!ig(o)&&!focOk(o)&&o.q>0), ok:ys.filter(o=>!ig(o)&&focOk(o)), ign:ys.filter(o=>ig(o)), sum:xs.filter(o=>sumiu(o)&&!ig(o))}; }
   function focDif(o,ys){ const a={}, f={}, d={}; ys.forEach(y=>(y.itens||[]).forEach(i=>{ const c=String(i.cod).toUpperCase(); a[c]=(a[c]||0)+qtdDe(i); d[c]=d[c]||i.un||''; }));
     o.it.forEach(i=>{ const c=String(i.c).toUpperCase(); f[c]=(f[c]||0)+Math.max(0,(+i.q||0)-(+i.ca||0)); d[c]=d[c]||i.um||''; });
     const out=[]; new Set([...Object.keys(a),...Object.keys(f)]).forEach(c=>{ const va=a[c]||0, vf=f[c]||0; if(Math.abs(va-vf)>0.001) out.push({c,a:va,f:vf,un:d[c]}); });
@@ -613,6 +618,7 @@
     return `<div class="ag-dm ag-dm2">${L.ab.length<tot0?`<b>${L.ab.length} de ${tot0} cargas</b> · `:''}<span>Cargas montadas no Focco que ainda não estão nos agendamentos${lido?' · robô leu às '+esc(hm(lido)):''}.</span><details><summary>Como funciona</summary><p><b>Agendar</b> cria o agendamento com pedidos, cliente e itens da carga (sem importar o PDF). Se já existe agendamento de algum pedido (da solicitação ou do PDF), <b>Juntar</b> completa ele. Depois é só escolher a data.</p></details>${A.ger?'':' <i>Ainda sem a tela "Gerenciar cargas": atualize o robô para vir com pedidos e cliente.</i>'}</div>
       ${L.ab.length?'<div class="ag-fls">'+L.ab.map(lin).join('')+'</div>':u.vazio({tom:'ok',tit:'Todas as cargas do Focco já estão agendadas'})}
       ${L.ok.length?`<details class="ag-fld"><summary>Já atendidas no Focco e sem agendamento (${L.ok.length})</summary><p class="ag-dcok">${L.ok.map(o=>'Carga '+esc(o.num)+' ('+esc(brC(o.dia))+')').join(' · ')}</p></details>`:''}
+      ${(L.sum||[]).length?`<details class="ag-fld"><summary>Sumiram do Focco (${L.sum.length})</summary><p class="ag-dcok">Estavam numa leitura do robô e não apareceram mais (excluídas ou renumeradas no Focco) e não têm solicitação de representante. Somem daqui em 3 dias. ${L.sum.map(o=>'Carga '+esc(o.num)+' ('+esc(brC(o.dia))+')').join(' · ')}</p></details>`:''}
       ${L.ign.length?`<details class="ag-fld"><summary>Marcadas para não agendar (${L.ign.length})</summary><p class="ag-dcok">${L.ign.map(o=>'Carga '+esc(o.num)+(pode()?` <button type="button" class="lnk" data-act="ag-focvolta" data-v="${esc(o.fid||o.num)}">voltar</button>`:'')).join(' · ')}</p></details>`:''}`; }
   /* atendido no Focco num dia (cargas com a data do dia) × agendado: {pal, txt, it:[{cod,desc,un,ag,at}]} */
   function focSaiu(fd,xs){ if(!fd) return null; const r=soma([{itens:Object.values(fd.it).map(i=>({cod:i.cod,desc:i.desc,un:i.un,pend:i.at}))}]), ra=soma(xs);
@@ -1321,7 +1327,7 @@
     if(act==='ag-dvsalvar'){ salvarDividir(v); return; }
     if(act==='ag-pdfsep'){ pdfSep(v.split(',').filter(Boolean)); return; }
     if(act==='ag-itens'){ itensAg(v); return; }
-    if(act==='ag-focit'){ const L=focLivres(), o=[].concat(L.ab||[],L.ok||[],L.ign||[]).find(x=>String(x.fid||x.num)===String(v)); if(o) itensFoc(o); return; }
+    if(act==='ag-focit'){ const L=focLivres(), o=[].concat(L.ab||[],L.ok||[],L.ign||[],L.sum||[]).find(x=>String(x.fid||x.num)===String(v)); if(o) itensFoc(o); return; }
     if(act==='ag-pdfsem'){ pdfSemana(v); return; }
     if(act==='ag-csv'){ planilha(); return; }
     if(act==='ag-imes'){ const [y,m]=((A.ind&&A.ind.mes)||hoje().slice(0,7)).split('-').map(Number), x=new Date(y,m-1+(+v),1,12); lerIndic(x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')); return; }

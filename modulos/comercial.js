@@ -817,6 +817,8 @@ body.com-lat .head:has(.cm2-mn) h1{display:none}body.com-lat .head:has(.cm2-mn) 
   const TELAS_C={ comprev:{ nome:'Previsão de venda', mob:'Previsão', render:vTela }, comfech:{ nome:'Como foi o mês', mob:'Fechamento', render:vFech },
     compxf:{ nome:'Como está o mês', mob:'Mês', render:vAcomp }, comcons:{ nome:'Consultar vendas', mob:'Consulta', render:vCons },
     comcom:{ nome:'Relatórios', mob:'Relatórios', render:()=>vAnl('anlcom',relAbas('comcom')) }, comdia:{ nome:'Como foi o dia', mob:'Dia', menu:false, render:()=>vAnl('anlcomdia',relAbas('comdia')) },
+    comtv:{ nome:'TV Comercial (teste)', mob:'TV', render:()=>window.ComTV?window.ComTV.render():'<div class="empty">Carregando…</div>' },
+    commeta:{ nome:'Metas', mob:'Metas', render:()=>window.ComTV?window.ComTV.renderMetas():'<div class="empty">Carregando…</div>' },
     comimp:{ nome:'Importar do Focco', mob:'Importar', render:vImp }, cominicio:{ nome:'Início', mob:'Início', menu:false, render:vInicio } };
   Object.values(TELAS_C).forEach(t=>{ const r=t.render; t.render=()=>{ queueMicrotask(navCom); return r(); }; });
   P.registrarModulo({ id:'comercial', nome:'Comercial', ic:'grafico', telas:TELAS_C, iniciar:()=>{} });

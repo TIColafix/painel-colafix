@@ -7,6 +7,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  D['agendamentos/a2']={pedido:'600002',carga:'1111111',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLIENTE DOIS',status:'agendado',aberto:true,data:HJ,itens:[it('AC0001',50)],hist:[]};
  D['agendamentos/a3']={pedido:'600003',carga:'2222222',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLIENTE TRES',status:'agendado',aberto:true,data:HJ,itens:[it('AC0001',30)],hist:[]};
  D['agendamentos/a4']={pedido:'600004',carga:'3333333',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLIENTE AMANHA',status:'agendado',aberto:true,data:AM,itens:[it('AC0005',96)],hist:[]};
+ D['bordo/e3']={dia:HJ,ord:1,placa:'AAA1A11',mot:'JA CARREGOU',cli:'CLIENTE TRES',peds:['600003'],agIds:['a3'],cheg:T0,et:{mix:T0,fat:T0,carr:T0},agKind:'agendado',veic:'truck',tipo:'carrega'};
  D['config/agendamentos']=Object.assign({},D['config/agendamentos']||{},{pp:{AC0001:48,AC0003:48,AC0005:48}});
  d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
  const B=await H.abrir({viewport:{width:1600,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
@@ -14,11 +15,16 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200);
  await p.click('[data-act="bd-tot"]'); await H.dorme(600);
  const pop=()=>p.evaluate(()=>{ const x=document.querySelector('.bd-tvit[aria-label="Totais do dia"]'); return x?x.innerText.replace(/\s+/g,' '):''; });
- let t=await pop(); ok('Abre com as cargas de hoje (2 cargas)', /2 cargas agendadas/.test(t)&&/Hoje/.test(t), t);
+ let t=await pop(); ok('Abre em "Falta carregar": 2 cargas agendadas, 1 já carregou', /2 cargas agendadas · 1 já carregou/.test(t)&&/O que ainda falta carregar/.test(t)&&/Falta carregar · 1 carga/.test(t), t);
+ let row0=await p.evaluate(()=>{ const r=[...document.querySelectorAll('.bd-tvit .bd-tvitt tbody tr')].find(x=>/AC0001/.test(x.innerText)); return r?r.innerText.replace(/\s+/g,' '):''; });
+ ok('Falta carregar: AC0001 só da carga que não saiu (150 sc)', /150 SC/.test(row0), row0);
+ await p.click('[data-act="bd-totver"][data-v="foi"]'); await H.dorme(400); row0=await p.evaluate(()=>{ const r=[...document.querySelectorAll('.bd-tvit .bd-tvitt tbody tr')].find(x=>/AC0001/.test(x.innerText)); return r?r.innerText.replace(/\s+/g,' '):''; });
+ ok('Já carregou: AC0001 30 sc', /O que já carregou/.test(await pop())&&/\b30 SC/.test(row0), row0);
+ await p.click('[data-act="bd-totver"][data-v="tudo"]'); await H.dorme(400); t=await pop();
  const row=await p.evaluate(()=>{ const r=[...document.querySelectorAll('.bd-tvit .bd-tvitt tbody tr')].find(x=>/AC0001/.test(x.innerText)); return r?r.innerText.replace(/\s+/g,' '):''; });
  ok('AC0001 somado nas duas cargas: 180 sc = 3 paletes + 36 sc, em 2 cargas', /180 SC/.test(row)&&/\b3\b/.test(row)&&/36 SC/.test(row)&&/ 2$/.test(row.trim()), row);
  ok('Totais: paletes fechados e sacos', /4 paletes fechados/.test(t)&&/228 sacos no total/.test(t), t);
- await p.click('.bd-totd button:nth-child(2)'); await H.dorme(500); t=await pop(); ok('Troca para o próximo dia', /AC0005/.test(t)&&!/AC0001/.test(t)&&/1 carga agendada/.test(t), t);
+ await p.click('.bd-totd:not(.bd-totv) button:nth-child(2)'); await H.dorme(500); t=await pop(); ok('Troca para o próximo dia', /AC0005/.test(t)&&!/AC0001/.test(t)&&/1 carga agendada/.test(t), t);
  await p.screenshot({path:'/tmp/totdia.png'});
  await p.click('.bd-tvit .bd-tvitc'); await H.dorme(400); ok('Fecha', !(await pop()));
  ok('Sem erros no console', !er.length, er.join(' | ')); await B.browser.close();

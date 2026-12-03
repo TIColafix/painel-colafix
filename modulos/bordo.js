@@ -513,17 +513,23 @@
       <p class="bd-tvitn">Fecha sozinha em 1 minuto · toque fora para fechar</p></div></div>`; }
   /* 02/12/2026 ("um botão com totais do dia para ver quanto de cada material"): soma os itens de todas as cargas agendadas do dia
      (itens do agendamento; sem itens, os da carga do Focco), com paletes fechados e sacos soltos por material e em quantas cargas aparece */
-  function totDia(d){ const xs=(B.ag||[]).filter(x=>x.data===d&&(x.status==='agendado'||x.status==='carregado')), vistos=new Set(), it={}; let nC=0, semIt=0;
+  /* 03/12 ("essas buscas tem que separar o que já foi e o que ainda não foi"): carga que já carregou = agendamento "carregado"
+     ou o caminhão dela já marcou Carregado/Finalizado no diário */
+  const jaFoi=x=>{ if(x.status==='carregado') return true; const e=vivos(B.ent||[]).find(e=>(e.agIds||[]).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p))); return !!(e&&e.et&&(e.et.carr||e.et.fim)); };
+  function totDia(d,ver){ const todos=(B.ag||[]).filter(x=>x.data===d&&(x.status==='agendado'||x.status==='carregado')), vistos=new Set(), it={}; let nC=0, semIt=0, nFoi=0, nFal=0;
+    const vk=new Set(); todos.forEach(x=>{ const k=x.carga?'c'+x.carga:'a'+x._id; if(vk.has(k)) return; vk.add(k); if(jaFoi(x)) nFoi++; else nFal++; });
+    const xs=todos.filter(x=>ver==='tudo'||(ver==='foi'?jaFoi(x):!jaFoi(x)));
     xs.forEach(x=>{ const k=x.carga?'c'+x.carga:'a'+x._id; if(vistos.has(k)) return; vistos.add(k); const cg=cargaDoAg(x), its=cg?cg.it():[]; nC++; if(!its.length){ semIt++; return; }
       its.forEach(i=>{ const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c,d:i.d,un:i.un,q:0,cs:new Set()}); o.q+=i.q; o.cs.add(cg.num||x.cliente||x._id); }); });
-    return {nC,semIt,ls:Object.values(it).sort((a,b)=>b.q-a.q)}; }
-  function totHtml(){ if(!B.tot) return ''; const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], d=dias.includes(B.tot.dia)?B.tot.dia:h0, T=totDia(d), ls=T.ls;
+    return {nC,semIt,nFoi,nFal,ls:Object.values(it).sort((a,b)=>b.q-a.q)}; }
+  function totHtml(){ if(!B.tot) return ''; const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], d=dias.includes(B.tot.dia)?B.tot.dia:h0, ver=B.tot.ver||'falta', T=totDia(d,ver), ls=T.ls;
     const S_=P.agSomaItens&&ls.length?P.agSomaItens(ls.map(i=>({c:i.c,d:i.d,un:i.un,q:i.q}))):null, n=(x,dd)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:dd==null?2:dd});
     let pf=0, sol=0, sc=0; ls.forEach(i=>{ const u=String(i.un||'').toUpperCase(), pp=S_&&S_.porCod[String(i.c).toUpperCase()]; if(u==='SC') sc+=i.q; if(pp>0){ const z=palSc(i.q,i.q/pp,i.un); pf+=z.f; if(u==='SC') sol+=z.r; } else if(u==='SC') sol+=i.q; });
     const chip=(v,r,c)=>`<div class="bd-tvchip${c?' '+c:''}"><b>${v}</b><span>${r}</span></div>`, nomeD=x=>(x===h0?'Hoje · ':'')+DSL[new Date(x+'T12:00:00').getDay()]+' '+br(x);
     return `<div class="bd-tvit" role="dialog" aria-modal="true" aria-label="Totais do dia" data-act="bd-totx"><div class="bd-tvitb" data-act="bd-totin">
-      <div class="bd-tvith"><div><span class="bd-tvitk">Totais do dia · ${T.nC} carga${T.nC===1?'':'s'} agendada${T.nC===1?'':'s'}</span><b>Quanto de cada material</b><span>${esc(nomeD(d))}</span></div><button type="button" class="bd-tvitc" data-act="bd-totx" aria-label="Fechar">✕ Fechar</button></div>
+      <div class="bd-tvith"><div><span class="bd-tvitk">Totais do dia · ${T.nFal+T.nFoi} carga${T.nFal+T.nFoi===1?'':'s'} agendada${T.nFal+T.nFoi===1?'':'s'} · ${T.nFoi===1?'1 já carregou':T.nFoi+' já carregaram'}</span><b>${ver==='foi'?'O que já carregou':ver==='tudo'?'Quanto de cada material':'O que ainda falta carregar'}</b><span>${esc(nomeD(d))}</span></div><button type="button" class="bd-tvitc" data-act="bd-totx" aria-label="Fechar">✕ Fechar</button></div>
       <nav class="bd-totd" aria-label="Dia">${dias.map(x=>`<button type="button" data-act="bd-tot" data-v="${x}" aria-pressed="${x===d}">${esc(nomeD(x))}</button>`).join('')}</nav>
+      <nav class="bd-totd bd-totv" aria-label="Situação">${[['falta','Falta carregar',T.nFal],['foi','Já carregou',T.nFoi],['tudo','Tudo',T.nFal+T.nFoi]].map(([k,t,q])=>`<button type="button" data-act="bd-totver" data-v="${k}" aria-pressed="${ver===k}">${t} · ${q} carga${q===1?'':'s'}</button>`).join('')}</nav>
       ${ls.length?`<div class="bd-tvchips">${chip(S_&&S_.pal>0?String(pf):'—','paletes fechados','pal')}${chip(n(sol,0),'sacos soltos','sc')}${chip(n(sc,0),'sacos no total')}${S_&&S_.pal>0?chip(n(S_.pal),'paletes (com os soltos)'):''}${S_&&S_.kg?chip(n(S_.kg/1000,1)+' t','peso'):''}${chip(ls.length,ls.length===1?'material':'materiais')}</div>
       ${T.semIt?`<p class="bd-tvitw">${T.semIt} carga${T.semIt>1?'s':''} sem itens (sem o PDF do pedido e sem a carga do Focco): não entra${T.semIt>1?'m':''} na soma.</p>`:''}
       <table class="bd-tvitt"><thead><tr><th>Código</th><th class="l">Material</th><th>Quantidade</th><th>Paletes fechados</th><th>Soltos</th><th>Cargas</th></tr></thead><tbody>${ls.map(i=>{ const pp=S_&&S_.porCod[String(i.c).toUpperCase()], z=pp>0?palSc(i.q,i.q/pp,i.un):null;
@@ -550,8 +556,9 @@
   function itemBuscaRes(q){ const ls=itemBusca(q), n=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?2:d});
     if(!ls) return '<p class="bd-ibh">Digite o código ou o nome do produto (ex.: AC1, AC0005, rejunte cinza).</p>';
     if(!ls.length) return '<p class="bd-ibh">Nenhum item com "'+esc(q)+'" nas cargas dos caminhões de hoje.</p>';
-    return ls.map(o=>`<section class="bd-ibi"><div class="bd-ibt"><div><b>${esc(o.c)}</b><span>${esc(o.d)}</span></div><div class="bd-ibtot"><b>${n(o.q,0)} ${esc((o.un||'').toLowerCase())}</b>${o.pp?`<span>${esc(palSc(o.q,o.pp,o.un).t)}</span>`:''}</div></div>
-      <table class="bd-ibtab"><thead><tr><th>Nº</th><th class="l">Motorista</th><th>Placa</th><th>Carga</th><th>Quantidade</th>${o.pp?'<th>Paletes fechados</th><th>Sacos soltos</th>':''}<th class="l">Etapa</th></tr></thead><tbody>${o.cs.map(l=>`<tr><td class="b">${l.ord}</td><td class="l">${esc(l.mot)}</td><td class="b">${esc(l.placa)}</td><td>${esc(l.num||'—')}</td><td class="b">${n(l.q,0)} ${esc((o.un||'').toLowerCase())}</td>${o.pp?(()=>{ const z=palSc(l.q,o.pp,o.un); return `<td class="b">${z.f||'—'}</td><td>${z.r?n(z.r)+' '+esc((o.un||'').toLowerCase()):'—'}</td>`; })():''}<td class="l">${esc(l.st==='Saiu'?'✓ Saiu':l.st?'Esperando '+l.st.toLowerCase():'')}</td></tr>`).join('')}</tbody></table></section>`).join(''); }
+    return ls.map(o=>{ const u=esc((o.un||'').toLowerCase()), qF=o.cs.filter(l=>l.st!=='Saiu').reduce((a,l)=>a+l.q,0), qS=o.q-qF; o.cs=o.cs.slice().sort((a,b)=>(a.st==='Saiu')-(b.st==='Saiu')||a.ord-b.ord);
+      return `<section class="bd-ibi"><div class="bd-ibt"><div><b>${esc(o.c)}</b><span>${esc(o.d)}</span></div><div class="bd-ibtot"><b>Falta sair ${n(qF,0)} ${u}</b>${o.pp&&qF?`<span>${esc(palSc(qF,o.pp,o.un).t)}</span>`:''}<span class="bd-ibfoi">${qS?'✓ já saiu '+n(qS,0)+' '+u+' · ':''}total ${n(o.q,0)} ${u}</span></div></div>
+      <table class="bd-ibtab"><thead><tr><th>Nº</th><th class="l">Motorista</th><th>Placa</th><th>Carga</th><th>Quantidade</th>${o.pp?'<th>Paletes fechados</th><th>Sacos soltos</th>':''}<th class="l">Etapa</th></tr></thead><tbody>${o.cs.map(l=>`<tr><td class="b">${l.ord}</td><td class="l">${esc(l.mot)}</td><td class="b">${esc(l.placa)}</td><td>${esc(l.num||'—')}</td><td class="b">${n(l.q,0)} ${esc((o.un||'').toLowerCase())}</td>${o.pp?(()=>{ const z=palSc(l.q,o.pp,o.un); return `<td class="b">${z.f||'—'}</td><td>${z.r?n(z.r)+' '+esc((o.un||'').toLowerCase()):'—'}</td>`; })():''}<td class="l">${esc(l.st==='Saiu'?'✓ Saiu':l.st?'Esperando '+l.st.toLowerCase():'')}</td></tr>`.replace('<tr>',l.st==='Saiu'?'<tr class="foi">':'<tr>')).join('')}</tbody></table></section>`; }).join(''); }
   function itemBuscaHtml(){ const Q=B.ib; if(!Q) return '';
     return `<div class="bd-tvit bd-ibov" role="dialog" aria-modal="true" aria-label="Itens nas cargas de hoje" data-act="bd-ibx"><div class="bd-tvitb" data-act="bd-ibin">
       <div class="bd-tvith"><div><span class="bd-tvitk">Cargas dos caminhões de hoje</span><b>Quanto tem de cada item</b></div><button type="button" class="bd-tvitc" data-act="bd-ibx" aria-label="Fechar">✕ Fechar</button></div>
@@ -1171,6 +1178,7 @@
     if(a==='bd-totin') return;
     if(a==='bd-ib'){ B.ib={q:'',em:Date.now()}; B.tv.fixo=Date.now(); P.render(); setTimeout(()=>{ const i=document.getElementById('bd-ib-q'); if(i) i.focus(); },60); return; }
     if(a==='bd-ibx'){ B.ib=null; P.render(); return; }
+    if(a==='bd-totver'&&B.tot){ B.tot.ver=v; P.render(); return; }
     if(a==='bd-solit'){ B.tv.itens={id:v,sol:true,em:Date.now()}; P.render(); return; }
     if(a==='bd-prio'){ await prioToggle(v); return; }
     if(a==='bd-pern'){ B.menu=null; await pernoite(v); return; }
@@ -1393,7 +1401,7 @@
   .bd-tvtab.pad td.ag2l b{font-size:.8em}.bd-tvtab.pad td.ag2l small{font-size:.65em}
   .bd-tvtab.pad td.cg .bd-tvcgb{font-size:.8em;padding:.08em .25em;letter-spacing:-.01em;text-overflow:clip}.bd-tvtab.pad td.cg .bd-tvemp{font-size:.6em}
   .bd-tvtab.pad td.bd-cl1 .bd-clm{font-size:.85em}
-  .bd-tvtab tbody tr.tvq,.bd-mc.tvq{display:none}.bd-ninfo{display:block;margin-top:4px;font-size:12.5px;color:#1f5f99;font-weight:600}
+  .bd-tvtab tbody tr.tvq,.bd-mc.tvq{display:none}.bd-ibtab tr.foi td{color:#7d8c94;background:#f4f7f5}.bd-ibfoi{display:block;font-size:.8em;color:#17694a;font-weight:600}.bd-totv{margin-top:-.3em}.bd-totv button[aria-pressed="true"]{background:#17694a;border-color:#17694a}.bd-ninfo{display:block;margin-top:4px;font-size:12.5px;color:#1f5f99;font-weight:600}
   /* TV no celular (cartões) */
   .bd-mcs{display:flex;flex-direction:column;gap:10px;padding:10px}
   .bd-mc{text-align:left;border:1px solid #d5dfe5;border-radius:14px;background:#fff;padding:12px;font-size:14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 2px rgba(22,60,82,.06)}

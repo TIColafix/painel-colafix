@@ -1055,6 +1055,10 @@
   const roboHtml=()=>{ const r=roboInfo(); return r?`<span class="ag-robo ${r.k}" title="${r.k==='ok'?'O robô das cargas lê o Focco a cada minuto.':'Confira o computador do robô (o mesmo do Face ID): ligado e com o robô rodando.'}">● ${esc(r.t)}</span>`:''; };
   P.agRobo=roboHtml;
   /* Focco de uma carga para o Diário de bordo: atendido, quando começou e quando terminou */
+  /* 03/12 ("o módulo agendamento pode ser só um, com o layout das Solicitações, e uma coluna com cargas do Focco que não estão agendadas") */
+  P.agFocSemAg=()=>{ try{ return focLivres().ab.map(o=>({fid:o.fid||o.num,num:cgN(o.num)||String(o.num),dia:o.dia||'',emp:o.emp||'',peds:(o.peds||[]).map(p=>({n:String(p.n),cli:p.cli||''})),q:o.q||0,transp:trNome(o.transp)||'',placa:o.placa||''})); }catch(e){ console.warn('[agend] Do Focco',e); return []; } };
+  P.agFocAgendar=fid=>{ if(pode()) focAgendar(fid); };
+  P.agLista=()=>({ab:A.abertos||[],fe:A.fechados||[],lido:!!A.lido.a});
   P.agFoc=(num,alvo)=>{ const o=focDe(num,alvo); if(!o) return null; return {num:o.num,q:o.q,at:o.at,ok:focOk(o),okEm:o.okEm||'',iniEm:o.iniEm||'',sit:o.sit}; };
   /* solicitação do representante destes pedidos (módulo do diário de bordo) */
   const solDo=x=>{ try{ const ss=P.bordoSolDe?P.bordoSolDe(pedList(x)):[]; return ss.find(s=>s.st!=='liberado')||ss[0]||null; }catch(e){ return null; } };
@@ -1852,7 +1856,9 @@
   function materialDir(q){ return compDados(q,A.abertos).slice(0,6).map(o=>{ const sd=saldoTotal(o.cod); return {cod:o.cod,desc:o.desc,un:o.un,pp:o.pp,ag:o.ag,es:o.es,fat:o.fat,dias:o.dias,ped:o.ids.size,estoque:sd.fonte?sd.q:null,sobra:sd.fonte?sd.q-o.ag:null}; }); }
   P.agendResumo={ resumo:resumoDir, pedido:pedidoDir, cliente:clienteDir, material:materialDir, lido:()=>!!A.lido.a };
   /* 29/11/2026 (faturamento): Solicitações e Calendário na lateral, como as telas do Diário de bordo; as abas de cima somem no computador */
-  const AG_SIDE=[['agendamentos','Agendamentos'],['agsol','Solicitações'],['agcal','Calendário']];
+  /* 03/12/2026 ("o módulo agendamento pode ser só um, com o layout das Solicitações"): o quadro é a tela principal; fica também o Calendário.
+     A tela antiga (agendamentos) continua existindo para os atalhos (Avaliar, Abrir) mas sai do menu. */
+  const AG_SIDE=[['agsol','Agendamentos'],['agcal','Calendário']];
   function agSide(){ try{ const nl=document.getElementById('navlist'); if(!nl) return; const old=nl.querySelector('.ag-lat'); const b=nl.querySelector('[data-mod="agend"]');
       const vs=AG_SIDE.filter(([v])=>P.viewOk(v)), quer=!!b&&vs.length>1; document.body.classList.toggle('ag-side-on',quer);
       if(!quer){ if(old) old.remove(); return; }
@@ -1880,6 +1886,6 @@
       +'.ag-vnv{font-size:12.5px;color:var(--warn-ink,var(--warn))}.ag-dxp{display:block;margin-top:2px;color:var(--muted)}.ag-vc{margin-top:6px}.agq-cf{flex-wrap:wrap;gap:6px}</style>'); }
   const comAgSide=f=>function(){ const h=f.apply(this,arguments); try{ window.__agSide&&window.__agSide(); }catch(e){} return h; };
   P.registrarModulo({ id:'agend', nome:'Agendamentos', ic:'agendar',
-    telas:{ agendamentos:{ nome:'Agendamentos', mob:'Agendar', render:comAgSide(vTela) }, agsol:{ nome:'Solicitações dos representantes', mob:'Solicitações', render:comAgSide(()=>P.bordoSol?P.bordoSol():'<section class="card"><div class="empty">Carregando…</div></section>') }, agcal:{ nome:'Calendário', mob:'Calendário', render:comAgSide(vCal) } },
+    telas:{ agsol:{ nome:'Agendamentos', mob:'Agendamentos', render:comAgSide(()=>P.bordoSol?P.bordoSol():'<section class="card"><div class="empty">Carregando…</div></section>') }, agcal:{ nome:'Calendário', mob:'Calendário', render:comAgSide(vCal) }, agendamentos:{ nome:'Lista de agendamentos', mob:'Lista', render:comAgSide(vTela) } },
     iniciar:carregar });
 })();

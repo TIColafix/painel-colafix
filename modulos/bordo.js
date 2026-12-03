@@ -878,10 +878,32 @@
         ${pode()?`<span class="bd-flf"><input type="date" id="bd-fd-${esc(f._id)}" class="bd-in sm" value="${esc(F.dia||proxUtil(h,1))}" min="${esc(h)}" aria-label="Novo dia"><input type="time" id="bd-fh-${esc(f._id)}" class="bd-in sm" value="${esc(F.hora||f.hora||'')}" aria-label="Novo horário"></span>
         <span class="bd-fla"><button type="button" class="bd-b1 sm" data-act="bd-f-reag" data-v="${esc(f._id)}">Reagendar</button><button type="button" class="bd-b0 sm" data-act="bd-f-canc" data-v="${esc(f._id)}">Cancelar</button></span>`:''}</div>`; }).join('')}</section>`:'';
     const carrs=(()=>{ const m=new Map(); (B.solC||[]).concat(abertas).filter(s=>s.carregado&&s.st!=='cancelado').forEach(s=>m.set(s._id,s)); return [...m.values()].sort((a,b)=>String(b.carregado).localeCompare(String(a.carregado))); })();
+    /* 03/12 (Agendamentos num quadro só): cargas do Focco sem agendamento na 1ª coluna; agendamentos feitos direto (sem solicitação)
+       entram em Carga montada (sem dia), Carga confirmada (com dia) e Carregada (últimos 3 dias), como cartões "Agendamento" */
+    const AL=P.agLista?P.agLista():{ab:[],fe:[]}, solIds=new Set(), solPs=new Set(); B.sol.concat(B.solC||[]).forEach(s=>{ if(s.lib&&s.lib.agId) solIds.add(s.lib.agId); (s.peds||[]).forEach(p=>solPs.add(nPed(p))); });
+    const semSol=x=>!solIds.has(x._id)&&!pedsDe(x).some(p=>solPs.has(nPed(p)));
+    const agrupa=xs=>{ const m=new Map(); xs.forEach(x=>{ const k=x.carga?'c'+String(x.carga).replace(/\D/g,'').replace(/^0+/,''):'a'+x._id; if(!m.has(k)) m.set(k,[]); m.get(k).push(x); }); return [...m.values()]; };
+    const d3=addD(h,-4);
+    const agCol={ carga:agrupa(AL.ab.filter(x=>x.status==='aguardando'&&semSol(x))), conf:agrupa(AL.ab.filter(x=>x.status==='agendado'&&semSol(x))),
+      carr:agrupa(AL.fe.filter(x=>x.status==='carregado'&&semSol(x)&&String(x.fechadoEm||x.data||'').slice(0,10)>=d3)) };
+    const agCard=g=>{ const x=g[0], cg=cargaDoAg(x), ps=[...new Set(g.flatMap(pedsDe))], cl=[...new Set(g.map(y=>y.cliente).filter(Boolean))].join(' / '), e=vivos(B.ent||[]).find(z=>(z.agIds||[]).some(i=>g.some(y=>y._id===i))||(z.peds||[]).some(p=>ps.includes(p)));
+      const busca=norm([cl,ps.join(' '),x.carga,x.rep,x.transp].filter(Boolean).join(' '));
+      return `<article class="bd-cd bd-cdag" data-b="${esc(busca)}"><div class="bd-cdh"><b>${esc(cl||'Sem cliente')}</b><span class="bd-cdtag">Agendamento</span></div>${x.rep?`<small class="bd-cdr">${esc(x.rep)}</small>`:''}
+        <p class="bd-cdp">${esc(ps.join(' · ')||'sem pedido')}</p>
+        ${cg&&(cg.num||cg.it().length)?`<div class="bd-cdcg"><div><b>Carga ${esc(String(cg.num||'').replace(/^0+(?=\d)/,''))}</b>${cg.emp?` <small class="bd-tvemp ${/fixcol/i.test(cg.emp)?'fx':'cf'}">${esc(cg.emp)}</small>`:''}</div><button type="button" class="bd-b0 sm" data-act="bd-agit" data-v="${esc(x._id)}">Ver itens</button></div>`:''}
+        <div class="bd-chs">${x.data?`<span class="bd-ch ok">${esc(dsem(x.data))} ${esc(br(x.data))}${x.hora?' · '+esc(x.hora):''}</span>`:'<span class="bd-ch warn">sem dia marcado</span>'}${x.status==='carregado'?`<span class="bd-ch ok">✓ Carregado</span>`:''}${e?`<span class="bd-ch">Diário nº ${e.ord}</span>`:''}</div>
+        ${pode()?`<div class="bd-cda"><button type="button" class="bd-b0 sm" data-act="bd-agab" data-v="${esc(x._id)}">${x.status==='aguardando'?'Marcar o dia':x.status==='agendado'?'Abrir / mudar dia':'Abrir'}</button></div>`:''}</article>`; };
+    /* cargas do Focco sem agendamento: a mesma carga nas duas empresas vira um cartão só, com as duas */
+    const fsa=(P.agFocSemAg?P.agFocSemAg():[]), fg=new Map(); fsa.forEach(o=>{ const k=String(o.num).replace(/^0+/,''); if(!fg.has(k)) fg.set(k,[]); fg.get(k).push(o); });
+    const focCard=([num,os])=>{ const ps=os.flatMap(o=>o.peds), cl=[...new Set(ps.map(p=>p.cli).filter(Boolean))].join(' / '), busca=norm([num,cl,ps.map(p=>p.n).join(' ')].join(' '));
+      return `<article class="bd-cd bd-cdfoc" data-b="${esc(busca)}"><div class="bd-cdh"><b>Carga ${esc(num)}</b><span class="bd-cdtag">${esc(os.map(o=>empCurta(o.emp)||'—').join(' + '))}</span></div>
+        ${os.map(o=>`<div class="bd-fe"><small class="bd-tvemp ${/fixcol/i.test(o.emp)?'fx':'cf'}">${esc(empCurta(o.emp)||'Empresa')}</small>${o.peds.map(p=>`<p><b>${esc(p.n)}</b> ${esc(p.cli)}</p>`).join('')}${pode()?`<button type="button" class="bd-b1 sm" data-act="bd-focag" data-v="${esc(o.fid)}">Agendar${os.length>1?' '+esc(empCurta(o.emp)):''}</button>`:''}</div>`).join('')}
+        <div class="bd-chs">${os[0].dia?`<span class="bd-ch">no Focco para ${esc(dsem(os[0].dia))} ${esc(br(os[0].dia))}</span>`:''}${os[0].transp?`<span class="bd-ch">${esc(os[0].transp)}</span>`:''}</div></article>`; };
+    const focCol=`<section class="bd-col focco" data-bd-drop="foc"><div class="bd-colh"><i aria-hidden="true"></i><h2>Do Focco, sem agendamento</h2><span>${fg.size}</span></div><p class="bd-sub">Cargas montadas no Focco que ainda não têm dia marcado. Agende aqui.</p>${[...fg.entries()].sort((a,b)=>String(a[1][0].dia).localeCompare(String(b[1][0].dia))).map(focCard).join('')||'<p class="bd-colvz">Nada aqui.</p>'}</section>`;
     const col=([k,n,dd])=>{ const xs=k==='carr'?carrs:abertas.filter(s=>solCol(s)===k).sort((a,b)=>k==='liberado'?String(a.lib&&a.lib.dia).localeCompare(String(b.lib&&b.lib.dia))||String(a.lib&&a.lib.hora).localeCompare(String(b.lib&&b.lib.hora)):String(a.prazoConf).localeCompare(String(b.prazoConf)));
-      return `<section class="bd-col ${({rec:'recebido',carga:'avaliacao',conf:'liberado',carr:'carregada'})[k]||k}" data-bd-drop="${k}"><div class="bd-colh"><i aria-hidden="true"></i><h2>${n}</h2><span>${xs.length}</span></div><p class="bd-sub">${dd}</p>${xs.map(cartao).join('')||'<p class="bd-colvz">Nada aqui.</p>'}</section>`; };
-    return `<header class="bd-top"><div><p class="bd-eb">${esc(DSL[new Date().getDay()])}, ${esc(br(h))} · confirmar o dia até 12:00 · carregar em até 2 dias úteis</p><h1>Solicitações de agendamento</h1></div>
-      <div class="bd-ta">${pode()?`<button type="button" class="bd-b1 sm bd-mais" data-act="bd-n-abre" aria-expanded="${!!B.novaAb}">+ Nova solicitação</button>`:''}${(()=>{ const ps=semCargaPeds(); return ps.length&&pode()?`<button type="button" class="bd-b0 sm" data-act="bd-s-cpall" title="Para colar no filtro do Focco e montar a carga">Copiar pedidos sem carga (${ps.length})</button>`:''; })()}<span class="bd-kp crit"><b>${atr.length}</b> atrasada${atr.length===1?'':'s'}</span><span class="bd-kp warn"><b>${vh.length}</b> vence${vh.length===1?'':'m'} hoje às 12:00</span></div></header><!--tabs-->${nova}${faltas}<div class="bd-cols">${SOL_COL.map(col).join('')}</div>`; }
+      const ag=(agCol[k]||[]); return `<section class="bd-col ${({rec:'recebido',carga:'avaliacao',conf:'liberado',carr:'carregada'})[k]||k}" data-bd-drop="${k}"><div class="bd-colh"><i aria-hidden="true"></i><h2>${n}</h2><span>${xs.length+ag.length}</span></div><p class="bd-sub">${dd}</p>${xs.map(cartao).join('')+ag.map(agCard).join('')||'<p class="bd-colvz">Nada aqui.</p>'}</section>`; };
+    return `<header class="bd-top"><div><p class="bd-eb">${esc(DSL[new Date().getDay()])}, ${esc(br(h))} · confirmar o dia até 12:00 · carregar em até 2 dias úteis</p><h1>Agendamentos</h1></div>
+      <div class="bd-ta">${pode()?`<button type="button" class="bd-b1 sm bd-mais" data-act="bd-n-abre" aria-expanded="${!!B.novaAb}">+ Nova solicitação</button>`:''}${(()=>{ const ps=semCargaPeds(); return ps.length&&pode()?`<button type="button" class="bd-b0 sm" data-act="bd-s-cpall" title="Para colar no filtro do Focco e montar a carga">Copiar pedidos sem carga (${ps.length})</button>`:''; })()}<span class="bd-kp crit"><b>${atr.length}</b> atrasada${atr.length===1?'':'s'}</span><span class="bd-kp warn"><b>${vh.length}</b> vence${vh.length===1?'':'m'} hoje às 12:00</span></div></header><!--tabs-->${nova}${faltas}<div class="bd-cols c5">${focCol}${SOL_COL.map(col).join('')}</div>`; }
   /* 27/11/2026 · colar a lista do comercial (Região / REPRESENTANTE ou VENDEDOR / Contato / Telefone / E-mail).
      O mesmo nome em duas regiões vira um cadastro só, com as regiões juntas. Quem já está cadastrado (mesmo nome) é atualizado. */
   function lerLista(txt){ const ls=String(txt||'').split(/\r?\n/).map(x=>x.replace(/\s+/g,' ').trim()); const out=[]; let cur=null, cab='', pend=null;
@@ -1191,6 +1213,9 @@
     if(a==='bd-totin') return;
     if(a==='bd-ib'){ B.ib={q:'',em:Date.now()}; B.tv.fixo=Date.now(); P.render(); setTimeout(()=>{ const i=document.getElementById('bd-ib-q'); if(i) i.focus(); },60); return; }
     if(a==='bd-ibx'){ B.ib=null; P.render(); return; }
+    if(a==='bd-focag'){ if(P.agFocAgendar) P.agFocAgendar(v); return; }
+    if(a==='bd-agab'){ if(P.agAbrir) P.agAbrir(v); return; }
+    if(a==='bd-agit'){ const x=(B.ag||[]).concat(B.agD||[]).find(y=>y._id===v)||((P.agLista&&P.agLista().fe)||[]).find(y=>y._id===v); const cg=x&&cargaDoAg(x); if(cg&&P.itensJanela) P.itensJanela(cg,[x.cliente||'',x.data?dsem(x.data)+' '+br(x.data):''].filter(Boolean).join(' · ')); return; }
     if(a==='bd-totver'&&B.tot){ B.tot.ver=v; P.render(); return; }
     if(a==='bd-solit'){ B.tv.itens={id:v,sol:true,em:Date.now()}; P.render(); return; }
     if(a==='bd-prio'){ await prioToggle(v); return; }
@@ -1351,6 +1376,11 @@
   .bd-fl{display:grid;grid-template-columns:minmax(0,1.4fr) minmax(0,1fr) minmax(0,1fr) auto auto;gap:12px;align-items:center;font-size:14px;padding:10px 12px;background:#fbf3f2;border-radius:12px;margin-top:8px;color:#1d2b33}.bd-fl small{display:block;font-size:12.5px;color:#5d6e77}
   .bd-flf,.bd-fla{display:flex;gap:6px;align-items:center}.bd-crit{color:#8f1d19;font-weight:700;font-size:12.5px}
   .bd-cols{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:14px;align-items:start}
+  .bd-cols.c5{grid-template-columns:repeat(5,minmax(250px,1fr));overflow-x:auto;padding-bottom:6px}.bd-col.focco .bd-colh i{background:#8a6d3b}.bd-col.focco{background:color-mix(in srgb,#f2a33a 7%,var(--surface2,#f1f4f6))}
+  .bd-cdtag{font-size:11px;font-weight:700;color:#5d6e77;background:#eef2f5;border-radius:999px;padding:2px 8px;white-space:nowrap}.bd-cdh{display:flex;justify-content:space-between;gap:8px;align-items:flex-start}
+  .bd-cdfoc .bd-fe{border-top:1px solid var(--line);padding:8px 0;display:flex;flex-direction:column;gap:4px;align-items:flex-start}.bd-cdfoc .bd-fe p{margin:0;font-size:13px}.bd-cdfoc .bd-fe .bd-b1{margin-top:4px}
+  .bd-cdag .bd-cdp{font-weight:700;margin:6px 0}.bd-cdag .bd-cdr{color:var(--muted)}.bd-cda{border-top:1px solid var(--line);margin-top:8px;padding-top:8px;display:flex;gap:8px}
+  .bd-chs{display:flex;flex-wrap:wrap;gap:6px;margin-top:6px}.bd-ch{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:#eef2f5;color:#41535d}.bd-ch.ok{background:#e3f4ea;color:#17694a}.bd-ch.warn{background:#fff1d6;color:#8a4a08}
   .bd-col.carregada .bd-colh i{background:var(--teal)}.bd-cd.carr{opacity:.92}
   .bd-col{background:color-mix(in srgb,var(--line) 45%,var(--ground,#eef2f4));border-radius:18px;padding:12px;display:flex;flex-direction:column;gap:10px;min-width:0}
   .bd-colh{display:flex;align-items:center;gap:8px;padding:2px 4px}.bd-colh i{width:10px;height:10px;border-radius:50%;background:#9fb1bb}.bd-col.avaliacao .bd-colh i{background:#e9a24a}.bd-col.liberado .bd-colh i{background:#17694a}

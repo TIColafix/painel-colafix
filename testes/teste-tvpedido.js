@@ -1,0 +1,27 @@
+/* 03/12/2026 · TV do diário: caminhão sem pedido → "+ pedido" abre a correção do registro já no campo de pedidos; salva e a carga aparece. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T0=new Date(Date.now()-30*60000).toISOString();
+ D['cargasfocco/gerenciar']={lido:T0,em:T0,cargas:{'0312202399':{dia:HJ,emp:'Empresa 9 - FIXCOL ARGAMASSAS',peds:[{n:'170900',cli:'CLIENTE NOVO'}]}}};
+ D['bordo/s1']={dia:HJ,ord:1,placa:'IOF1E89',mot:'JOSE',cli:'JOSE ANTONIO',peds:[],cheg:T0,et:{},agKind:'sem',veic:'carreta',tipo:'carrega',repNome:'Danilo Peres'};
+ D['bordo/s2']={dia:HJ,ord:2,placa:'ISU2187',mot:'JEAN',cli:'GEWEHR',peds:['555111','555112'],cheg:T0,et:{},agKind:'sem',veic:'toco',tipo:'carrega'};
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ d.users['tvexp@painel-colafix.app']={uid:'uTV',pass:'tv1234',nome:'TV Expedição'}; D['perfis/uTV']={nome:'TV Expedição',usuario:'tvexp'}; D['acessos/uTV']={perfil:'tvbordo',mods:['bordo'],locais:[],ativo:true};
+ const B=await H.abrir({viewport:{width:1920,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,JSON.parse(JSON.stringify(d))); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(800);
+ const cel=n=>p.evaluate(n=>{ const r=[...document.querySelectorAll('.bd-tvb .bd-tvtab tbody tr')].find(t=>t.innerText.includes(n)); return r?r.querySelector('td.cg').innerText.replace(/\s+/g,' ').trim():null; },n);
+ ok('Sem pedido: "+ pedido"; com pedido sem carga: mostra o pedido (+1)', (await cel('JOSE'))==='+ pedido'&&(await cel('JEAN'))==='555111 +1 pedidos', (await cel('JOSE'))+' | '+(await cel('JEAN')));
+ await p.click('tr:has-text("JOSE") .bd-tvadd'); await H.dorme(600);
+ ok('Abre "Corrigir registro" com o cursor nos pedidos', await p.evaluate(()=>!!document.querySelector('.bd-ov[aria-label="Corrigir registro"]')&&document.activeElement&&document.activeElement.id==='bd-f-ped'));
+ await p.keyboard.type('312202399 '); await H.dorme(500); await p.click('[data-act="bd-f-ok"]'); await H.dorme(1200);
+ const sv=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordo/s1']);
+ ok('Salva o pedido da carga no registro', (sv.peds||[]).includes('170900'), JSON.stringify(sv.peds));
+ ok('Fecha a janela e a TV mostra a carga', !(await p.$('.bd-ov'))&&/312202399|0312202399/.test(await cel('JOSE')), await cel('JOSE'));
+ await B.browser.close();
+ const B2=await H.abrir({viewport:{width:1920,height:1000}}); const p2=B2.page; p2.on('pageerror',e=>er.push('tv: '+e.message));
+ await H.preparar(p2,JSON.parse(JSON.stringify(d))); await p2.goto(H.BASE); await H.entrar(p2,'tvexp','tv1234'); await H.dorme(2500);
+ await p2.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p2.click('[data-act="bd-tvaba"][data-v="diario"]').catch(()=>{}); await H.dorme(800);
+ ok('Login só da TV não tem o "+ pedido"', !(await p2.$('.bd-tvadd')));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B2.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

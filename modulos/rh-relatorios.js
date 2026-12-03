@@ -24,7 +24,7 @@
       p.cols=p.cols.map((c,i)=>{ if(c&&typeof c==='object') return Object.assign({},c,{t:tx(c.t),w:Number.isFinite(+c.w)&&+c.w>0?+c.w:20});
         const mx=Math.max(tx(c).length,...p.rows.map(r=>tx(r[i]).length)); return {t:tx(c),w:Math.max(8,Math.min(46,mx))}; }); });
     const img=await PP.imgs(), P=PP.novo(o.tit,o.sub||'',img); P.capa();
-    P.texto('Filtros: '+filtrosTxt(o.filtros),{fs:8,c:o.filtros&&o.filtros.length?'ink':'mut',b:!!(o.filtros&&o.filtros.length)});
+    if(o.semFiltros!==true) P.texto('Filtros: '+filtrosTxt(o.filtros),{fs:8,c:o.filtros&&o.filtros.length?'ink':'mut',b:!!(o.filtros&&o.filtros.length)});
     if(o.kpis&&o.kpis.length){ P.secao(o.resumo||'Resumo'); P.kpis(o.kpis,o.kpiCols||Math.min(4,o.kpis.length)); }
     (o.partes||[]).forEach(p=>{ if(p.secao) P.secao(p.secao,p.nota||'');
       if(p.texto) P.texto(p.texto,{c:p.cor||'mut'});

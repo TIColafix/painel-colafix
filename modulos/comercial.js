@@ -115,9 +115,9 @@
   function stInfo(D){ const t=[]; if(D.enviada) t.push('enviada por '+esc(D.enviada.por||'')+' em '+P.dia(D.enviada.em)); if(D.devolvida&&D.st==='devolvida') t.push('devolvida por '+esc(D.devolvida.por||'')+': “'+esc(D.devolvida.mot||'')+'”'); if(D.aprovada&&['aprovada','lancada'].includes(D.st)) t.push('aprovada por '+esc(D.aprovada.por||'')+' em '+P.dia(D.aprovada.em)); if(D.lancada&&D.st==='lancada') t.push('lançada por '+esc(D.lancada.por||'')+' em '+P.dia(D.lancada.em));
     return t.length?`<small>${t.join(' · ')}</small>`:''; }
   function stAcoes(D,cp,C,tot){ const st=D.st||'', b=[];
-    if(analista()&&['','rascunho','devolvida'].includes(st)){ b.push(P.ui.bt('Preencher com a sugestão','cm2-usavaz',{sec:true})); b.push(P.ui.bt('Enviar ao gestor','cm2-env')); }
+    if(analista()&&!(vGestor()&&!P.dono())&&['','rascunho','devolvida'].includes(st)){ b.push(P.ui.bt('Preencher com a sugestão','cm2-usavaz',{sec:true})); b.push(P.ui.bt('Enviar ao gestor','cm2-env')); }
     if(gestor()&&st==='enviada'){ b.push(P.ui.bt('Devolver','cm2-dev',{sec:true})); b.push(P.ui.bt('Aprovar','cm2-apr')); }
-    if(analista()&&st==='aprovada'){ b.push(P.ui.bt('PDF para lançar no Focco','cm2-pdf',{sec:true})); b.push(P.ui.bt('Excel','cm2-xls',{sec:true})); b.push(P.ui.bt('Já lancei no Focco','cm2-lan')); }
+    if(analista()&&!(vGestor()&&!P.dono())&&st==='aprovada'){ b.push(P.ui.bt('PDF para lançar no Focco','cm2-pdf',{sec:true})); b.push(P.ui.bt('Excel','cm2-xls',{sec:true})); b.push(P.ui.bt('Já lancei no Focco','cm2-lan')); }
     if(gestor()&&['aprovada','lancada'].includes(st)) b.push(`<button class="lnk" data-act="cm2-reab">reabrir</button>`);
     if(['aprovada','lancada'].includes(st)&&C.prevFoc){ const dif=C.xs.filter(r=>{ const v=val(D,r); return v!=null&&r.pf!==v; }).length; b.unshift(`<span class="cm2-cf ${dif?'w':'ok'}">${dif?dif+' item(ns) diferente(s) do Focco':'Igual à previsão importada do Focco'}</span>`); }
     return b.join(''); }
@@ -389,7 +389,7 @@
         <div class="cm4-cmp">${a1&&tA1kg&&vA!=null?`<div class="${vA>0?'up':vA<0?'dn':''}"><b>${esc(vS(vA))}</b><span>que ${esc(mL(a1))}<br>(vendeu ${tf(tA1kg)})</span></div>`:''}${tVbkg&&vB!=null?`<div class="${vB>0?'up':vB<0?'dn':''}"><b>${esc(vS(vB))}</b><span>por dia útil que ${esc(mL(bm))}<br>(vendeu ${tf(tVbkg)} em ${duB} dias)</span></div>`:''}</div>
         <div class="cm4-sub">${duA} dias úteis${tPb?' · '+esc(mC(bm))+' acertou '+pcT(tVb/tPb):''}${a1&&tA1kg&&vA==null?' · '+esc(mC(a1))+' vendeu '+tf(tA1kg)+' (histórico incompleto: sem comparação)':''}</div></div>
       <div class="cm3-dir"><div class="cm4-st">${esc(stT)}</div><ol class="cm4-stp">${PASSOS.map((t,i)=>`<li class="${i<k?'ok':i===k?'ag':''}"><i>${i<k?'✓':i+1}</i>${esc(t)}</li>`).join('')}</ol>${stInfo(D)}<div class="cm2-sta">${stAcoes(D,cp,C,{})}</div></div></section>`;
-    if(gest) return `<div class="cm2 cm3">${hero}${gestorCartoes(cp,D,C,xs)}</div>`;
+    if(gest) return `<div class="cm2 cm3 cm5">${gestorTopo(cp,D,C,{tAlvo,tSkg,nV,nAj,a1,tA1kg,vA,vB,tVbkg,duA,duB,stT,k,tPb,tVb})}${gestorCartoes(cp,D,C,xs)}</div>`;
     const sem=!C.anos.length?P.ui.aviso({tom:'info',tit:'Sem histórico de '+MES[+cp.slice(5,7)-1]+' dos anos anteriores',txt:'A sugestão usa só a venda por dia útil de '+mC(bm)+'. Importe o histórico em "Importar do Focco" para ela considerar a época do ano.',bts:[`<button class="btn sec" data-go="comimp">Importar histórico</button>`]}):'';
     /* 2) a conta da sugestão no total (toneladas) */
     const pdB=tVbkg/duB, fatT=pdB>0?(tSkg/duA)/pdB:null, mesA=MES[+cp.slice(5,7)-1], mesB=MES[+bm.slice(5,7)-1];
@@ -425,8 +425,46 @@
     const tab=`<div class="cm2-tw"><table class="cm2-t cm2-ct cm3-it"><thead><tr><th>Produto</th><th class="n cm3-me">Previsto ${esc(mC(bm))}</th><th class="n">Realizado</th><th class="n">%</th><th class="n cm3-me">Produção</th><th class="n cm3-me">Estoque hoje</th><th class="n cm3-me">Sugestão</th><th class="n">Previsão ${esc(mC(cp))}</th></tr></thead><tbody>${corpo||'<tr><td colspan="8" class="empty">Nenhum item com venda ou previsão.</td></tr>'}</tbody>
       <tfoot><tr><td>Total</td><td class="n cm3-me">${fN(tPb)}</td><td class="n">${fN(tVb)}</td><td class="n">${acPill(tVb,tPb)}</td><td class="n cm3-me">${fN(xs.reduce((a,z)=>a+N(z.r.prodB),0))}</td><td class="n cm3-me">${fN(xs.reduce((a,z)=>a+N(z.r.est),0))}</td><td class="n cm3-me">${fN(tS)}</td><td class="n"><b>${nV?fN(tV):'—'}</b></td></tr></tfoot></table></div>`;
     const leg=`<div class="cm3-leg"><span><i class="ok"></i>85% a 115%</span><span><i class="crit"></i>acima de 115%</span><span><i class="warn"></i>abaixo de 85%</span><span>· vazio = usa a sugestão quando você tocar em "Preencher com a sugestão"</span></div>`;
-    return `<div class="cm2 cm3">${hero}${sem}<div class="cm3-g2 cm4-g2">${cConta}${cErr}</div>${cRes}<h2 class="cm4-h2">Item a item <small>como na planilha: previsto e realizado de ${esc(mC(bm))}, produção, estoque, sugestão e a previsão de ${esc(mC(cp))}</small></h2>${barra}${tab}${leg}</div>`; }
+    /* 02/12/2026 (noite 2, "isso não é tão importante para ocupar tanto espaço"): a conta e o teste viram uma linha só */
+    const lin=`<div class="cm4-lin">${pdB>0?`<span><b>Como chegamos:</b> ${(pdB/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})} t por dia útil em ${esc(mC(bm))} × ${fatT!=null?pcT(fatT):'100%'} (ritmo de ${esc(mesA)} sobre ${esc(mesB)}) × ${duA} dias úteis = <b>${tf(tSkg)}</b></span>`:`<span>Sem venda em ${esc(mC(bm))}: média de ${esc(mesA)} nos anos anteriores.</span>`}${bt&&bt.erS<.6?`<span><b>Teste em ${esc(mC(bt.m))}:</b> a sugestão teria errado ${pcT(bt.erS)}${bt.erP!=null?' · a previsão lançada errou '+pcT(bt.erP):''}</span>`:''}</div>`;
+    return `<div class="cm2 cm3">${hero}${sem}${lin}${cRes}<h2 class="cm4-h2">Item a item <small>como na planilha: previsto e realizado de ${esc(mC(bm))}, produção, estoque, sugestão e a previsão de ${esc(mC(cp))}</small></h2>${barra}${tab}${leg}</div>`; }
 
+  /* 02/12/2026 (noite, "foque no login do gestor comercial: layout bonito, adequado ao celular e informações interessantes para o gestor"):
+     1) o que é com ele agora (aprovar / esperando a analista / falta lançar); 2) o número do mês que vem em toneladas com as comparações;
+     3) como está o mês atual (vendido até hoje × previsto, ritmo, projeção do fim do mês); 4) acerto do último mês fechado;
+     5) tipos que mais crescem e caem contra o ano passado. Depois os cartões por tipo (já existiam). */
+  function gestorTopo(cp,D,C,z){ const st=D.st||'', tf=kg=>tFmt(kg)+' t', ml=mL(cp), cur=hojeM(), fp=v=>(v>0?'+':'')+v+'%';
+    const vez=st==='enviada'?{c:'ag',t:'Sua aprovação',d:`A analista enviou a previsão de ${esc(ml)}${z.nAj?` · <b>${z.nAj} item${z.nAj>1?'s':''} ajustado${z.nAj>1?'s':''}</b> fora da sugestão`:''}. Confira os tipos abaixo e aprove ou devolva.`}
+      :st==='devolvida'?{c:'w',t:'Devolvida para a analista',d:'Esperando a analista corrigir e enviar de novo.'}
+      :st==='aprovada'?{c:'ok',t:'Aprovada',d:'Falta a analista lançar no Focco.'}:st==='lancada'?{c:'ok',t:'Lançada no Focco',d:'Tudo certo para '+esc(ml)+'.'}
+      :{c:'',t:'A analista está montando',d:`A previsão de ${esc(ml)} ainda não foi enviada. Você recebe o aviso quando chegar.`};
+    /* mês atual */
+    let ma=''; try{ const A=acomp(cur), kg=x=>kgIt({d:x.x.d}), tv=A.L.reduce((a,o)=>a+o.v*kg(o),0), tp=A.L.reduce((a,o)=>a+o.p*kg(o),0), pj=A.L.reduce((a,o)=>a+N(o.proj!=null?o.proj:o.v)*kg(o),0), R=A.R;
+      if(tp||tv){ const pc=tp?Math.round(tv/tp*100):null, esp=Math.round(R.fr*100), rt=tp&&R.fr?tv/(tp*R.fr):null, tom=rt==null?'':rt>=1.15?'up':rt<=.85?'dn':'ok';
+        ma=`<section class="cm5-c"><header><b>Como está ${esc(mL(cur))}</b><small>${R.pas} de ${R.tot} dias úteis${R.ate?' · faturado até '+esc(R.ate.slice(8,10)+'/'+R.ate.slice(5,7)):''}</small></header>
+          <div class="cm5-big"><b>${tf(tv)}</b><span>vendido de ${tp?tf(tp)+' previstos':'— (sem previsão do Focco)'}</span></div>
+          ${tp?`<div class="cm5-pg"><i style="width:${Math.min(100,pc)}%"></i><u style="left:${Math.min(100,esp)}%" title="onde deveria estar hoje"></u></div><div class="cm5-pgl"><span>${pc}% do previsto</span><span>deveria estar em ${esp}%</span></div>`:''}
+          <div class="cm5-kv"><div class="${tom}"><small>Ritmo</small><b>${rt==null?'—':rt>=1.15?'Acima':rt<=.85?'Abaixo':'No ritmo'}</b></div><div><small>Se continuar assim</small><b>${R.pas>=3||R.fech?tf(pj):'—'}</b></div><div><small>Falta vender</small><b>${tp?tf(Math.max(0,tp-tv)):'—'}</b></div></div></section>`; } }catch(e){}
+    /* último mês fechado */
+    let uf=''; try{ const m=addM(cur,-1), U=univ(); let tv=0,tp=0; U.its.forEach(x=>{ const k=kgIt({d:x.d}), v=vend(x.c,m), p=prevF(x.c,m); if(v!=null) tv+=v*k; if(p!=null) tp+=p*k; });
+      if(tp&&tv){ const a=tv/tp; uf=`<section class="cm5-c cm5-m"><header><b>${esc(mL(m))}</b><small>mês fechado</small></header><div class="cm5-ac ${acTom(a)}"><b>${pcT(a)}</b><span>do previsto foi vendido<br>${tf(tv)} de ${tf(tp)}</span></div><button class="lnk" data-go="comfech">Ver como foi o mês ›</button></section>`; } }catch(e){}
+    /* tipos que mais mudam contra o ano passado (pela previsão/sugestão) */
+    let tm=''; if(z.a1){ const G={}; C.xs.forEach(r=>{ const k=kgIt(r), g=G[r.famN]||(G[r.famN]={t:r.famN,a:0,l:0}); const v=val(D,r); g.a+=(v!=null?v:r.s)*k; g.l+=N(vend(r.c,z.a1))*k; });
+      const L=Object.values(G).filter(g=>g.l>0&&g.a>0&&g.a/g.l>=1/3&&g.a/g.l<=3).map(g=>Object.assign(g,{v:Math.round((g.a/g.l-1)*100)})).sort((a,b)=>Math.abs(b.v)-Math.abs(a.v)).slice(0,4);
+      if(L.length) tm=`<section class="cm5-c"><header><b>O que mais muda</b><small>${esc(mC(cp))} × ${esc(mC(z.a1))}, por tipo</small></header><ul class="cm5-ls">${L.map(g=>`<li><span>${esc(g.t)}</span><small>${tf(g.l)} → ${tf(g.a)}</small><b class="${g.v>0?'up':g.v<0?'dn':''}">${g.v>0?'▲':g.v<0?'▼':''} ${Math.abs(g.v)}%</b></li>`).join('')}</ul></section>`; }
+    /* pensado primeiro para o celular: faixa da situação, número grande com as comparações que rolam para o lado,
+       resumo em cartões que deslizam (no computador ficam lado a lado) e a lista por tipo em linhas */
+    const hero=`<section class="cm5-vez ${vez.c}" role="status"><i aria-hidden="true">${vez.c==='ag'?'!':vez.c==='ok'?'✓':vez.c==='w'?'↺':'…'}</i><div><b class="cm5-st">${esc(st==='enviada'?'Sua aprovação · '+z.stT:z.stT||vez.t)}</b><p>${vez.d}</p></div></section>
+      <section class="cm5-hero"><div class="cm5-num"><small>${z.nV?'Previsão':'Sugestão do painel'} · ${esc(ml)}</small><b>${tf(z.tAlvo)}</b>${z.nV&&z.nAj?`<small>sugestão era ${tf(z.tSkg)}</small>`:''}</div>
+        <div class="cm5-cmp">${z.vA!=null?`<div class="${z.vA>0?'up':z.vA<0?'dn':''}"><b>${fp(z.vA)}</b><small>que ${esc(mC(z.a1))}</small></div>`:''}${z.vB!=null?`<div class="${z.vB>0?'up':z.vB<0?'dn':''}"><b>${fp(z.vB)}</b><small>que ${esc(mC(C.bm))}<br>(por dia útil)</small></div>`:''}</div>
+        ${['aprovada','lancada'].includes(st)?`<div class="cm2-sta">${stAcoes(D,cp,C,{})}</div>`:''}</section>`;
+    /* 02/12 (noite, "o do gestor não precisa de tanto detalhe, só precisa visualizar e entender"): no lugar dos cartões, duas linhas simples */
+    const li=[]; try{ const A=acomp(cur), kg=o=>kgIt({d:o.x.d}), tv=A.L.reduce((a,o)=>a+o.v*kg(o),0), tp=A.L.reduce((a,o)=>a+o.p*kg(o),0), R=A.R;
+      if(tp&&cp!==cur||tp&&R.pas){ const pc=Math.round(tv/tp*100), esp=Math.round(R.fr*100), rt=R.fr?tv/(tp*R.fr):null;
+        li.push(`<div class="cm5-li"><span><b>${esc(MESL[+cur.slice(5,7)-1])} até agora</b> ${tf(tv)} de ${tf(tp)}</span><span class="cm5-mb"><i style="width:${Math.min(100,pc)}%"></i><u style="left:${Math.min(100,esp)}%"></u></span><b class="${rt==null?'':rt>=1.15?'up':rt<=.85?'dn':'ok'}">${rt==null?pc+'%':rt>=1.15?'acima do ritmo':rt<=.85?'abaixo do ritmo':'no ritmo'}</b></div>`); } }catch(e){}
+    try{ const m=addM(cur,-1), U=univ(); let tv=0,tp=0; U.its.forEach(x=>{ const k=kgIt({d:x.d}), v=vend(x.c,m), p=prevF(x.c,m); if(v!=null) tv+=v*k; if(p!=null) tp+=p*k; });
+      if(tp&&tv){ const a=tv/tp; li.push(`<div class="cm5-li"><span><b>${esc(MESL[+m.slice(5,7)-1])}</b> vendeu ${pcT(a)} do previsto</span><span></span><b class="${acTom(a)==='ok'?'ok':acTom(a)==='warn'?'dn':'up'}">${a>=.85&&a<=1.15?'acertou':a>1.15?'vendeu mais':'vendeu menos'}</b></div>`); } }catch(e){}
+    return hero+(li.length?`<section class="cm5-lis">${li.join('')}</section>`:'')+`<h2 class="cm5-h2">Por tipo <small>toque para ver os itens</small></h2>`; }
   function gestorCartoes(cp,D,C,xs){ const st=D.st||'', duA=duM(cp), ok=gestor()&&st==='enviada';
     const L=xs.map(z=>({...z,muda:z.r.vb?Math.abs(z.vv/(z.r.vb/duM(C.bm)*duA)-1)>.2:false}));
     const nAj=L.filter(z=>z.mud).length, nMu=L.filter(z=>z.muda).length, G=O.gf||'';
@@ -437,14 +475,23 @@
     const tipos=[...new Set(L.map(z=>z.r.famN))];
     const chips=`<div class="cm2-chips cm3-ch"><button class="cm2-chip ${!G||G==='tipo'?'on':''}" data-act="cm3-gf" data-v="">Por tipo <b>${tipos.length}</b></button><button class="cm2-chip ${G==='aj'?'on':''}" data-act="cm3-gf" data-v="aj">Ajustados <b>${nAj}</b></button><button class="cm2-chip ${G==='muda'?'on':''}" data-act="cm3-gf" data-v="muda">Muda muito de ${esc(mC(C.bm))} <b>${nMu}</b></button></div>`;
     let corpo;
-    if(!G) corpo=`<div class="cm3-gcs">${tipos.map(t=>{ const g=L.filter(z=>z.r.famN===t), u=g.reduce((a,z)=>a+z.vv,0), kg=g.reduce((a,z)=>a+z.vv*kgIt(z.r),0), pb=g.reduce((a,z)=>a+N(z.r.pb),0), vb=g.reduce((a,z)=>a+N(z.r.vb),0), na=g.filter(z=>z.mud).length, m=Math.max(u,vb,1);
+    if(!G&&vGestor()) corpo=`<div class="cm5-rows">${tipos.map(t=>{ const g=L.filter(z=>z.r.famN===t), a1=C.anos[0], kg=g.reduce((a,z)=>a+z.vv*kgIt(z.r),0), kr=g.reduce((a,z)=>a+N(a1?vend(z.r.c,a1):z.r.vb)*kgIt(z.r),0), na=g.filter(z=>z.mud).length, m=Math.max(kg,kr,1), dv=kr>0&&kg/kr>=1/3&&kg/kr<=3?Math.round((kg/kr-1)*100):null, rl=a1?mC(a1):mC(C.bm);
+        return `<button class="cm5-row ${na?'aj':''}" data-act="cm3-gt" data-v="${esc(t)}" aria-label="Ver os itens de ${esc(t)}"><span class="cm5-rn"><b>${esc(t)}</b>${na?`<small><em>${na} ajustado${na>1?'s':''} pela analista</em></small>`:''}</span>
+          <span class="cm5-rb" title="${esc(rl)}: ${tFmt(kr)} t · ${esc(mC(cp))}: ${tFmt(kg)} t"><s class="bm" style="width:${kr/m*100}%"></s><s class="al" style="width:${kg/m*100}%"></s></span><span class="cm5-rv"><b>${tFmt(kg)} t</b>${dv!=null?`<small class="${dv>0?'up':dv<0?'dn':''}">${dv>0?'▲':dv<0?'▼':''} ${Math.abs(dv)}% vs ${esc(rl)}</small>`:''}</span><span class="cm5-rc" aria-hidden="true">›</span></button>`; }).join('')}</div><p class="cm5-leg"><i class="bm"></i>${esc(C.anos[0]?mC(C.anos[0]):mC(C.bm))}<i class="al"></i>${esc(mC(cp))}</p>`;
+    else if(!G) corpo=`<div class="cm3-gcs">${tipos.map(t=>{ const g=L.filter(z=>z.r.famN===t), u=g.reduce((a,z)=>a+z.vv,0), kg=g.reduce((a,z)=>a+z.vv*kgIt(z.r),0), pb=g.reduce((a,z)=>a+N(z.r.pb),0), vb=g.reduce((a,z)=>a+N(z.r.vb),0), na=g.filter(z=>z.mud).length, m=Math.max(u,vb,1);
         return `<button class="cm3-gc ${na?'aj':''}" data-act="cm3-gt" data-v="${esc(t)}"><div class="cm3-gt"><div><b>${esc(t)}</b><small>${g.length} ${g.length===1?'item':'itens'}${na?' · <em>'+na+' ajustado'+(na>1?'s':'')+'</em>':''}</small></div><div class="cm3-gv">${fN(u)}<small>${tFmt(kg)} t</small></div></div>
           <div class="cm3-hb"><span>${esc(mC(C.bm))}</span><s style="width:${vb/m*100}%"></s><b>${fN(vb)}</b></div><div class="cm3-hb cur"><span>${esc(mC(cp))}</span><s style="width:${u/m*100}%"></s><b>${fN(u)}</b></div>
           <div class="cm3-gf"><span>${esc(mC(C.bm))} acertou ${acPill(vb,pb)}</span><span>ver itens ›</span></div></button>`; }).join('')}</div>`;
     else { const sel=L.filter(z=>(G==='aj'&&z.mud)||(G==='muda'&&z.muda)||(G==='tipo'&&z.r.famN===O.gt));
-      corpo=(G==='tipo'?`<div class="cm2-bar"><button class="btn sec" data-act="cm3-gf" data-v="">‹ Todos os tipos</button><b>${esc(O.gt)}</b></div>`:'')+`<div class="cm3-gcs">${sel.map(card).join('')||'<div class="empty">Nenhum item.</div>'}</div>`; }
+      const tit=G==='tipo'?O.gt:G==='aj'?'Ajustados pela analista':'Mudam muito de '+mC(C.bm);
+      corpo=vGestor()?`<div class="cm5-sh" role="dialog" aria-modal="true" aria-label="${esc(tit)}"><div class="cm5-shb" data-act="cm3-gf" data-v=""></div><div class="cm5-shc"><div class="cm5-shh"><span class="cm5-gr" aria-hidden="true"></span><button class="cm5-shx" data-act="cm3-gf" data-v="" aria-label="Fechar">‹ Voltar</button><b>${esc(tit)}</b><small>${sel.length} ${sel.length===1?'item':'itens'}</small></div><div class="cm3-gcs cm5-its">${sel.map(card).join('')||'<div class="empty">Nenhum item.</div>'}</div></div></div>`
+        :(G==='tipo'?`<div class="cm2-bar"><button class="btn sec" data-act="cm3-gf" data-v="">‹ Todos os tipos</button><b>${esc(O.gt)}</b></div>`:'')+`<div class="cm3-gcs">${sel.map(card).join('')||'<div class="empty">Nenhum item.</div>'}</div>`; }
     const bar=ok?`<div class="cm3-bf"><span>${nAj} ajustado(s) pela analista</span>${P.ui.bt('Devolver','cm2-dev',{sec:true})}${P.ui.bt('Aprovar '+MESL[+cp.slice(5,7)-1],'cm2-apr')}</div>`:'';
-    return `${chips}${corpo}${P.dono()?`<div class="cm2-bar"><button class="lnk" data-act="cm3-vg">voltar para a tabela da analista</button></div>`:''}${bar}`; }
+    if(vGestor()){ const a1=C.anos[0]; const simples=z=>{ const r=a1?vend(z.r.c,a1):N(z.r.vb), m=Math.max(N(r),z.vv,1); return `<article class="cm3-gc cm5-it ${z.mud?'aj':''}"><div class="cm3-gt"><div><b>${esc(z.r.d)}</b><small>${esc(z.r.c)}</small></div><div class="cm3-gv">${fN(z.vv)}</div></div>
+        <div class="cm3-hb"><span>${esc(a1?mC(a1):mC(C.bm))}</span><s style="width:${N(r)/m*100}%"></s><b>${r==null?'—':fN(r)}</b></div><div class="cm3-hb cur ${z.mud?'aj':''}"><span>${esc(mC(cp))}</span><s style="width:${z.vv/m*100}%"></s><b>${fN(z.vv)}</b></div>${z.mud?`<div class="cm3-mot">Ajustado pela analista: ${esc(z.o||'sem motivo')}</div>`:''}</article>`; };
+      if(G) corpo=corpo.replace(/<div class="cm3-gcs cm5-its">[\s\S]*?<\/div><\/div><\/div>$/,'<div class="cm3-gcs cm5-its">'+(L.filter(z=>(G==='aj'&&z.mud)||(G==='muda'&&z.muda)||(G==='tipo'&&z.r.famN===O.gt)).map(simples).join('')||'<div class="empty">Nenhum item.</div>')+'</div></div></div>'); }
+    if(vGestor()&&G){ const g0=O.gf; O.gf=''; const base=gestorCartoes(cp,D,C,xs); O.gf=g0; return base.replace('<!--sh-->',corpo); }
+    return `${vGestor()?'':chips}${vGestor()&&!G?corpo+'<!--sh-->':corpo}${P.dono()?`<div class="cm2-bar"><button class="lnk" data-act="cm3-vg">voltar para a tabela da analista</button></div>`:''}${bar}`; }
 
   function vFechada(cp,D){ const its=univ().its, L=its.map(x=>{ const it=(D.itens||{})[x.c], p=it&&it.v!=null?N(it.v):prevF(x.c,cp), v=vend(x.c,cp); return {x,t:tipoDe(x.c,x.d),p,v}; }).filter(z=>N(z.p)||N(z.v));
     const tP=L.reduce((a,z)=>a+N(z.p),0), tV=L.reduce((a,z)=>a+N(z.v),0), du=duM(cp), cert=L.filter(z=>z.p&&N(z.v)/z.p>=.85&&N(z.v)/z.p<=1.15).length, comP=L.filter(z=>z.p).length;
@@ -491,12 +538,13 @@
       linhas:L.map(({r,v,o})=>[r.famN,r.c,r.d].concat(r.v3.map(x=>x==null?'':x)).concat([Math.round(r.med),r.mesmos[0]?N(r.mesmos[0].v):'',r.s,v==null?'':v,o])),tipos:['txt','txt','txt','int','int','int','int','int','int','int','txt'],tot:[3,4,5,6,7,8,9]},
       {nome:'Para lançar no Focco',cab:['Código','Produto','Previsão'],linhas:L.filter(z=>z.v!=null).map(({r,v})=>[r.c,r.d,v]),tipos:['txt','txt','int'],tot:[2]}],
       {tit:'Previsão de venda · '+mL(cp),sub:(ST[D.st||'']||ST[''])[0]}); }
-  async function pdf(cp){ const L=linhasExp(cp), C=calc(cp), D=O.prev[cp]||{}, tv=L.reduce((a,z)=>a+N(z.v),0), ts=L.reduce((a,z)=>a+z.r.s,0);
-    const fams=[...new Set(L.map(z=>z.r.famN))];
-    await window.RHRel.pdf({tit:'Previsão de venda · '+mL(cp),sub:(ST[D.st||'']||ST[''])[0]+(D.aprovada?' · aprovada por '+(D.aprovada.por||''):''),kpis:[{t:'Previsão',v:fN(tv)+' sc'},{t:'Sugestão do painel',v:fN(ts)+' sc'},{t:'Itens',v:String(L.filter(z=>z.v!=null).length)},{t:'Tipos',v:String(fams.length)}],
-      partes:[{secao:'Por tipo',cols:[{t:'Tipo',w:60},{t:'Sugestão',w:20,al:'r'},{t:'Previsão',w:20,al:'r'}],rows:fams.map(f=>{ const xs=L.filter(z=>z.r.famN===f); return [f,fN(xs.reduce((a,z)=>a+z.r.s,0)),fN(xs.reduce((a,z)=>a+N(z.v),0))]; })},
-        {secao:'Por item',cols:[{t:'Código',w:14},{t:'Produto',w:52},{t:'Média 3 m',w:14,al:'r'},{t:'Sugestão',w:14,al:'r'},{t:'Previsão',w:14,al:'r'},{t:'Obs.',w:30}],rows:L.map(({r,v,o})=>[r.c,r.d,fN(r.med),fN(r.s),v==null?'—':fN(v),o])}],
-      assina:'Gestor comercial',arq:'Previsao-venda-'+cp}); }
+  /* 02/12/2026 (noite 2, "o PDF tem que ser só o código, descrição, previsão anterior e sugestão para poder copiar para o sistema"):
+     uma tabela só, em ordem de código; a última coluna é o que vai para o Focco (a previsão ajustada, se houver; senão a sugestão; * = ajustado) */
+  async function pdf(cp){ const L=linhasExp(cp).slice().sort((a,b)=>String(a.r.c).localeCompare(String(b.r.c))), C=calc(cp), D=O.prev[cp]||{}, bm=C.bm;
+    const temAj=L.some(z=>z.v!=null&&z.v!==z.r.s);
+    await window.RHRel.pdf({tit:'Previsão de venda · '+mL(cp),sub:(ST[D.st||'']||ST[''])[0]+(D.aprovada?' · aprovada por '+(D.aprovada.por||''):'')+(temAj?' · * = valor ajustado (diferente da sugestão)':''),
+      partes:[{cols:[{t:'Código',w:16},{t:'Descrição',w:74},{t:'Previsão '+mC(bm),w:22,al:'r'},{t:'Sugestão '+mC(cp),w:24,al:'r'}],rows:L.map(({r,v})=>[r.c,r.d,r.pb!=null?fN(r.pb):'—',v!=null?fN(v)+(v!==r.s?' *':''):fN(r.s)])}],
+      arq:'Previsao-venda-'+cp,assina:false,semFiltros:true}); }
 
   /* ---------- ações ---------- */
   document.addEventListener('click',async ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="cm2-"]'); if(!b) return; const a=b.dataset.act, cp=alvo(), D=O.prev[cp]||{}, C=O.lig?calc(cp):null;
@@ -525,7 +573,7 @@
     if(a==='cm3-tg'){ O.tf[v]=!O.tf[v]; P.render(); return; }
     if(a==='cm3-tga'){ if(v==='1') O.tf={}; else { const C=calc(alvo()); C.xs.forEach(r=>O.tf[r.famN]=true); } P.render(); return; }
     if(a==='cm3-vg'){ O.vg=!O.vg; O.gf=''; P.render(); try{ window.scrollTo(0,0); }catch(e){} return; }
-    if(a==='cm3-gf'){ O.gf=v||''; P.render(); return; } if(a==='cm3-gt'){ O.gf='tipo'; O.gt=v; P.render(); try{ window.scrollTo(0,0); }catch(e){} return; }
+    if(a==='cm3-gf'){ O.gf=v||''; P.render(); return; } if(a==='cm3-gt'){ O.gf='tipo'; O.gt=v; P.render(); try{ if(!vGestor()) window.scrollTo(0,0); }catch(e){} return; }
     if(a==='cm3-fm'){ O.fm=v; P.render(); return; } if(a==='cm3-irf'){ O.fm=v; P.go('comfech'); return; } });
   async function flush(cp){ clearTimeout(tGr); const tem=Object.keys(O.ed).some(k=>k.startsWith(cp+'|')); if(!tem) return; const D=O.prev[cp]||{}, it=Object.assign({},D.itens||{});
     for(const k in O.ed){ const [m,c]=k.split('|'); if(m!==cp) continue; const r=(calc(cp).xs.find(x=>x.c===c))||{}; it[c]=Object.assign({},it[c]||{},{v:O.ed[k],s:r.s}); delete O.ed[k]; } await grava(cp,{itens:it,st:D.st||'rascunho'},null); }
@@ -670,10 +718,63 @@
   .cm4-tn b{display:block;font-size:14px}.cm4-tn small{font-size:12px;color:var(--muted)}.cm4-tb{display:flex;flex-direction:column;gap:3px}.cm4-tb s{display:block;height:9px;border-radius:5px;text-decoration:none;min-width:2px}.cm4-tb s.al{height:12px}
   .cm4-tv{text-align:right}.cm4-tv small{display:block;font-size:11px;color:var(--muted)}
   .cm4-det{margin-top:12px}.cm4-det summary{cursor:pointer;font-weight:700;color:var(--teal-strong,#1f5f99);font-size:13.5px}
-  .cm4-sub{margin-top:10px;font-size:12.5px;opacity:.8}.cm4-st{font-size:13px;font-weight:800;text-align:right;margin-bottom:6px;opacity:.9}
+  .cm4-lin{display:flex;flex-wrap:wrap;gap:4px 22px;font-size:13px;color:var(--muted);background:var(--card,#fff);border:1px solid var(--line);border-radius:12px;padding:9px 14px;margin:10px 0}.cm4-lin b{color:var(--ink,#16323f)}
+  .cm4-hero{padding-top:18px!important;padding-bottom:18px!important}.cm4-hero .cm3-big{font-size:38px!important}.cm4-cmp{margin-top:8px!important}
+  .cm4-sub{margin-top:8px;font-size:12.5px;opacity:.8}.cm4-st{font-size:13px;font-weight:800;text-align:right;margin-bottom:6px;opacity:.9}
   .cm4-h2{font-size:18px;margin:22px 0 8px}.cm4-h2 small{display:block;font-size:13px;font-weight:500;color:var(--muted);margin-top:2px}
   @media (max-width:1100px){.cm4-ct{grid-template-columns:1fr 1fr}.cm4-ct>i{display:none}}
   @media (max-width:760px){.cm4-tr{grid-template-columns:1fr 70px}.cm4-tb{grid-column:1/-1;order:3}.cm4-ct>i{display:none}.cm4-er>div{grid-template-columns:110px 1fr 44px}.cm4-stp{justify-content:flex-start}}
+  /* gestor comercial · celular primeiro (02/12 noite: "o layout do celular não pode ser uma cópia do computador") */
+  body:has(.cm5) #view .head{margin-bottom:8px!important}body:has(.cm5) #view .head h1{font-size:20px!important}
+  @media (max-width:899px){body:has(.cm5) #view .head{flex-direction:column!important;align-items:stretch!important;gap:6px!important}body:has(.cm5) #view .head>*{width:100%;max-width:100%}
+    body:has(.cm5) #view .head h1{font-size:18px!important;line-height:24px!important}body:has(.cm5) .cm2-mn{min-height:40px;width:100%;justify-content:space-between}body:has(.cm5) .cm2-mn span{font-size:14.5px}}
+  .cm5-vez{display:flex;gap:12px;align-items:flex-start;background:var(--card,#fff);border:1px solid var(--line);border-left:5px solid #93a1ad;border-radius:14px;padding:12px 14px;margin-bottom:10px}
+  .cm5-vez>i{font-style:normal;flex:none;width:30px;height:30px;border-radius:50%;display:grid;place-items:center;font-weight:900;background:#eef1f3;color:#5d6e77}
+  .cm5-vez.ag{border-left-color:#f2a33a;background:#fff8ec}.cm5-vez.ag>i{background:#f2a33a;color:#3b2200}.cm5-vez.ok{border-left-color:#3b9a6b}.cm5-vez.ok>i{background:#3b9a6b;color:#fff}.cm5-vez.w{border-left-color:#c4473f}.cm5-vez.w>i{background:#c4473f;color:#fff}
+  .cm5-st{font-size:14.5px}.cm5-vez p{margin:2px 0 0;font-size:13.5px;line-height:1.4;color:var(--muted)}
+  .cm5-hero{background:linear-gradient(135deg,#163c52,#1f5f7a);color:#fff;border-radius:18px;padding:16px}
+  .cm5-num small{display:block;font-size:12.5px;opacity:.8}.cm5-num b{display:block;font-size:42px;line-height:1.05;margin:2px 0 4px;letter-spacing:-.02em}
+  .cm5-cmp{display:flex;gap:8px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:8px -16px 0;padding:0 16px}.cm5-cmp::-webkit-scrollbar{display:none}
+  .cm5-cmp>div{flex:0 0 auto;scroll-snap-align:start;background:rgba(255,255,255,.12);border-radius:12px;padding:8px 12px}.cm5-cmp b{display:block;font-size:19px}.cm5-cmp small{font-size:11.5px;opacity:.85;line-height:1.25;display:block}
+  .cm5-cmp .up b{color:#9be3b8}.cm5-cmp .dn b{color:#ffc39a}.cm5-hero .cm2-sta{margin-top:12px;display:flex;gap:8px;flex-wrap:wrap}
+  .cm5-g{display:flex;gap:10px;overflow-x:auto;scroll-snap-type:x mandatory;scrollbar-width:none;margin:12px -16px 4px;padding:2px 16px 6px}.cm5-g::-webkit-scrollbar{display:none}
+  .cm5-g>.cm5-c{flex:0 0 86%;scroll-snap-align:center}
+  .cm5-dots{display:flex;justify-content:center;gap:5px;margin-bottom:6px}.cm5-dots i{width:6px;height:6px;border-radius:50%;background:#c9d4da}
+  .cm5-c{background:var(--card,#fff);border:1px solid var(--line);border-radius:16px;padding:14px 16px;box-shadow:0 1px 2px rgba(22,60,82,.05)}.cm5-c header{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin-bottom:8px}.cm5-c header b{font-size:15px}.cm5-c header small{font-size:12px;color:var(--muted);text-align:right}
+  .cm5-big b{display:block;font-size:28px;color:var(--ink,#16323f)}.cm5-big span{font-size:13px;color:var(--muted)}
+  .cm5-pg{position:relative;height:12px;border-radius:6px;background:color-mix(in srgb,var(--line) 70%,transparent);margin:10px 0 4px}.cm5-pg i{position:absolute;left:0;top:0;bottom:0;border-radius:6px;background:#1f5f7a}.cm5-pg u{position:absolute;top:-4px;bottom:-4px;width:2px;background:#f2a33a}
+  .cm5-pgl{display:flex;justify-content:space-between;font-size:11.5px;color:var(--muted)}
+  .cm5-kv{display:grid;grid-template-columns:repeat(3,1fr);gap:6px;margin-top:10px}.cm5-kv>div{background:color-mix(in srgb,var(--line) 35%,transparent);border-radius:10px;padding:7px 8px}.cm5-kv small{display:block;font-size:10.5px;color:var(--muted)}.cm5-kv b{font-size:14px}
+  .cm5-kv .up b{color:#17694a}.cm5-kv .dn b{color:#b0322a}.cm5-kv .ok b{color:#1f5f7a}
+  .cm5-ac{display:flex;align-items:center;gap:12px;margin:6px 0 10px}.cm5-ac b{font-size:34px}.cm5-ac span{font-size:13px;color:var(--muted);line-height:1.35}.cm5-ac.ok b{color:#17694a}.cm5-ac.warn b{color:#9a5b00}.cm5-ac.crit b{color:#b0322a}
+  .cm5-ls{list-style:none;margin:0;padding:0;display:flex;flex-direction:column;gap:8px}.cm5-ls li{display:grid;grid-template-columns:1fr auto;grid-template-areas:"t v" "s v";column-gap:10px}.cm5-ls li span{grid-area:t;font-weight:700;font-size:14px}.cm5-ls li small{grid-area:s;font-size:12px;color:var(--muted)}.cm5-ls li b{grid-area:v;align-self:center;font-size:15px}.cm5-ls b.up{color:#17694a}.cm5-ls b.dn{color:#b0322a}
+  .cm5-lis{background:var(--card,#fff);border:1px solid var(--line);border-radius:14px;margin:10px 0 2px;overflow:hidden}
+  .cm5-li{display:grid;grid-template-columns:1fr 70px auto;gap:10px;align-items:center;padding:10px 14px;font-size:13.5px;color:var(--muted)}.cm5-li+.cm5-li{border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent)}
+  .cm5-li b{color:var(--ink,#16323f)}.cm5-li>b{font-size:13px;white-space:nowrap}.cm5-li>b.up{color:#17694a}.cm5-li>b.dn{color:#b0322a}.cm5-li>b.ok{color:#1f5f7a}
+  .cm5-mb{position:relative;height:8px;border-radius:4px;background:color-mix(in srgb,var(--line) 70%,transparent)}.cm5-mb i{position:absolute;left:0;top:0;bottom:0;border-radius:4px;background:#1f5f7a}.cm5-mb u{position:absolute;top:-3px;bottom:-3px;width:2px;background:#f2a33a}
+  .cm5-leg{display:flex;align-items:center;gap:6px;font-size:12px;color:var(--muted);margin:8px 2px 0}.cm5-leg i{width:12px;height:6px;border-radius:3px;display:inline-block;margin-left:6px}.cm5-leg i.bm{background:#c9d4da}.cm5-leg i.al{background:#1f5f7a}
+  .cm5-h2{font-size:17px;margin:14px 0 8px;display:flex;align-items:baseline;gap:8px}.cm5-h2 small{font-size:12.5px;font-weight:500;color:var(--muted)}
+  .cm5 .cm3-ch{flex-wrap:nowrap;overflow-x:auto;scrollbar-width:none;margin:0 -16px 8px;padding:0 16px}
+  .cm5-rows{display:flex;flex-direction:column;background:var(--card,#fff);border:1px solid var(--line);border-radius:16px;overflow:hidden}
+  .cm5-row{font:inherit;text-align:left;background:none;border:0;border-top:1px solid color-mix(in srgb,var(--line) 70%,transparent);display:grid;grid-template-columns:minmax(0,1fr) auto 14px;grid-template-areas:"n v c" "b b c";gap:6px 10px;align-items:center;padding:12px 14px;cursor:pointer;min-height:64px;color:inherit}
+  .cm5-row:first-child{border-top:0}.cm5-row:active{background:color-mix(in srgb,var(--teal) 6%,transparent)}.cm5-row.aj{box-shadow:inset 4px 0 0 #f2a33a}
+  .cm5-rn{grid-area:n;min-width:0}.cm5-rn b{display:block;font-size:15px}.cm5-rn small{font-size:12px;color:var(--muted)}.cm5-rn em{color:#9a5b00;font-style:normal;font-weight:700}
+  .cm5-rb{grid-area:b;display:flex;flex-direction:column;gap:3px}.cm5-rb s{display:block;height:6px;border-radius:3px;text-decoration:none;min-width:2px}.cm5-rb s.bm{background:#c9d4da}.cm5-rb s.al{background:#1f5f7a}
+  .cm5-rv{grid-area:v;text-align:right}.cm5-rv b{display:block;font-size:16px}.cm5-rv small{font-size:12px;font-weight:700;color:var(--muted)}.cm5-rv small.up{color:#17694a}.cm5-rv small.dn{color:#b0322a}.cm5-rc{grid-area:c;color:var(--muted);font-size:20px}
+  .cm5-sh{position:fixed;inset:0;z-index:60;display:flex;flex-direction:column;justify-content:flex-end}.cm5-shb{position:absolute;inset:0;background:rgba(10,30,40,.45)}
+  .cm5-shc{position:relative;background:var(--surface,#f4f6f8);border-radius:20px 20px 0 0;max-height:88vh;display:flex;flex-direction:column;box-shadow:0 -10px 30px rgba(0,0,0,.2);animation:cm5up .2s ease-out}
+  @keyframes cm5up{from{transform:translateY(40px);opacity:.6}to{transform:none;opacity:1}}@media (prefers-reduced-motion:reduce){.cm5-shc{animation:none}}
+  .cm5-shh{display:grid;grid-template-columns:auto 1fr auto;align-items:center;gap:8px;padding:8px 14px 10px;border-bottom:1px solid var(--line);position:relative}.cm5-shh b{font-size:16px;text-align:center}.cm5-shh small{font-size:12px;color:var(--muted)}
+  .cm5-gr{position:absolute;top:6px;left:50%;width:40px;height:4px;margin-left:-20px;border-radius:2px;background:#c9d4da}.cm5-shx{font:inherit;font-weight:700;font-size:14px;background:none;border:0;color:var(--teal-strong,#1f5f99);padding:10px 4px;cursor:pointer}
+  .cm5-its{overflow-y:auto;padding:12px 14px calc(16px + env(safe-area-inset-bottom,0px));display:flex;flex-direction:column;gap:10px}
+  @media (max-width:899px){.cm5 .cm3-bf{position:fixed;left:0;right:0;bottom:calc(60px + env(safe-area-inset-bottom,0px));margin:0;border-radius:16px 16px 0 0;z-index:40}.cm5{padding-bottom:150px}}
+  @media (min-width:900px){
+    .cm5-vez{align-items:center}.cm5-hero{display:grid;grid-template-columns:auto 1fr;gap:10px 28px;align-items:center;padding:18px 22px}.cm5-cmp{margin:0;padding:0;overflow:visible;justify-content:flex-end;flex-wrap:wrap}.cm5-hero .cm2-sta{grid-column:1/-1;justify-content:flex-end}
+    .cm5-g{display:grid;grid-template-columns:repeat(auto-fit,minmax(260px,1fr));overflow:visible;margin:12px 0;padding:0}.cm5-g>.cm5-c{flex:none}.cm5-dots{display:none}
+    .cm5 .cm3-ch{margin:0 0 8px;padding:0}
+    .cm5-rows{display:grid;grid-template-columns:repeat(auto-fill,minmax(330px,1fr));gap:10px;background:none;border:0;border-radius:0;overflow:visible}.cm5-row{border:1px solid var(--line);border-radius:14px;background:var(--card,#fff)}.cm5-row:hover{border-color:#b9cfe4}
+    .cm5-sh{justify-content:center;align-items:flex-end;flex-direction:row}.cm5-shc{position:fixed;top:0;right:0;bottom:0;width:min(560px,92vw);max-height:none;border-radius:0;animation:cm5ld .2s ease-out}@keyframes cm5ld{from{transform:translateX(40px);opacity:.6}to{transform:none;opacity:1}}.cm5-gr{display:none}
+  }
   `; document.head.appendChild(css4);
   const css3=document.createElement('style'); css3.id='cm3-css'; css3.textContent=`
 .cm3{--cm3-prev:#c3cdd3}

@@ -1,0 +1,32 @@
+/* 02/12/2026 · TV Agendados com visual novo e itens por carga (toque no nº). Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!!c}); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), t=new Date().toISOString();
+ let a=new Date(); do{ a=new Date(a.getTime()+864e5); }while([0,6].includes(a.getDay())); const AM=ymd(a);
+ D['agendamentos/a1']={pedido:'600001',pedidos:['600001','600002','600003','600004','600005'],carga:'1111111',empresa:{cod:'1',nome:'COLAFIX'},cliente:'LOJA UM LTDA / LOJA DOIS LTDA / LOJA TRES LTDA',status:'agendado',aberto:true,data:AM,hora:'08:00',
+   itens:[{cod:'AC0001',desc:'ARGAMASSA CINZA AC1 EMB PAPEL 20 KG',un:'SC',qtd:120,pend:120}],hist:[]};
+ D['agendamentos/a2']={pedido:'700001',carga:'222222222',empresa:{cod:'9',nome:'FIXCOL'},cliente:'CLIENTE FOCCO',status:'agendado',aberto:true,data:AM,itens:[],hist:[]};
+ D['cargasfocco/gerenciar']={lido:t,em:t,cargas:{'222222222':{dia:AM,emp:'Empresa 9 - FIXCOL ARGAMASSAS',sit:'Fechada',fat:'Pendente',peds:[{n:'700001',cli:'CLIENTE FOCCO',it:[{c:'FX0009',d:'REJUNTE FX',um:'SC',q:40,at:0,sd:40,ca:0}]}]}}};
+ D['config/agendamentos']=Object.assign({},D['config/agendamentos']||{},{pp:{AC0001:48}});
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1600,height:900}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="agend"]'); await H.dorme(1200);
+ const tx=await p.evaluate(()=>document.querySelector('.bd-tvtab.ag2').innerText.replace(/\s+/g,' '));
+ ok('Tabela nova da TV Agendados', !!tx, tx.slice(0,200));
+ ok('Vários clientes: o 1º + "+2 clientes"', /LOJA UM LTDA ?\+2 clientes/.test(tx), tx);
+ ok('Pedidos: até 3 e "+2"', /600001 · 600002 · 600003 \+2/.test(tx), tx);
+ ok('Paletes embaixo do peso (120 sc / 48 = 2,5 pal.)', /2,5 pal\./.test(tx), tx);
+ ok('Faixa do dia com total de cargas', /2 cargas/.test(tx), tx);
+ ok("Empresa junto da carga", /1111111 ?Colafix/.test(tx)&&/222222222 ?Fixcol/.test(tx), tx);
+ await p.click('[data-act="bd-tvit"][data-v="ag:a1"]'); await H.dorme(800);
+ let pop=await p.evaluate(()=>{ const x=document.querySelector('.bd-tvit'); return x?x.innerText.replace(/\s+/g,' '):''; });
+ ok('Toque na carga abre os itens do agendamento', /1111111/.test(pop)&&/AC0001/.test(pop)&&/2 paletes fechados/i.test(pop.replace(/(\d+) paletes fechados/,'$1 paletes fechados'))||(/AC0001/.test(pop)&&/paletes fechados/.test(pop)), pop);
+ await p.click('.bd-tvitc'); await H.dorme(500); ok('Fecha', !(await p.$('.bd-tvit')));
+ await p.click('[data-act="bd-tvit"][data-v="ag:a2"]'); await H.dorme(800);
+ pop=await p.evaluate(()=>{ const x=document.querySelector('.bd-tvit'); return x?x.innerText.replace(/\s+/g,' '):''; });
+ ok('Agendamento sem itens mostra os itens da carga do Focco', /FX0009/.test(pop)&&/Carga do Focco/.test(pop), pop);
+ await p.click('.bd-tvitc'); await H.dorme(400);
+ await p.screenshot({path:'/tmp/tvagend2.png'});
+ ok('Sem erros no console', !er.length, er.join(' | ')); await B.browser.close();
+ const f=res.filter(r=>!r.ok).length; console.log('\n'+(res.length-f)+'/'+res.length+' passaram'); process.exit(f?1:0); })();

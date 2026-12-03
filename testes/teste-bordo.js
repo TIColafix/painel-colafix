@@ -64,11 +64,11 @@ const TOK='a1b2c3d4e5f60718293a4b5c6d7e8f90';
  /* ---------- escritório (faturamento/expedição) ---------- */
  const B=await H.abrir({viewport:{width:1440,height:950}}); const pb=B.page; pb.on('pageerror',e=>erros.push('escritorio: '+e.message));
  /* Fábio chegou há 90 minutos (para o alerta de demora do mix) */
- const docs=await srv(pa); docs['bordo/'+e2._id].cheg=new Date(Date.now()-90*60000).toISOString();
+ const docs=await srv(pa); docs['bordo/'+e2._id].cheg=new Date(Date.now()-90*60000).toISOString(); docs['bordo/'+e2._id].pernNao=true; /* 02/12: veio antes do dia → fica para o dia dele sozinho; aqui "Carregar hoje" */
  await H.preparar(pb,{users:d.users,docs}); await pb.goto(H.BASE); await H.entrar(pb,'juliana','fat123'); await H.dorme(2600);
  await pb.evaluate(()=>__T.go('bordo')); await H.dorme(1500);
  const tb=await pb.evaluate(()=>[...document.querySelectorAll('.bd-tab tbody tr')].map(r=>({c:r.className,t:r.innerText.replace(/\s+/g,' ')})));
- ok('Diário do escritório: 3 linhas na ordem, com agenda (Agendado / Antecipado · era 27/11 / Sem agenda) e o desistente', tb.length===3&&/Jorge Nunes/.test(tb[0].t)&&/Agendado/.test(tb[0].t)&&/Antecipado · era 27\/11/.test(tb[1].t)&&/Sem agenda/.test(tb[2].t)&&tb[2].c.includes('des')&&/Desistente/.test(tb[2].t)&&/Demora no pátio/.test(tb[2].t), JSON.stringify(tb).slice(0,400));
+ ok('Diário do escritório: 3 linhas na ordem, com agenda (Agendado / Antecipado · era 27/11 / Sem agenda) e o desistente', tb.length===3&&/Jorge Nunes/.test(tb[0].t)&&/Agendado/.test(tb[0].t)&&/Agendado para 27\/11 \(veio antes\)/.test(tb[1].t)&&/Sem agenda/.test(tb[2].t)&&tb[2].c.includes('des')&&/Desistente/.test(tb[2].t)&&/Demora no pátio/.test(tb[2].t), JSON.stringify(tb).slice(0,400));
  ok('Fábio passou do tempo do mix: linha marcada e célula vermelha com o tempo', tb[1].c.includes('atr')&&await pb.evaluate(()=>!!document.querySelector('.bd-tab tbody tr:nth-child(2) .bd-atr')), tb[1].c);
  await pb.evaluate(()=>__bordo.sinc()); await H.dorme(1200);
  s=await srv(pb); const nt=await pb.evaluate(()=>window.__bdNtfy);
@@ -166,7 +166,7 @@ const TOK='a1b2c3d4e5f60718293a4b5c6d7e8f90';
  const dTV=await srv(pb); dTV['bordo/'+e2._id].dem={motivo:'Aguardando liberação financeira',obs:'boleto em aberto'}; await H.preparar(pt,{users:d.users,docs:dTV}); await pt.goto(H.BASE); await H.entrar(pt,'tvexp','tv1234'); await H.dorme(3000);
  const tv=await pt.evaluate(()=>({v:__T.S().view,on:document.body.classList.contains('bd-tvon'),abas:[...document.querySelectorAll('.bd-tvt button')].map(b=>b.textContent+':'+b.getAttribute('aria-pressed')),rows:[...document.querySelectorAll('.bd-tvtab tbody tr')].map(r=>r.className+'='+r.innerText.replace(/\s+/g,' ')),side:!!(document.querySelector('.side')&&document.querySelector('.side').offsetParent)}));
  ok('Login da TV entra direto na TV em tela inteira, aba Diário de bordo', tv.v==='bordotv'&&tv.on&&!tv.side&&tv.abas[0]==='Diário de bordo:true', JSON.stringify(tv).slice(0,200));
- ok('Diário na TV: finalizado verde, antecipado, desistente com motivo', tv.rows.some(r=>/^fim=/.test(r)&&/Jorge Nunes/.test(r))&&tv.rows.some(r=>/Antec\. · 27\/11/.test(r))&&tv.rows.some(r=>/^des=/.test(r)&&/Desist\. · Demora no pátio/.test(r)), JSON.stringify(tv.rows).slice(0,400));
+ ok('Diário na TV: finalizado verde, antecipado, desistente com motivo', tv.rows.some(r=>/^fim=/.test(r)&&/Jorge Nunes/.test(r))&&tv.rows.some(r=>/Agendado 27\/11/.test(r))&&tv.rows.some(r=>/^des=/.test(r)&&/Desist\. · Demora no pátio/.test(r)), JSON.stringify(tv.rows).slice(0,400));
  ok('TV sem texto cortado: toda célula cabe (letra menor ou 2 linhas)', await pt.evaluate(()=>[...document.querySelectorAll('.bd-tvtab th,.bd-tvtab td')].filter(c=>c.offsetParent).every(c=>c.scrollWidth<=c.clientWidth+1)));
  ok('Diário na TV: coluna Motivo da demora com o motivo e a observação', await pt.evaluate(()=>[...document.querySelectorAll('.bd-tvtab thead th')].some(t=>/Motivo da demora/.test(t.textContent))&&[...document.querySelectorAll('.bd-tvtab tbody tr')].some(r=>/Fábio Souza/.test(r.innerText)&&/Aguardando liberação financeira · boleto em aberto/.test(r.innerText))));
  await shot(pt,'tv-diario');

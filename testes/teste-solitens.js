@@ -1,0 +1,28 @@
+/* 02/12/2026 · Solicitações: resumo da carga no cartão e "Ver itens". Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!!c}); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), D2=ymd(new Date(Date.now()+2*864e5)), t=new Date().toISOString();
+ D['agendamentos/a1']={pedido:'600001',carga:'1111111',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLIENTE COM NOME BEM COMPRIDO MATERIAIS DE CONSTRUCAO LTDA',status:'agendado',aberto:true,data:D2,itens:[{cod:'AC0001',desc:'ARGAMASSA AC1',un:'SC',qtd:96,pend:96}],hist:[]};
+ D['cargasfocco/gerenciar']={lido:t,em:t,cargas:{'312202302':{dia:D2,emp:'Empresa 9 - FIXCOL ARGAMASSAS',sit:'Fechada',fat:'Pendente',peds:[{n:'700001',cli:'TIJOLITO',it:[{c:'FX0009',d:'REJUNTE',um:'SC',q:40,at:0,sd:40,ca:0}]}]}}};
+ D['config/agendamentos']=Object.assign({},D['config/agendamentos']||{},{pp:{AC0001:48}});
+ D['config/bordo']={reps:[{id:'r1',nome:'Tuio Reresentações Comercial LTDA',tok:'tok-teste-0000000000001',ativo:true}]};
+ const sol=(id,ped,cli,st)=>D['bordosol/'+id]={peds:[ped],cli,repId:'r1',repNome:'Tuio Reresentações Comercial LTDA',st,aberto:true,origem:'painel',recebido:t,prazoConf:HJ+'T23:00:00',prazoCarr:D2,quer:{dia:D2},hist:[]};
+ sol('s1','600001','CLIENTE COM NOME BEM COMPRIDO MATERIAIS DE CONSTRUCAO LTDA','recebido'); sol('s2','700001','TIJOLITO','recebido'); sol('s3','800001','SEM CARGA','recebido');
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1600,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('agsol')); await H.dorme(1500);
+ const c=id=>p.evaluate(i=>{ const x=document.querySelector('#bd-cd-'+i+' .bd-cdcg'); return x?x.innerText.replace(/\s+/g,' '):''; },id);
+ let c1=await c('s1'); ok('Cartão com agendamento: carga, empresa, itens, peso e paletes', /Carga 1111111/.test(c1)&&/Colafix/.test(c1)&&/1 item/.test(c1)&&/2 pal\./.test(c1)&&/Ver itens/.test(c1), c1);
+ let c2=await c('s2'); ok('Cartão só com a carga do Focco: carga Fixcol "do Focco"', /Carga 312202302/.test(c2)&&/Fixcol/.test(c2)&&/do Focco/.test(c2), c2);
+ ok('Sem carga: sem o resumo', !(await c('s3')));
+ const ov=await p.evaluate(()=>{ const h=document.querySelector('#bd-cd-s1 .bd-cdh'), a=document.querySelector('#bd-cd-s1'); return h.scrollWidth<=a.clientWidth+1; }); ok('Nome comprido não passa da borda', ov);
+ await p.click('#bd-cd-s1 [data-act="bd-solit"]'); await H.dorme(700);
+ let pop=await p.evaluate(()=>{ const x=document.querySelector('.bd-tvit'); return x?x.innerText.replace(/\s+/g,' '):''; });
+ ok('Ver itens abre a janela com os itens e os paletes', /1111111/.test(pop)&&/AC0001/.test(pop)&&/2 paletes fechados/.test(pop), pop);
+ await p.click('.bd-tvitc'); await H.dorme(400); ok('Fecha', !(await p.$('.bd-tvit')));
+ await p.click('#bd-cd-s2 [data-act="bd-solit"]'); await H.dorme(700);
+ pop=await p.evaluate(()=>{ const x=document.querySelector('.bd-tvit'); return x?x.innerText.replace(/\s+/g,' '):''; }); ok('Carga do Focco também abre', /FX0009/.test(pop), pop);
+ await p.screenshot({path:'/tmp/solit-pop.png'}); await p.click('.bd-tvitc'); await H.dorme(400); await p.screenshot({path:'/tmp/solit.png'});
+ ok('Sem erros no console', !er.length, er.join(' | ')); await B.browser.close();
+ const f=res.filter(r=>!r.ok).length; console.log('\n'+(res.length-f)+'/'+res.length+' passaram'); process.exit(f?1:0); })();

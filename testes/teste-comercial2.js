@@ -39,12 +39,12 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); c
   const S1=JSON.parse(await p.evaluate(()=>localStorage.getItem('__srv'))); d.docs=S1.docs; 
   await H.preparar(p2,d); await p2.goto(H.BASE); await H.entrar(p2,'gil','gil123'); await H.dorme(3000);
   await p2.evaluate(()=>__T.go('comprev')); await H.dorme(2500);
-  const stg=await p2.evaluate(()=>(document.querySelector('.cm2-st')||{}).innerText||'');
+  const stg=await p2.evaluate(()=>[...document.querySelectorAll('.cm2-st, .cm5-vez, .cm5-hero, .cm3-bf')].map(x=>x.innerText).join(' ')); /* 02/12 noite: o gestor tem o painel próprio (.cm5-hero) e a barra Aprovar/Devolver */
   ok('Gestor vê "Esperando aprovação" com Aprovar e Devolver', /Esperando aprova/.test(stg)&&/Aprovar/.test(stg)&&/Devolver/.test(stg), stg.replace(/\s+/g,' '));
   await p2.click('[data-act=cm2-apr]'); await H.dorme(1500);
   const S2=JSON.parse(await p2.evaluate(()=>localStorage.getItem('__srv'))).docs, pv2=S2['comercial/prev-'+cp]||{};
   ok('Gestor aprova', pv2.st==='aprovada'&&/Gil/.test((pv2.aprovada||{}).por||''), pv2.st);
-  const lanc=await p2.evaluate(()=>(document.querySelector('.cm2-st')||{}).innerText||'');
+  const lanc=await p2.evaluate(()=>[...document.querySelectorAll('.cm2-st, .cm5-vez, .cm5-hero')].map(x=>x.innerText).join(' '));
   ok('Aprovada mostra "lançar no Focco"', /Aprovada · lançar no Focco/.test(lanc), lanc.replace(/\s+/g,' '));
   const md=await p2.evaluate(()=>{ const f=window.__comercial.mesDe; return [f('jan/25'),f('01/2025'),f('2025-01'),f('janeiro de 2025'),f(45658)].join(','); });
   ok('Lê os meses da planilha em vários formatos', md==='2025-01,2025-01,2025-01,2025-01,2025-01', md);

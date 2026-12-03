@@ -1,0 +1,27 @@
+/* 03/12/2026 · TV do diário: só o 1º cliente com "+N" que abre a lista, e coluna Entrada (hora do "Entrou" da portaria). Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), ag=Date.now(), iso=m=>new Date(ag-m*60000).toISOString();
+ D['bordo/c1']={dia:HJ,ord:1,placa:'AAA1A11',mot:'MOTORISTA UM',cli:'LOJA ALFA LTDA / CASA BETA ME / DEPOSITO GAMA / OBRA DELTA',peds:[],cheg:iso(120),entrou:{em:iso(60),por:'x'},et:{},agKind:'sem',veic:'truck',tipo:'carrega'};
+ D['bordo/c2']={dia:HJ,ord:2,placa:'BBB2B22',mot:'MOTORISTA DOIS',cli:'SO UM CLIENTE',peds:[],cheg:iso(90),cham:{em:iso(10),por:'x'},et:{},agKind:'sem',veic:'truck',tipo:'carrega'};
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1920,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]').catch(()=>{}); await H.dorme(800);
+ const cab=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvtab thead th')].map(t=>t.innerText.trim()));
+ ok('Coluna Entrada depois da Chegada', cab.indexOf('Entrada')===cab.indexOf('Chegada')+1, cab.join('|'));
+ const lin=n=>p.evaluate(n=>{ const r=[...document.querySelectorAll('.bd-tvtab tbody tr')].find(t=>t.innerText.includes(n)); if(!r) return null; const th=[...document.querySelectorAll('.bd-tvtab thead th')].map(t=>t.innerText.trim()); const c=[...r.children]; return {cli:c[th.indexOf('Cliente')].innerText.replace(/\s+/g,' '), ent:c[th.indexOf('Entrada')].innerText.replace(/\s+/g,' '), h:r.offsetHeight}; },n);
+ const l1=await lin('MOTORISTA UM'), l2=await lin('MOTORISTA DOIS');
+ const hm=new Date(ag-60*60000); const H1=String(hm.getHours()).padStart(2,'0')+':'+String(hm.getMinutes()).padStart(2,'0');
+ ok('Só o primeiro cliente e "+3"', /^LOJA ALFA/.test(l1.cli)&&/\+3/.test(l1.cli)&&!/CASA BETA/.test(l1.cli), JSON.stringify(l1));
+ ok('Entrada mostra a hora do "Entrou"', l1.ent===H1, l1.ent+' esperado '+H1);
+ ok('Chamado e ainda não entrou: "chamado HH:MM"', /chamado \d\d:\d\d/.test(l2.ent)&&!/\+/.test(l2.cli), JSON.stringify(l2));
+ ok('Linha com 4 clientes não fica alta', l1.h<l2.h*1.6, l1.h+' × '+l2.h);
+ await p.click('.bd-clm'); await H.dorme(600);
+ const pop=await p.evaluate(()=>{ const x=document.querySelector('.bd-tvcl'); return x?[...x.querySelectorAll('li')].map(l=>l.innerText):null; });
+ ok('Tocar no +3 abre a lista dos 4 clientes', pop&&pop.length===4&&pop[3]==='OBRA DELTA', JSON.stringify(pop));
+ if(process.env.SHOT) await p.screenshot({path:'/tmp/tvcli.png'});
+ await p.click('.bd-tvitc'); await H.dorme(500);
+ ok('Fecha', !(await p.$('.bd-tvcl')));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

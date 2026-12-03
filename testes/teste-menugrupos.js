@@ -25,7 +25,7 @@ const SP=process.env.SHOTS||'/tmp';
  await B.browser.close();
  /* RH */
  B=await H.abrir({viewport:{width:1440,height:900}}); p=B.page; p.on('pageerror',e=>erros.push(e.message)); await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'ju','ju1234'); await H.dorme(4500);
- n=await top(); ok('RH: 9 itens (menu de 30/10 + Minha agenda + Pagamento dos PJ fixo)', JSON.stringify(n)===JSON.stringify(['Início','Minha agenda','Pessoas','Ausências','Prazos','Documentos','Relatórios','Pagamento dos PJ','Cadastros']), JSON.stringify(n));
+ n=await top(); ok('RH: 10 itens (menu de 30/10 + Minha agenda + Pagamento dos PJ fixo + Privacidade (LGPD) de 02/12)', JSON.stringify(n)===JSON.stringify(['Início','Minha agenda','Pessoas','Ausências','Prazos','Documentos','Relatórios','Pagamento dos PJ','Cadastros','Privacidade (LGPD)']), JSON.stringify(n));
  await p.click('#navlist .gxg-gr:has-text("Pessoas")'); await H.dorme(1000);
  s=await p.evaluate(()=>({v:__T.S().view,sub:[...document.querySelectorAll('#navlist .gxg-si')].map(b=>b.innerText.trim()),tabs:[...document.querySelectorAll('#view .gxg-tabs .gxg-tb')].map(b=>b.innerText.trim())}));
  ok('Pessoas: Funcionários · Admissões e vagas · Quem está hoje · Uniformes na lateral (02/11: sem Terceirizados; no computador a barra de abas de cima fica escondida)', s.v==='rhfunc'&&s.sub.join('|')==='Funcionários|Admissões e vagas|Quem está hoje|Uniformes'&&await p.evaluate(()=>{ const t=document.querySelector('#view .gxg-tabs'); return !t||getComputedStyle(t).display==='none'; }), JSON.stringify(s));

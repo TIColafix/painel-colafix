@@ -62,7 +62,7 @@ function nfLer(){ try{ return JSON.parse(smLer(NF_KEY)||'[]')||[]; }catch(e){ re
 function nfAplica(){ const nl=document.getElementById('navlist'); if(!nl) return; const fe=new Set(nfLer());
   nl.querySelectorAll('.navbtn[data-mod]').forEach(b=>{ const sub=b.nextElementSibling; if(!sub||!sub.classList.contains('gxg-sub')) return; const id=b.dataset.mod, f=fe.has(id);
     let t=b.querySelector('.nf-tg'); if(!t){ t=document.createElement('span'); t.className='nf-tg'; t.setAttribute('role','button'); t.tabIndex=0; t.dataset.navtog=id; b.appendChild(t); }
-    t.textContent=f?'▸':'▾'; t.setAttribute('aria-expanded',String(!f)); t.setAttribute('aria-label',(f?'Abrir':'Recolher')+' as telas de '+(b.textContent||'').replace(/[▸▾]/g,'').trim()); t.title=f?'Abrir as telas deste módulo':'Recolher as telas deste módulo';
+    t.textContent=''; t.dataset.f=f?'1':''; t.setAttribute('aria-expanded',String(!f)); t.setAttribute('aria-label',(f?'Abrir':'Recolher')+' as telas de '+(b.textContent||'').trim()); t.title=f?'Abrir as telas deste módulo':'Recolher as telas deste módulo';
     if(sub.hidden!==f) sub.hidden=f; b.classList.toggle('nf-fech',f); }); }
 function nfToca(id){ const fe=new Set(nfLer()); if(fe.has(id)) fe.delete(id); else fe.add(id); smGrava(NF_KEY,fe.size?JSON.stringify([...fe]):null); nfAplica(); }
 document.addEventListener('click',ev=>{ const t=ev.target.closest&&ev.target.closest('[data-navtog]'); if(!t) return; ev.preventDefault(); ev.stopPropagation(); nfToca(t.dataset.navtog); },true);
@@ -70,7 +70,43 @@ document.addEventListener('keydown',ev=>{ const t=ev.target.closest&&ev.target.c
 (function(){ const nl=document.getElementById('navlist'); if(!nl) return; let ag=0; new MutationObserver(()=>{ if(ag) return; ag=1; requestAnimationFrame(()=>{ ag=0; nfAplica(); }); }).observe(nl,{childList:true,subtree:true}); nfAplica(); })();
 document.head.insertAdjacentHTML('beforeend',`<style id="nf-css">
 .side .navbtn[data-mod]{position:relative}
+.nf-tg::before{content:'▾'}.nf-tg[data-f='1']::before{content:'▸'}
 .nf-tg{margin-left:auto;display:inline-flex;align-items:center;justify-content:center;width:26px;height:26px;border-radius:7px;font-size:13px;color:rgba(255,255,255,.7);flex-shrink:0;cursor:pointer}
 .nf-tg:hover,.nf-tg:focus-visible{background:rgba(255,255,255,.12);color:#fff;outline:none}
 @media (min-width:901px){ body.side-min .nf-tg{display:none} }
+</style>`);
+/* 02/12/2026 ("essa parte de cima de todos os módulos é muito básica e ocupa muito espaço… pode já ajustar todos"): topo das telas
+   mais enxuto, em todos os módulos, sem mexer em cada um:
+   - a etiqueta em maiúsculas em cima do título some quando só repete o caminho (a barra de cima já diz "Módulo / Tela");
+     quando traz algo a mais (data, setor), fica pequena ao lado do título;
+   - a frase de ajuda fixa (.sub sem números) vira um ⓘ ao lado do título (passar o mouse ou tocar mostra o texto);
+   - título menor numa linha só, ações alinhadas à direita, campos e botões do topo com a mesma altura.
+   Prefixo `tp-`. */
+function tpoNorm(t){ return String(t||'').toLowerCase().normalize('NFD').replace(/[̀-ͯ]/g,'').replace(/[^a-z0-9 ]+/g,' ').replace(/\s+/g,' ').trim(); }
+function tpoAplica(){ const V=document.getElementById('view'); if(!V||document.body.classList.contains('tv')) return; const cr=tpoNorm((document.getElementById('crumb')||{}).textContent||'');
+  V.querySelectorAll('.head:not([data-tp])').forEach(hd=>{ hd.dataset.tp='1'; const h1=hd.querySelector('h1'); if(!h1) return; hd.classList.add('tp-on');
+    const eb=hd.querySelector('.eyebrow'); if(eb&&!eb.dataset.tpk){ const t=tpoNorm(eb.textContent), ws=t.split(' ').filter(Boolean), rep=!t||ws.every(w=>cr.includes(w)||tpoNorm(h1.textContent).includes(w));
+      if(rep) eb.classList.add('tp-x'); else { const tit=(eb.textContent||'').trim(); const s=document.createElement('span'); s.className='tp-ctx'; s.textContent=tit.charAt(0)+tit.slice(1).toLowerCase(); eb.classList.add('tp-x'); h1.after(s); } }
+    const sub=[...hd.querySelectorAll(':scope > div > .sub, :scope > div > p.sub, :scope > .sub')][0];
+    if(sub&&!sub.children.length){ const tx=(sub.textContent||'').trim(); if(tx.length>=25&&!/\d/.test(tx)){ sub.classList.add('tp-x'); const b=document.createElement('button'); b.type='button'; b.className='tp-i'; b.textContent='i'; b.title=tx; b.setAttribute('aria-label','Ajuda: '+tx); b.dataset.tpTip=tx; h1.appendChild(b); } }
+  }); }
+document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('.tp-i'); document.querySelectorAll('.tp-pop').forEach(p=>{ if(!b||p.dataset.de!==b.dataset.tpTip) p.remove(); }); if(!b) return;
+  ev.preventDefault(); ev.stopPropagation(); if(document.querySelector('.tp-pop')) { document.querySelector('.tp-pop').remove(); return; }
+  const p=document.createElement('div'); p.className='tp-pop'; p.setAttribute('role','tooltip'); p.dataset.de=b.dataset.tpTip; p.textContent=b.dataset.tpTip; document.body.appendChild(p);
+  const r=b.getBoundingClientRect(); p.style.left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left-10))+'px'; p.style.top=(r.bottom+8+scrollY)+'px'; },true);
+(function(){ const V=document.getElementById('view'); if(!V) return; let ag=0; new MutationObserver(()=>{ if(ag) return; ag=1; requestAnimationFrame(()=>{ ag=0; try{ tpoAplica(); }catch(e){} }); }).observe(V,{childList:true,subtree:true}); tpoAplica(); })();
+document.head.insertAdjacentHTML('beforeend',`<style id="tp-css">
+body:not(.tv) #view .head.tp-on{align-items:center;gap:8px 14px;margin-bottom:14px;padding-right:0}
+body:not(.tv) #view .head.tp-on .tp-x{display:none!important}
+body:not(.tv) #view .head.tp-on h1{font-size:23px!important;line-height:30px!important;margin:0!important;display:inline-flex;align-items:center;gap:8px;flex-wrap:wrap}
+body:not(.tv) #view .head.tp-on .tp-ctx{display:inline-block;margin-left:10px;font-size:13px;font-weight:600;color:var(--muted);vertical-align:middle}
+body:not(.tv) #view .head.tp-on .sub,body:not(.tv) #view .head.tp-on>div>p{font-size:13.5px;margin-top:2px}
+body:not(.tv) #view .head.tp-on>div:first-child{display:flex;flex-direction:column;justify-content:center;min-width:0}
+body:not(.tv) #view .head.tp-on>div:first-child:has(> .tp-ctx){flex-direction:row;flex-wrap:wrap;align-items:center}
+body:not(.tv) #view .head.tp-on>div:not(:first-child),body:not(.tv) #view .head.tp-on>.ag-acts{display:flex;flex-wrap:wrap;gap:8px;align-items:center;justify-content:flex-end}
+body:not(.tv) #view .head.tp-on :is(select.txt,input.txt,.btn,button.ag-bt,.ag-fdb,.ag-esel,.ag-fs){min-height:38px!important;height:38px;padding-top:0!important;padding-bottom:0!important;font-size:14px!important;border-radius:10px;box-sizing:border-box}
+body:not(.tv) #view .head.tp-on :is(.btn,button.ag-bt,.ag-fdb){display:inline-flex;align-items:center;white-space:nowrap}
+.tp-i{font:inherit;font-size:12px!important;font-weight:800;font-style:italic;font-family:Georgia,serif;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);background:none;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1;flex:none}
+.tp-i:hover,.tp-i:focus-visible{border-color:var(--teal-strong,#1f5f99);color:var(--teal-strong,#1f5f99);outline:none}
+.tp-pop{position:absolute;z-index:9999;max-width:min(420px,92vw);background:#16323f;color:#fff;font-size:13.5px;line-height:1.4;padding:9px 12px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 </style>`);

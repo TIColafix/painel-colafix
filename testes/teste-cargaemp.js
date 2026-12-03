@@ -33,7 +33,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.click('[data-act="bd-cg"][data-v="b2"]'); await H.dorme(2500);
  ok('Atalho abre o agendamento da carga', await p.evaluate(()=>!!document.getElementById('ag-diario')&&window.__agend.ed&&window.__agend.ed.id==='p600009'), await p.evaluate(()=>[!!document.getElementById('ag-diario'),JSON.stringify((window.__agend.ed||{}).id),document.querySelectorAll('dialog,.pc-jan,.jan').length].join(' ')));
  await p.evaluate(()=>{ try{ window.__agend.jan&&window.__agend.jan.fechar(); }catch(e){} }); await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1500);
- ok('TV do diário tem a coluna Carga', await p.evaluate(()=>/Carga/.test(document.querySelector('.bd-tvtab thead').innerText)&&!!document.querySelector('[data-act="bd-tvit"][data-v="b2"]')&&/0212202699/.test(document.querySelector('[data-act="bd-tvit"][data-v="b2"]').textContent)));
+ ok('TV do diário tem a coluna Carga', await p.evaluate(()=>/Carga/.test(document.querySelector('.bd-tvtab thead').innerText)&&!!document.querySelector('[data-act="bd-tvit"][data-v="b2"]')&&/^0?212202699$/.test(document.querySelector('[data-act="bd-tvit"][data-v="b2"]').textContent)));
  ok('Coluna Carga mostra a empresa', await p.evaluate(()=>{ const td=document.querySelector('[data-act="bd-tvit"][data-v="b1"]').parentElement; return /Fixcol/.test(td.innerText); }));
  await p.click('.bd-tvtab [data-act="bd-et"][data-v="b2|mix"]'); await H.dorme(800);
  ok('Faturamento marca a etapa tocando na TV', await p.evaluate(()=>!!JSON.parse(localStorage.getItem('__srv')).docs['bordo/b2'].et.mix));

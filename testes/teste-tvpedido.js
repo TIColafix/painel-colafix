@@ -11,10 +11,12 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await H.preparar(p,JSON.parse(JSON.stringify(d))); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(800);
  const cel=n=>p.evaluate(n=>{ const r=[...document.querySelectorAll('.bd-tvb .bd-tvtab tbody tr')].find(t=>t.innerText.includes(n)); return r?r.querySelector('td.cg').innerText.replace(/\s+/g,' ').trim():null; },n);
- ok('Sem pedido: "+ pedido"; com pedido sem carga: mostra o pedido (+1)', (await cel('JOSE'))==='+ pedido'&&(await cel('JEAN'))==='555111 +1 pedidos', (await cel('JOSE'))+' | '+(await cel('JEAN')));
+ ok('Sem pedido: "+ pedido"; pedido sem carga no Focco: "sem carga" (não mostra o nº do pedido)', (await cel('JOSE'))==='+ pedido'&&(await cel('JEAN'))==='sem carga', (await cel('JOSE'))+' | '+(await cel('JEAN')));
  await p.click('tr:has-text("JOSE") .bd-tvadd'); await H.dorme(600);
  ok('Abre "Corrigir registro" com o cursor nos pedidos', await p.evaluate(()=>!!document.querySelector('.bd-ov[aria-label="Corrigir registro"]')&&document.activeElement&&document.activeElement.id==='bd-f-ped'));
- await p.keyboard.type('312202399 '); await H.dorme(500); await p.click('[data-act="bd-f-ok"]'); await H.dorme(1200);
+ await p.keyboard.type('170900 '); await H.dorme(800);
+ const inf=await p.evaluate(()=>(document.querySelector('.bd-ov .bd-info')||{}).innerText||'');
+ ok('Digitando só o PEDIDO, avisa a carga puxada do Focco', /Carga 0?312202399 \(Fixcol\) puxada pelo pedido/.test(inf), inf); await p.click('[data-act="bd-f-ok"]'); await H.dorme(1200);
  const sv=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordo/s1']);
  ok('Salva o pedido da carga no registro', (sv.peds||[]).includes('170900'), JSON.stringify(sv.peds));
  ok('Fecha a janela e a TV mostra a carga', !(await p.$('.bd-ov'))&&/312202399|0312202399/.test(await cel('JOSE')), await cel('JOSE'));

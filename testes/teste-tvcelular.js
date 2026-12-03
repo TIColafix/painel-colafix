@@ -1,0 +1,26 @@
+/* 03/12/2026 · TV do diário no celular (login do faturamento, ex.: Marcelo): cartões, sem rolar para o lado, marca etapa e motivo tocando. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), ag=Date.now(), iso=m=>new Date(ag-m*60000).toISOString();
+ D['config/bordo']={reps:[],lim:{mix:60,fat:30,carr:60,fim:30}};
+ D['bordo/c1']={dia:HJ,ord:1,placa:'AAA1A11',mot:'VANDERLEI PEDROSO DE LIMA',cli:'REVEST ARGAMASSAS / LOJA DOIS / LOJA TRES',peds:[],cheg:iso(200),et:{},agKind:'agendado',agData:HJ,veic:'truck',tipo:'carrega'};
+ D['bordo/c2']={dia:HJ,ord:2,placa:'BBB2B22',mot:'ANDRE',cli:'VG',peds:[],cheg:iso(100),et:{mix:iso(50),fat:iso(50),carr:iso(40),fim:iso(39)},agKind:'sem',veic:'hr',tipo:'pit'};
+ d.users['marcelo@painel-colafix.app']={uid:'uMA',pass:'mar123',nome:'Marcelo'}; D['perfis/uMA']={nome:'Marcelo',usuario:'marcelo'}; D['acessos/uMA']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:390,height:844},isMobile:true,hasTouch:true}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'marcelo','mar123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]').catch(()=>{}); await H.dorme(800);
+ const n=await p.evaluate(()=>({cards:document.querySelectorAll('.bd-mc').length,tab:!!document.querySelector('.bd-tvb .bd-tvtab'),hs:document.documentElement.scrollWidth>innerWidth+1}));
+ ok('No celular: um cartão por caminhão, sem tabela e sem rolar para o lado', n.cards===2&&!n.tab&&!n.hs, JSON.stringify(n));
+ const c1=await p.evaluate(()=>document.querySelector('.bd-mc').innerText.replace(/\s+/g,' '));
+ ok('Cartão com nº, motorista inteiro, placa, cliente +2, situação e agenda', /VANDERLEI PEDROSO DE LIMA/.test(c1)&&/AAA1A11/.test(c1)&&/\+2/.test(c1)&&/Mix ·/.test(c1)&&/Agendado p\/ hoje/.test(c1), c1);
+ await p.click('.bd-mc:first-child .mce .bd-tvet'); await H.dorme(900);
+ const et=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordo/c1'].et);
+ ok('Tocar no Mix marca a etapa', !!et.mix, JSON.stringify(et));
+ await p.click('.bd-mc:first-child .bd-tvdm'); await H.dorme(600); await p.click('.bd-ov [data-act="bd-demm"]'); await H.dorme(300); await p.click('.bd-ov [data-act="bd-demok"]'); await H.dorme(900);
+ ok('Coloca o motivo da demora pelo cartão', !!(await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordo/c1'].dem)));
+ const tr0=await p.evaluate(()=>window.__T&&__T.S().view); await H.dorme(1500);
+ ok('Não fica trocando de aba sozinha no celular', await p.evaluate(()=>!!document.querySelector('.bd-mc')));
+ await p.setViewportSize({width:1600,height:900}); await H.dorme(900);
+ ok('Na tela grande volta a tabela', await p.evaluate(()=>!!document.querySelector('.bd-tvb .bd-tvtab')&&!document.querySelector('.bd-mc')));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

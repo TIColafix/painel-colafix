@@ -11,6 +11,12 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  D['bordosol/s4']={peds:['170384'],cli:'DAISA',repId:'',repNome:'Mateus',origem:'painel',recebido:HJ+'T11:49:00.000Z',st:'liberado',aberto:true,lib:{dia:HJ,hora:'',agId:'g4',em:HJ+'T11:55:00.000Z',por:'x'},hist:[]};
  D['agendamentos/g4']={pedido:'170384',carga:'312202306',cliente:'DAISA',status:'agendado',aberto:true,data:HJ,criadoEm:HJ+'T11:55:00.000Z',hist:[],itens:[]};
  D['bordo/e4']={dia:HJ,ord:4,placa:'AAH7453',mot:'RODRIGO',cli:'DAISA',peds:[],cheg:iso(20),et:{},agKind:'sem',veic:'toco',tipo:'pit'};
+ const d7=new Date(hj); d7.setDate(d7.getDate()+4); const D7=ymd(d7);
+ D['bordosol/s5a']={peds:[],cli:'JAQUELINE NUNES',repNome:'Colafix',recebido:D7+'T10:00:00.000Z',st:'cancelado',aberto:false,lib:{dia:HJ,agId:'',em:HJ+'T10:10:00.000Z'},hist:[]};
+ D['bordosol/s5b']={peds:[],cli:'JAQUELINE NUNES',repNome:'Colafix',recebido:HJ+'T10:20:00.000Z',st:'liberado',aberto:true,lib:{dia:HJ,agId:'',em:HJ+'T10:25:00.000Z'},hist:[]};
+ D['bordo/e5']={dia:HJ,ord:5,placa:'IGM3I72',mot:'GERALDO',cli:'JAQUELINE NUNES',peds:[],cheg:iso(150),et:{},agKind:'agendado',agData:HJ,solEm:D7+'T10:00:00.000Z',agEm:HJ+'T10:10:00.000Z',veic:'truck',tipo:'carrega'};
+ D['bordo/e6']={dia:HJ,ord:6,placa:'DDD4D44',mot:'SO CANCELADA',cli:'CLIENTE X',peds:[],cheg:iso(140),et:{},agKind:'agendado',agData:HJ,solEm:HJ+'T09:00:00.000Z',agAuto:'s6',veic:'truck',tipo:'carrega'};
+ D['bordosol/s6']={peds:[],cli:'CLIENTE X',recebido:HJ+'T09:00:00.000Z',st:'cancelado',aberto:false,lib:{dia:HJ,agId:'',em:HJ+'T09:05:00.000Z'},hist:[]};
  d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
  const B=await H.abrir({viewport:{width:1920,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
@@ -23,6 +29,9 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Chegou sem pedido mas a solicitação (DAISA) foi liberada para hoje: "✓ Agendado p/ hoje sol. dd/mm" (sem o ag.)', a4==='✓ Agendado p/ hoje sol. '+br(HJ), a4);
  await H.dorme(4000); const sv=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordo/e4']);
  ok('Grava no registro a agenda certa (agendado, agData, solicitação e agendamento)', sv.agKind==='agendado'&&sv.agData===sv.dia&&sv.solEm&&sv.agEm&&(sv.agIds||[]).includes('g4'), JSON.stringify({k:sv.agKind,d:sv.agData,s:sv.solEm,a:sv.agEm,ids:sv.agIds}));
+ const a5=await ag_('GERALDO'); ok('Solicitação errada (07/12) cancelada e refeita: mostra a nova', a5==='✓ Agendado p/ hoje sol. '+br(HJ), a5);
+ const s5=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs); ok('Corrige o registro gravado com a errada', s5['bordo/e5'].solEm.startsWith(HJ)&&s5['bordo/e5'].agAuto==='s5b', JSON.stringify({s:s5['bordo/e5'].solEm,a:s5['bordo/e5'].agAuto}));
+ ok('Só tinha a cancelada: volta para "Sem agenda"', s5['bordo/e6'].agKind==='sem'&&!s5['bordo/e6'].solEm&&(await ag_('SO CANCELADA'))==='Sem agenda', JSON.stringify({k:s5['bordo/e6'].agKind,t:await ag_('SO CANCELADA')}));
  ok('Sem agenda não mostra data', a3==='Sem agenda', a3);
  await p.evaluate(()=>__T.go('bordo')); await H.dorme(1200);
  const pg=await p.evaluate(()=>{ const r=[...document.querySelectorAll('.bd-tab tbody tr')].find(t=>t.innerText.includes('NO DIA')); return r?r.innerText.replace(/\s+/g,' '):''; });

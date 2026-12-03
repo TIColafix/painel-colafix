@@ -17,10 +17,10 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(800);
  const ag_=n=>p.evaluate(n=>{ const r=[...document.querySelectorAll('.bd-tvb .bd-tvtab tbody tr')].find(t=>t.innerText.includes(n)); return r?r.querySelector('td.ag2l').innerText.replace(/\s+/g,' ').trim():null; },n);
  const a1=await ag_('NO DIA'), a2=await ag_('VEIO ANTES'), a3=await ag_('SEM AGENDA');
- ok('No dia: "✓ Agendado p/ hoje · ag. <data do último Agendado do histórico>"', a1==='✓ Agendado p/ hoje ag. '+br(ANT), a1);
- ok('Veio antes: "Agendado p/ amanhã · ag. <criação>" (sem histórico usa a criação)', a2==='Agendado p/ '+br(AM)+' ag. '+br(VEL), a2);
+ ok('No dia sem solicitação: só "✓ Agendado p/ hoje"', a1==='✓ Agendado p/ hoje', a1);
+ ok('Veio antes: "Agendado p/ amanhã"', a2==='Agendado p/ '+br(AM), a2);
  const a4=await ag_('RODRIGO');
- ok('Chegou sem pedido mas a solicitação (DAISA) foi liberada para hoje: "✓ Agendado p/ hoje · sol. · ag."', a4==='✓ Agendado p/ hoje sol. '+br(HJ)+' · ag. '+br(HJ), a4);
+ ok('Chegou sem pedido mas a solicitação (DAISA) foi liberada para hoje: "✓ Agendado p/ hoje sol. dd/mm" (sem o ag.)', a4==='✓ Agendado p/ hoje sol. '+br(HJ), a4);
  await H.dorme(4000); const sv=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordo/e4']);
  ok('Grava no registro a agenda certa (agendado, agData, solicitação e agendamento)', sv.agKind==='agendado'&&sv.agData===sv.dia&&sv.solEm&&sv.agEm&&(sv.agIds||[]).includes('g4'), JSON.stringify({k:sv.agKind,d:sv.agData,s:sv.solEm,a:sv.agEm,ids:sv.agIds}));
  ok('Sem agenda não mostra data', a3==='Sem agenda', a3);

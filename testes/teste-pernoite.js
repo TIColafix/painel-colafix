@@ -21,7 +21,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  let t1=await linha('MOTORISTA UM'); ok('Diário mostra "🌙 Fica para ..."', /Fica para/.test(t1), t1);
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]').catch(()=>{}); await H.dorme(800);
  const r3=await p.evaluate(()=>{ const r=[...document.querySelectorAll('.bd-tvtab tbody tr')].find(t=>t.innerText.includes('MOTORISTA TRES')); return r?r.className+'|'+r.innerText.replace(/\s+/g,' '):''; });
- ok('Veio antes do dia: linha cinza, "Agendado dd/mm" e "🌙 amanhã" (sem atraso)', /^bd-pn\|/.test(r3)&&/Agendado \d\d\/\d\d/.test(r3)&&/🌙 amanhã/.test(r3)&&!/⚠/.test(r3)&&!/Antec/.test(r3), r3);
+ ok('Veio antes do dia: linha cinza, "Agendado dd/mm" e "🌙 amanhã" (sem atraso)', /^bd-pn\|/.test(r3)&&/Agendado p\/ \d\d\/\d\d/.test(r3)&&/🌙 amanhã/.test(r3)&&!/⚠/.test(r3)&&!/Antec/.test(r3), r3);
  await p.screenshot({path:'/tmp/tvpn.png'});
  const tv=await p.evaluate(()=>{ const c=document.querySelector('.bd-tvtab td.pern'); return c?c.innerText:''; }); ok('TV mostra a lua no lugar do tempo', /🌙/.test(tv), tv);
  const srvD=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs); await B.browser.close();

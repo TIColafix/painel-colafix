@@ -180,9 +180,9 @@
     for(const e of xs){ n++; if(+e.ord!==n){ e.ord=n; await P.db().collection('bordo').doc(e._id).update({ord:n}); } } }catch(e){ console.warn('[bordo] ordem',e); } }
   /* 02/12/2026 ("poder colocar o número da carga e já puxar os pedidos; um ou outro se equivale"): no campo dos pedidos pode ir o nº da carga
      (9+ dígitos, ou um nº que é carga do Focco/agendamento): entram os pedidos dela e a carga fica guardada. Mesmo nº nas duas empresas: escolher. */
-  function cargaCands(num){ const k=String(num||'').replace(/\D/g,''); if(!k) return []; const out=[]; const C=(B.ger&&B.ger.cargas)||{}, c0=C[k];
+  function cargaCands(num){ const k=String(num||'').replace(/\D/g,''); if(!k) return []; const out=[]; const C=(B.ger&&B.ger.cargas)||{}, z=k.replace(/^0+/,''), c0=C[k]||C[Object.keys(C).find(x=>x.replace(/^0+/,'')===z)]; /* 03/12: com ou sem o 0 na frente */
     if(c0) [c0].concat(c0.outras||[]).forEach(c=>{ const ps=(c.peds||[]).map(p=>nPed(p.n)).filter(Boolean); if(ps.length) out.push({emp:empCurta(c.emp)||'',peds:ps,cli:[...new Set((c.peds||[]).map(p=>p.cli).filter(Boolean))].join(' / ')}); });
-    if(!out.length){ const xs=(B.ag||[]).filter(x=>String(x.carga||'').replace(/\D/g,'')===k&&x.status!=='cancelado'&&x.status!=='devolvido'); const g={};
+    if(!out.length){ const xs=(B.ag||[]).filter(x=>String(x.carga||'').replace(/\D/g,'').replace(/^0+/,'')===z&&x.status!=='cancelado'&&x.status!=='devolvido'); const g={};
       xs.forEach(x=>{ const e=(x.empresa&&x.empresa.nome)||''; const o=g[e]||(g[e]={emp:empCurta(e),peds:[],cli:[]}); pedsDe(x).forEach(p=>{ if(!o.peds.includes(p)) o.peds.push(p); }); if(x.cliente) o.cli.push(x.cliente); });
       Object.values(g).forEach(o=>out.push({emp:o.emp,peds:o.peds,cli:[...new Set(o.cli)].join(' / ')})); }
     return out; }
@@ -193,6 +193,14 @@
       if(t.length>=9||cs.length){ if(cs.length===1){ poeCargaF(t,cs[0]); mudou=true; } else if(cs.length>1){ F.cgEsc={num:t,cs}; mudou=true; } else { F.carga=t; F.info={t:'warn',x:'Carga '+t+' não encontrada no Focco nem nos agendamentos: digite os pedidos.'}; mudou=true; } continue; }
       if(!F.peds.includes(t)&&F.peds.length<20){ F.peds.push(t); mudou=true; } }
     if(!mudou) return false; olhaAg(); return true; }
+  /* 03/12/2026 ("possibilidade de colocar o número da carga e puxar os pedidos" na Nova solicitação): mesma regra da chegada */
+  function addPedsN(txt){ const N=B.nova; if(!N) return false; let mudou=false; N.info=null; const toks=String(txt||'').match(/\d{4,}/g)||[];
+    const ehPed=t=>Object.values((B.ger&&B.ger.cargas)||{}).some(c=>[c].concat(c.outras||[]).some(x=>(x.peds||[]).some(p=>nPed(p.n)===t)))||(B.ag||[]).some(x=>pedsDe(x).includes(t));
+    for(const t of toks){ const cs=t.length>=9?cargaCands(t):(ehPed(t)?[]:cargaCands(t));
+      if(t.length>=9||cs.length){ if(cs.length===1) poeCargaN(t,cs[0]); else if(cs.length>1) N.cgEsc={num:t,cs}; else N.info='Carga '+t+' não encontrada no Focco nem nos agendamentos: cole os pedidos.'; mudou=true; continue; }
+      if(!N.peds.includes(t)&&N.peds.length<20){ N.peds.push(t); mudou=true; } }
+    return mudou; }
+  function poeCargaN(num,c){ const N=B.nova; const cl=document.getElementById('bd-n-cli'); if(cl) N.cli=cl.value; N.carga=String(num).replace(/\D/g,''); N.cgEsc=null; c.peds.forEach(p=>{ if(!N.peds.includes(p)) N.peds.push(p); }); N.peds=N.peds.slice(0,20); if(!N.cli&&c.cli) N.cli=c.cli; N.info='Carga '+N.carga+(c.emp?' ('+c.emp+')':'')+': '+c.peds.length+' pedido'+(c.peds.length>1?'s':'')+' puxado'+(c.peds.length>1?'s':'')+'.'; }
   let _agT=0;
   async function olhaAg(){ const F=B.f; if(!F) return; const my=++_agT; if(!F.peds.length){ F.info=null; rr(); return; }
     const ags=await agsDosPeds(F.peds); if(my!==_agT||B.f!==F) return;
@@ -830,7 +838,7 @@
     const pend=abertas.filter(s=>s.st!=='liberado'), atr=pend.filter(s=>s.prazoConf&&ag>new Date(s.prazoConf).getTime()), vh=pend.filter(s=>s.prazoConf&&ag<=new Date(s.prazoConf).getTime()&&diaDe(s.prazoConf)===h);
     const recIso=N.rec?new Date(N.rec).toISOString():new Date().toISOString(), pz=prazos(recIso);
     const nova=pode()&&B.novaAb?`<section class="card bd-nova" aria-label="Nova solicitação"><div class="bd-nh"><h2>Nova solicitação</h2><span><button type="button" class="bd-lk" data-act="bd-email">Colar email do Outlook</button> · <button type="button" class="bd-lk" data-act="bd-n-fecha">Fechar</button></span></div>
-      <div class="bd-ng"><div class="bd-lb">Pedidos<div class="bd-chips" id="bd-n-chips">${N.peds.map((p,i)=>`<span class="bd-chip">${esc(p)}<button type="button" data-act="bd-n-px" data-v="${i}" aria-label="Tirar ${esc(p)}">×</button></span>`).join('')}<input id="bd-n-ped" inputmode="numeric" autocomplete="off" placeholder="${N.peds.length?'mais…':'Cole os pedidos do email'}"></div></div>
+      <div class="bd-ng"><div class="bd-lb">Pedidos ou nº da carga<div class="bd-chips" id="bd-n-chips">${N.peds.map((p,i)=>`<span class="bd-chip">${esc(p)}<button type="button" data-act="bd-n-px" data-v="${i}" aria-label="Tirar ${esc(p)}">×</button></span>`).join('')}<input id="bd-n-ped" inputmode="numeric" autocomplete="off" placeholder="${N.peds.length?'mais…':'Pedidos do email ou nº da carga'}"></div>${N.info?`<small class="bd-ninfo">${esc(N.info)}</small>`:''}${N.cgEsc?`<div class="bd-cgesc"><b>A carga ${esc(N.cgEsc.num)} existe nas duas empresas. Qual é?</b>${N.cgEsc.cs.map((c,i)=>`<button type="button" class="bd-b0 sm" data-act="bd-n-cgesc" data-v="${i}">${esc(c.emp||'Empresa '+(i+1))} · ${esc(c.peds.join(', '))}${c.cli?' · '+esc(c.cli):''}</button>`).join('')}</div>`:''}</div>
         <label class="bd-lb">Cliente<input id="bd-n-cli" class="bd-in" maxlength="80" value="${esc(N.cli)}" placeholder="Nome do cliente"></label>
         <label class="bd-lb">Representante<select id="bd-n-rep" class="bd-in"><option value="">Escolha…</option>${repsAt().map(r=>`<option value="${esc(r.id)}"${N.repId===r.id?' selected':''}>${esc(r.nome)}${r.reg?' · '+esc(r.reg):''}</option>`).join('')}</select></label>
         <label class="bd-lb">Precisa para o dia<input id="bd-n-dia" type="date" class="bd-in" value="${esc(N.dia||'')}" min="${esc(h)}"></label>
@@ -914,13 +922,13 @@
     if(m&&MS[norm(m[2])]) o.rec=m[3]+'-'+String(MS[norm(m[2])]).padStart(2,'0')+'-'+m[1].padStart(2,'0')+'T'+m[4].padStart(2,'0')+':'+m[5];
     else { m=tx.match(/(?:Enviado|Data|Date|Sent)\s*:[^\n]*?(\d{1,2})\/(\d{1,2})\/(\d{4})\s+(\d{1,2}):(\d{2})/i); if(m) o.rec=m[3]+'-'+m[2].padStart(2,'0')+'-'+m[1].padStart(2,'0')+'T'+m[4].padStart(2,'0')+':'+m[5]; }
     return o; }
-  async function novaSol(){ const N=B.nova; if(!N) return; const inp=document.getElementById('bd-n-ped'); if(inp&&inp.value.trim()){ N.peds=[...new Set(N.peds.concat(pedLimpo(inp.value)))]; inp.value=''; }
+  async function novaSol(){ const N=B.nova; if(!N) return; const inp=document.getElementById('bd-n-ped'); if(inp&&inp.value.trim()){ addPedsN(inp.value); inp.value=''; }
     N.cli=String((document.getElementById('bd-n-cli')||{}).value||N.cli||'').trim(); N.repId=(document.getElementById('bd-n-rep')||{}).value||N.repId; N.rec=(document.getElementById('bd-n-rec')||{}).value||N.rec; N.dia=(document.getElementById('bd-n-dia')||{}).value||N.dia||''; N.turno=(document.getElementById('bd-n-tur')||{}).value||''; N.veic=(document.getElementById('bd-n-veic')||{}).value||''; N.obs=String((document.getElementById('bd-n-obs')||{}).value||'').trim();
     const cliRep=c=>{ const n=norm(c); if(!n) return false; return /representa|\brepres\b/.test(n)||reps().some(r=>norm(r.nome)&&(n===norm(r.nome)||n.includes(norm(r.nome)))); };
     N.err=!N.peds.length?'Coloque pelo menos um pedido.':!N.repId?'Escolha o representante.':cliRep(N.cli)?'O cliente não pode ser o representante. Escreva o nome do cliente (quem compra) e escolha o representante na lista.':''; if(N.err){ P.render(); return; }
     const dup=B.sol.find(s=>s.st!=='cancelado'&&(s.peds||[]).some(p=>N.peds.includes(p))); if(dup&&!confirm('O pedido '+(dup.peds||[]).filter(p=>N.peds.includes(p)).join(', ')+' já está numa solicitação ('+(SOL_ST.find(x=>x[0]===dup.st)||[])[1]+'). Adicionar mesmo assim?')) return;
     const r=repDe(N.repId), rec=N.rec?new Date(N.rec).toISOString():new Date().toISOString(), pz=prazos(rec), id=novoId('s');
-    const d={peds:N.peds,cli:N.cli,repId:N.repId,repNome:r?r.nome:'',tok:(r&&r.tok)||'',origem:N.origem||'painel',recebido:rec,prazoConf:pz.conf,prazoCarr:pz.carr,quer:N.dia?{dia:N.dia,turno:N.turno||''}:null,veic:N.veic||'',obs:N.obs||'',st:'recebido',aberto:true,acao:null,hist:[{em:new Date().toISOString(),por:eu(),t:'Solicitação registrada ('+(N.origem==='email'?'email':'painel')+')'}],criadoPor:eu()};
+    const d={peds:N.peds,carga:N.carga||'',cli:N.cli,repId:N.repId,repNome:r?r.nome:'',tok:(r&&r.tok)||'',origem:N.origem||'painel',recebido:rec,prazoConf:pz.conf,prazoCarr:pz.carr,quer:N.dia?{dia:N.dia,turno:N.turno||''}:null,veic:N.veic||'',obs:N.obs||'',st:'recebido',aberto:true,acao:null,hist:[{em:new Date().toISOString(),por:eu(),t:'Solicitação registrada ('+(N.origem==='email'?'email':'painel')+')'}],criadoPor:eu()};
     try{ await P.db().collection('bordosol').doc(id).set(d); B.sol=B.sol.filter(s=>s._id!==id).concat([Object.assign({_id:id},d)]); B.nova=null; B.novaAb=false; P.toast('Solicitação adicionada em Solicitações recebidas.'); }catch(e){ P.erro(e); } P.render(); }
   async function solMuda(id,o,t){ const s=solDe(id); if(!s) return; const em=new Date().toISOString(); o=Object.assign({},o,{alterado:em}); if(t) o.hist=(s.hist||[]).concat([{em,por:eu(),t}]).slice(-40);
     await P.db().collection('bordosol').doc(id).update(o); Object.assign(s,o); }
@@ -1095,15 +1103,15 @@
     if(t.id==='bd-f-repq'){ const q=norm(t.value); document.querySelectorAll('.bd-reps .bd-rep').forEach(b=>{ b.hidden=!!q&&!b.dataset.b.includes(q); }); return; }
     if(t.id==='bd-dobs'&&B.ov&&B.ov.des){ B.ov.des.obs=t.value; return; }
     if(t.id==='bd-q'){ B.q=t.value; const q=norm(t.value); document.querySelectorAll('.bd-tab tbody tr[data-b]').forEach(r=>{ r.hidden=!!q&&!r.dataset.b.includes(q); }); return; }
-    if(t.id==='bd-n-ped'&&B.nova){ if(/[\s,;]/.test(t.value)&&pedLimpo(t.value).length){ B.nova.peds=[...new Set(B.nova.peds.concat(pedLimpo(t.value)))]; t.value=''; rr(); } return; }
+    if(t.id==='bd-n-ped'&&B.nova){ if(/[\s,;]/.test(t.value)&&pedLimpo(t.value).length){ addPedsN(t.value); t.value=''; rr(); } return; }
     if(t.id==='bd-n-cli'&&B.nova){ B.nova.cli=t.value; return; }
     if(t.id==='bd-n-rec'&&B.nova){ B.nova.rec=t.value; return; } });
   document.addEventListener('change',ev=>{ const t=ev.target; if(!t||!t.id) return;
     if(t.id==='bd-n-rep'&&B.nova){ B.nova.repId=t.value; return; } if(t.id==='bd-n-dia'&&B.nova){ B.nova.dia=t.value; return; } if(t.id==='bd-n-rec'&&B.nova){ B.nova.rec=t.value; rr(); return; }
     if(t.id==='bd-f-ped'&&B.f){ if(addPeds(t.value)){ t.value=''; rr(); } return; }
-    if(t.id==='bd-n-ped'&&B.nova){ const n=pedLimpo(t.value); if(n.length){ B.nova.peds=[...new Set(B.nova.peds.concat(n))]; t.value=''; rr(); } return; } });
+    if(t.id==='bd-n-ped'&&B.nova){ if(pedLimpo(t.value).length){ addPedsN(t.value); t.value=''; rr(); } return; } });
   document.addEventListener('paste',ev=>{ const t=ev.target; if(!t||(t.id!=='bd-f-ped'&&t.id!=='bd-n-ped')) return; const tx=(ev.clipboardData||window.clipboardData).getData('text'); if(!pedLimpo(tx).length) return; ev.preventDefault();
-    if(t.id==='bd-f-ped'){ addPeds(tx); } else { B.nova.peds=[...new Set(B.nova.peds.concat(pedLimpo(tx)))]; } rr(); });
+    if(t.id==='bd-f-ped'){ addPeds(tx); } else { addPedsN(tx); } rr(); });
   document.addEventListener('input',ev=>{ const t=ev.target; if(!t||t.id!=='bd-pq') return; const q=norm(t.value).trim().split(/\s+/).filter(Boolean);
     document.querySelectorAll('.bd-pl3 li[data-b]').forEach(li=>{ li.hidden=q.length&&!q.every(w=>li.dataset.b.includes(w)); }); });
   document.addEventListener('focusin',ev=>{ if(ev.target&&ev.target.id==='bd-tvq') B.tv.qFoco=true; }); document.addEventListener('focusout',ev=>{ if(ev.target&&ev.target.id==='bd-tvq'&&ev.relatedTarget) B.tv.qFoco=false; });
@@ -1116,7 +1124,7 @@
   document.addEventListener('change',ev=>{ const t=ev.target; if(t&&t.id==='bd-f-cg') cargaDigitada(t.value); });
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(t&&t.id&&t.id.startsWith('bd-pe-')&&ev.key==='Enter'){ ev.preventDefault(); salvaPeds(t.id.slice(6)); return; } });
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(!t||!t.id) return;
-    if(ev.key==='Enter'&&(t.id==='bd-f-ped'||t.id==='bd-n-ped')){ ev.preventDefault(); if(t.value.trim()){ if(t.id==='bd-f-ped') addPeds(t.value); else B.nova.peds=[...new Set(B.nova.peds.concat(pedLimpo(t.value)))]; t.value=''; rr(); } return; }
+    if(ev.key==='Enter'&&(t.id==='bd-f-ped'||t.id==='bd-n-ped')){ ev.preventDefault(); if(t.value.trim()){ if(t.id==='bd-f-ped') addPeds(t.value); else addPedsN(t.value); t.value=''; rr(); } return; }
     if(ev.key==='Backspace'&&!t.value&&t.id==='bd-f-ped'&&B.f&&B.f.peds.length){ B.f.peds.pop(); olhaAg(); rr(); return; }
     if(ev.key==='Escape'&&B.ov){ B.ov=null; if(S.view!=='bdport') B.f=null; P.render(); } });
   document.addEventListener('click',ev=>{ if(B.menu&&!(ev.target.closest&&ev.target.closest('.bd-mn'))){ B.menu=null; P.render(); } },true);
@@ -1136,6 +1144,7 @@
       const st=estado(e), dem=a==='bd-demx'?null:{motivo:D.motivo,obs:String(D.obs||'').trim().slice(0,600),etapa:st.k==='pend'?(st.etapa||''):'',por:eu(),em:new Date().toISOString()};
       try{ await P.db().collection('bordo').doc(v).update({dem}); e.dem=dem; B.ov=null; P.toast(dem?'Motivo da demora salvo: '+dem.motivo+'.':'Motivo apagado.'); }catch(er){ P.erro(er); } P.render(); return; }
     if(a==='bd-ovx'||a==='bd-p-x'){ B.ov=null; B.f=null; P.render(); return; }
+    if(a==='bd-n-cgesc'&&B.nova&&B.nova.cgEsc){ const c=B.nova.cgEsc.cs[+v]; if(c) poeCargaN(B.nova.cgEsc.num,c); rr(); return; }
     if(a==='bd-f-cgesc'&&B.f&&B.f.cgEsc){ const c=B.f.cgEsc.cs[+v]; if(c){ poeCargaF(B.f.cgEsc.num,c); olhaAg(); } rr(); return; }
     if(a==='bd-f-cgx'&&B.f){ B.f.carga=''; rr(); return; }
     if(a==='bd-f-px'&&B.f){ B.f.peds.splice(+v,1); olhaAg(); rr(); return; }
@@ -1377,7 +1386,7 @@
   .bd-tvtab.pad td.ag2l b{font-size:.8em}.bd-tvtab.pad td.ag2l small{font-size:.65em}
   .bd-tvtab.pad td.cg .bd-tvcgb{font-size:.8em;padding:.08em .25em;letter-spacing:-.01em;text-overflow:clip}.bd-tvtab.pad td.cg .bd-tvemp{font-size:.6em}
   .bd-tvtab.pad td.bd-cl1 .bd-clm{font-size:.85em}
-  .bd-tvtab tbody tr.tvq,.bd-mc.tvq{display:none}
+  .bd-tvtab tbody tr.tvq,.bd-mc.tvq{display:none}.bd-ninfo{display:block;margin-top:4px;font-size:12.5px;color:#1f5f99;font-weight:600}
   /* TV no celular (cartões) */
   .bd-mcs{display:flex;flex-direction:column;gap:10px;padding:10px}
   .bd-mc{text-align:left;border:1px solid #d5dfe5;border-radius:14px;background:#fff;padding:12px;font-size:14px;display:flex;flex-direction:column;gap:8px;box-shadow:0 1px 2px rgba(22,60,82,.06)}

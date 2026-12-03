@@ -725,3 +725,4 @@ Pedido: "implantar a EVA no painel para os usuários" (escolha: "as duas: começ
 
 - 02/12 noite (v343): gestor comercial simplificado ("só visualizar e entender"): herói com 2 comparações, 2 linhas simples (.cm5-li: mês até agora; mês anterior vendeu N% do previsto), tipos em linhas com t e ▲▼% vs ano passado, sem filtros; itens do tipo em cartão simples (2 barras + "Ajustado pela analista: motivo").
 - 03/12 (v344): TV do diário: coluna Agenda em 2 linhas (✓ Agendado/hoje · Agendado/dd/mm · Atrasado/era dd/mm · Sem/agenda) e Chegada de outro dia com a data embaixo, sem cortar.
+- 03/12 (v345): 'ficou de ontem' relê do servidor antes de puxar (computador acordando com cache velho puxava caminhão já finalizado); devolvePux() devolve ao dia certo quem foi puxado já finalizado/desistido e renumera os dois dias. teste-bordodevolve.

@@ -68,15 +68,30 @@
      deles para hoje (ficouDe guarda o dia original) e renumera pela chegada, então eles ficam no topo, com as etapas já feitas. */
   const junta=()=>{ const h=B.entH||[], ids=new Set(h.map(e=>e._id)); B.ent=(B.antes||[]).filter(e=>!ids.has(e._id)).concat(h); };
   function ouvirDia(){ B.diaLive=hoje(); if(!B.dia) B.dia=B.diaLive; const d0=B.diaLive;
-    ouvir('dia',()=>P.db().collection('bordo').where('dia','==',d0).limit(300),s=>{ B.entH=docs(s); junta(); B.lido.dia=true; P.rerender(); puxaOntem(); });
+    ouvir('dia',()=>P.db().collection('bordo').where('dia','==',d0).limit(300),s=>{ B.entH=docs(s); junta(); B.lido.dia=true; P.rerender(); puxaOntem(); devolvePux(); });
     ouvir('antes',()=>P.db().collection('bordo').where('dia','>=',addD(d0,-7)).where('dia','<',d0).limit(300),s=>{ B.antes=docs(s).filter(e=>{ const k=estado(e).k; return k==='pend'; }); junta(); P.rerender(); puxaOntem(); }); }
   let _pux=false;
   async function puxaOntem(){ if(_pux||!pode()||!P.db()||!B.lido.dia) return; const h=B.diaLive, xs=vivos(B.ent).filter(e=>e.dia<h&&estado(e).k==='pend'); if(!xs.length) return; _pux=true;
-    try{ for(const e of xs){ const fd=(e.ficouDe||[]).concat(e.ficouDe&&e.ficouDe.includes(e.dia)?[]:[e.dia]).slice(-10), up={dia:h,ficouDe:fd};
-        /* pernoite que já acabou vai para as pausas (assim pode marcar de novo à noite) */
-        if(e.pern&&e.pern.em&&!emPern(e)){ up.pausas=(e.pausas||[]).concat([{de:e.pern.em,ate:e.pern.ate||pernAte(e.pern.em)}]); up.pern=null; }
-        await P.db().collection('bordo').doc(e._id).update(up); Object.assign(e,up); }
-      await renumera(h); }catch(er){ console.warn('[bordo] ficou de ontem',er&&er.code); } finally{ _pux=false; } }
+    try{ let mud=0; for(const e0 of xs){ const ref=P.db().collection('bordo').doc(e0._id); let feito=null;
+        /* 03/12 ("do nada ele veio pra cá, ele é de ontem"): um computador que acorda de manhã mostra primeiro o que tinha guardado (já velho)
+           e puxava um caminhão que já tinha finalizado. Agora relê do servidor antes de puxar e só puxa se ainda estiver no pátio. */
+        await (async()=>{ const g=await ref.get({source:'server'}); if(!g.exists) return; const e={...g.data(),_id:e0._id}; if(e.removido||!(e.dia<h)||estado(e).k!=='pend') return;
+          const fd=(e.ficouDe||[]).concat(e.ficouDe&&e.ficouDe.includes(e.dia)?[]:[e.dia]).slice(-10), up={dia:h,ficouDe:fd};
+          /* pernoite que já acabou vai para as pausas (assim pode marcar de novo à noite) */
+          if(e.pern&&e.pern.em&&!emPern(e)){ up.pausas=(e.pausas||[]).concat([{de:e.pern.em,ate:e.pern.ate||pernAte(e.pern.em)}]); up.pern=null; }
+          await ref.update(up); feito=up; })();
+        if(feito){ Object.assign(e0,feito); mud++; } }
+      if(mud) await renumera(h); }catch(er){ console.warn('[bordo] ficou de ontem',er&&er.code); } finally{ _pux=false; } }
+  /* 03/12: devolve ao dia certo quem foi puxado por engano (já tinha finalizado/desistido antes de hoje) */
+  let _dev=false;
+  async function devolvePux(){ if(_dev||!pode()||!P.db()||!B.lido.dia) return; const h=B.diaLive;
+    const fimAnt=e=>{ const f=(e.et||{}).fim||(e.des&&e.des.em); return f&&diaDe(f)<h?diaDe(f):''; };
+    const xs=vivos(B.entH||[]).filter(e=>e.dia===h&&(e.ficouDe||[]).length&&fimAnt(e)); if(!xs.length) return; _dev=true; const dias=new Set();
+    try{ for(const e0 of xs){ const ref=P.db().collection('bordo').doc(e0._id); let feito=null;
+        await (async()=>{ const g=await ref.get({source:'server'}); if(!g.exists) return; const e=g.data(), d=fimAnt(e); if(e.dia!==h||!d) return;
+          const fd=(e.ficouDe||[]).filter(x=>x<d); const up={dia:d,ficouDe:fd.length?fd:null}; await ref.update(up); feito=up; })();
+        if(feito){ Object.assign(e0,feito); dias.add(feito.dia); } }
+      if(dias.size){ await renumera(h); for(const d of dias){ try{ const q=await P.db().collection('bordo').where('dia','==',d).limit(300).get(); const ys=q.docs.map(x=>({...x.data(),_id:x.id})).filter(e=>!e.removido).sort((a,b)=>String(a.cheg).localeCompare(String(b.cheg))); let n=0; for(const e of ys){ n++; if(+e.ord!==n) await P.db().collection('bordo').doc(e._id).update({ord:n}); } }catch(er){} } } }catch(er){ console.warn('[bordo] devolver ao dia',er&&er.code); } finally{ _dev=false; } }
   const ficou=e=>{ const f=e.ficouDe||[]; return f.length?f[0]:(e.dia&&e.dia<B.diaLive?e.dia:''); };
   function iniciar(){ iniciarBase(); if(iniEsc||!P.db()) return; iniEsc=true;
     ouvir('ag',()=>P.db().collection('agendamentos').where('aberto','==',true).limit(600),s=>{ B.ag=docs(s); B.lido.ag=true; P.rerender(); });

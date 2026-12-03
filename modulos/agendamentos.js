@@ -315,7 +315,7 @@
     const form=`<div class="pc-form ag-fm">
         ${novo?u.campo({r:'Número do pedido',id:'ag-ped',v:'',obr:1,col:12,im:'numeric',dica:'O PDF não trouxe o número.'}):''}
         ${novo?'':solHtml(x)}
-        ${u.campo({r:'Cliente',id:'ag-cli',v:x.cliente||'',col:6,ph:'Nome do cliente'})}
+        ${u.campo({r:'Cliente',id:'ag-cli',v:x.cliente||((focCompleta(x)||{}).cliente)||'',col:6,ph:'Nome do cliente'})}
         ${empCampo(x.empresa,false)}
         ${camposCarga(x,{ehc,atrasado,agendado:!novo&&x.status==='agendado'})}
         ${u.campo({r:'Observação',id:'ag-obs',tipo:'area',v:x.obs||'',col:12,ph:'Ex.: cliente pediu para antes, entrega parcial, falta produzir o AC3…'})}
@@ -367,7 +367,7 @@
     const its=base?itensJan(base):null;
     let x; if(novo){ const ped=val('#ag-ped').replace(/\s+/g,''); if(!ped){ P.toast('Digite o número do pedido.'); return; } id=docId(ped); x=deId(id);
       Object.assign(o,{...(A.ed.R.empresa?{empresa:A.ed.R.empresa}:{}),itens:its||A.ed.R.itens,total:A.ed.R.total,relData:A.ed.R.relData,arquivo:A.ed.arquivo}); if(!x) o.pedido=ped; }
-    else { x=deId(id); if(its) o.itens=its; }
+    else { x=deId(id); if(its) o.itens=its; const fc=x&&focCompleta(Object.assign({},x,{cliente:o.cliente||x.cliente})); if(fc){ Object.keys(fc).forEach(k=>{ if(!(k in o)||!o[k]) o[k]=fc[k]; }); } }
     const vt=A.ed&&A.ed.virt; if(vt&&vt.tipo==='novo'){ Object.keys(vt.doc).forEach(k=>{ if(!(k in o)) o[k]=vt.doc[k]; }); if(x&&x.status==='devolvido') x=null; }
     else if(vt&&vt.tipo==='junta'){ Object.keys(vt.up).forEach(k=>{ if(!(k in o)||k==='itens') o[k]=k==='itens'&&its?its:vt.up[k]; }); }
     if(o.carga) o.semCarga=false; if(emp!==undefined) o.empresa=emp;
@@ -1083,6 +1083,19 @@
     const cs=String(x.cliente||'').split(' / ').map(t=>t.trim()).filter(Boolean);
     if(cs.length<=1) return [{cli:cs[0]||'',ns:pl}];
     return cs.map(c=>({cli:c,ns:[]})).concat(pl.length?[{cli:'—',ns:pl}]:[]); }
+  /* 02/12/2026 ("se o cliente é o Pisocenter por que não preencheu o nome do cliente e dos pedidos"): agendamento criado da carga
+     do Focco antes de o robô ler o "Gerenciar cargas" ficou sem cliente e sem pedidos. focCompleta(x) devolve o que falta, vindo da
+     carga no Focco; a janela já abre preenchida, o Salvar grava, e quem pode gravar completa sozinho os abertos (autoCompleta). */
+  function focCompleta(x){ if(!x||!x.carga||x.semCarga) return null; const g=focG(String(x.carga),x); if(!g||!(g.peds||[]).length) return null;
+    const up={}, cls=[...new Set(g.peds.map(p=>String(p.cli||'').replace(/^\d+\s*-\s*/,'').trim()).filter(Boolean))], ns=g.peds.map(p=>String(p.n)).filter(Boolean);
+    if(!String(x.cliente||'').trim()&&cls.length) up.cliente=cls.join(' / ');
+    if(!pedList(x).length&&ns.length){ up.pedidos=ns; up.pedido=ns[0]; }
+    if(!x.transp&&g.transp) up.transp=trNome(g.transp); if(!x.placa&&g.placa) up.placa=g.placa;
+    return Object.keys(up).length?up:null; }
+  const ACOMP=new Set();
+  function autoCompleta(){ if(!pode()||!A.ger||autoCompleta._t) return; autoCompleta._t=setTimeout(async()=>{ autoCompleta._t=0;
+      for(const x of (A.abertos||[]).filter(x=>x.carga&&!ACOMP.has(x._id))){ ACOMP.add(x._id); const up=focCompleta(x); if(!up) continue;
+        try{ await grava(x._id,up,'Completado pela carga '+x.carga+' do Focco: '+[up.cliente?'cliente':'',up.pedidos?'pedidos '+up.pedidos.join(', '):'',up.transp?'transportadora':'',up.placa?'placa':''].filter(Boolean).join(', ')); }catch(e){ console.warn('[agend] completar',e); } } },1500); }
   const pedChips=(ns,max)=>{ max=max||6; return ns.length?`<span class="agq-pds">${ns.slice(0,max).map(n=>`<span class="agq-pd">${esc(n)}</span>`).join('')}${ns.length>max?`<span class="agq-pd mais" title="${esc(ns.slice(max).join(', '))}">+${ns.length-max}</span>`:''}</span>`:''; };
   function cardCarga(o){ const cid=[o.cid,o.uf].filter(Boolean).join('/'), rep=o.rep||'', gs=(o.grp||[]).filter(g=>g.cli&&g.cli!=='—'), ns=(o.grp||[]).flatMap(g=>g.ns);
     const cls=gs.slice(0,2).map(g=>`<div class="agq-cli" title="${esc(g.cli+(g.ns.length?' · pedido'+(g.ns.length>1?'s ':' ')+g.ns.join(', '):''))}">${esc(g.cli)}</div>`).join('')||'<div class="agq-cli nl">cliente: não lido</div>';
@@ -1161,6 +1174,7 @@
         <span class="ag-impl" title="O normal é a carga chegar sozinha do Focco. O PDF é só para quando precisar."><label class="lnk">PDF<input type="file" id="ag-file" accept=".pdf,application/pdf" multiple hidden></label> · <button type="button" class="lnk" data-act="ag-colar">colar texto</button></span>`:''}</div></div>
       ${A.lendo?`<div class="ag-lendo" id="ag-drop"><span class="ag-spin"></span>${esc(A.lendo)}</div>`:`<div class="ag-drop" id="ag-drop" aria-hidden="true"><div><b>Solte o PDF do Focco aqui</b><span>Pode ser mais de um</span></div></div>`}`;
     /* barra (25/11, "melhorar o layout"): linha 1 = abas + busca; linha 2 = filtros (empresa, produto, dias, diário) + limpar + copiar */
+    autoCompleta();
     const cl=classesOpc(), pr=A.per||{}, visiveis=()=>{ if(A.aba==='aguardando') return filtra(ag); if(A.aba==='agendado') return filtra(agd).filter(naPer).filter(x=>!A.dia||x.data===A.dia); if(A.aba==='carregado') return filtra(car).filter(naPer); if(A.aba==='cancelado') return filtra(can).filter(naPer); return []; };
     A._vis=visiveis;
     const barra=`<div class="ag-bar"><div class="ag-br1">${u.chips([['quadro','Quadro',null,A.aba==='quadro'],['aguardando','Esperando data',ag.length,A.aba==='aguardando'],['agendado','Agendados',agd.length,A.aba==='agendado'],['carregado','Carregados',car.length,A.aba==='carregado'],['cancelado','Cancelados',can.length,A.aba==='cancelado'],...(A.foc||A.ger?[['focco','Do Focco',focLivres().ab.length,A.aba==='focco']]:[]),['indic','Indicadores',null,A.aba==='indic']],'ag-aba')}

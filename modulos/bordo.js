@@ -1423,7 +1423,16 @@
   .bd-tvds{display:inline-block;font-size:.8em;font-weight:700;color:#5b4a8a;background:#efeaf8;border-radius:.4em;padding:.1em .5em}.bd-tvtab td.ag.desc b{color:#5b4a8a}.bd-tvtab td.tet.na{color:#b8c2c8}
   .bd-tp.desc{background:#efeaf8;color:#5b4a8a}
   .bd-tvfo{display:block;font-size:.85em;font-weight:800;color:#33434c;line-height:1.1}.bd-tvfp{display:block;font-size:.68em;color:#6b7a82;line-height:1.15}.bd-tvadd.bd-tvfob{border:0;background:transparent;padding:0}
-  .bd-fo{display:block;color:#55656e;font-weight:700}.bd-seg.bd-fora{margin-top:4px}.bd-seg.two button{border-radius:12px;min-height:46px;font-weight:700}
+  .bd-fo{display:block;color:#55656e;font-weight:700}
+  /* 04/12/2026 ("pode melhorar o layout do diário tirando o azul e roxo"): carga, +N clientes, + pedido, agendado antes e descarga em cinza/grafite;
+       a cor fica só para o que pede atenção (vermelho: esperando/atrasado · laranja: sem agenda/sem carga · verde: agendado/finalizado) */
+  body .bd-tvcgb{color:#1d2b33;background:#fff;border-color:#c3ced4}body .bd-tvcgb:hover{background:#eef2f4}
+  body .bd-tvemp.cf,body .bd-tvemp.fx{color:#66757d}
+  body .bd-clm{color:#33434c;background:#eef1f3;border-color:#c9d3d8}body .bd-clm:hover{background:#e1e7ea}
+  body .bd-tvadd{color:#33434c;border-color:#b8c4ca}body .bd-tvadd:hover{background:#eef2f4}
+  body .bd-tvtab td.ag.antecipado{background:transparent;color:#1d2b33}body .bd-ag.antecipado{background:#eef1f3;color:#33434c}
+  body .bd-tvds{color:#55656e;background:#eef1f3}body .bd-tvtab td.ag.desc b{color:#33434c}body .bd-tp.desc{background:#eef1f3;color:#33434c}
+  body .bd-tvdm:hover .dmadd{color:#33434c}body .bd-mc .mcd.add .bd-tvdm{color:#55656e}body .bd-mc .mci .ag.antecipado{color:#33434c}.bd-seg.bd-fora{margin-top:4px}.bd-seg.two button{border-radius:12px;min-height:46px;font-weight:700}
   .bd-facts{display:flex;gap:10px;justify-content:flex-end;align-items:center;margin-top:4px;flex-wrap:wrap}
   .bd-b1{font:inherit;font-weight:700;font-size:16px;min-height:50px;padding:0 20px;border-radius:12px;border:0;background:#163c52;color:#fff;cursor:pointer}.bd-b1.ok{background:#17694a}.bd-b1.mut{background:#6b7a83}.bd-b1:disabled{opacity:.6}
   .bd-b0{font:inherit;font-weight:700;font-size:15px;min-height:46px;padding:0 16px;border-radius:12px;border:1.5px solid var(--line);background:var(--surface);color:inherit;cursor:pointer;text-decoration:none;display:inline-flex;align-items:center}

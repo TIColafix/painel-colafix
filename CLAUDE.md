@@ -795,3 +795,8 @@ Pedido: "pensando na lei de Hick os menus precisam ser enxugados mas mantendo as
 - Com origem: `olhaAg` não procura carga/agendamento (aviso "fora do Focco"); `cargaDaEnt` devolve null; TV mostra a origem + pedidos no lugar de "sem carga"
   (toque abre o formulário); diário: "Nop Cimento · fora do Focco" embaixo do cliente; celular: o botão mostra a origem; CSV: pedidos "(Nop Cimento)"; pesquisa acha pela origem.
 - Teste: `testes/teste-bordofora.js`.
+
+## 04/12/2026 · v372 · TV do diário sem azul e roxo
+"pode melhorar o layout do diário tirando o azul e roxo": só CSS (fim do bloco de estilo do bordo.js, seletores com `body` na frente para vencer as regras antigas).
+Carga (`.bd-tvcgb`), empresa embaixo da carga, "+N clientes" (`.bd-clm`), "+ pedido" (`.bd-tvadd`), "Agendado p/ dia" (antecipado), Descarga e o "+ motivo" ficam em grafite/cinza.
+Continuam com cor: vermelho (esperando/atrasado), laranja (sem agenda/sem carga), verde (agendado/finalizado).

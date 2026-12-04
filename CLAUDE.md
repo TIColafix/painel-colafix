@@ -765,3 +765,8 @@ Pedido: "melhorar o layout dessas abas para o mais útil possível · colocar o 
 - "esses que ficaram hoje vão para amanhã?": NÃO mudam de dia sozinhos (só reagendando, com motivo). `ficouAg`: agendado aberto, de até 7 dias atrás, sem chegada e sem caminhão no diário
   → aparece no Hoje da TV Agendados ("Ficou de qua 02/12 · reagendar", faixa "N ficou de antes") e entra no "Falta carregar" de hoje (com aviso). Não conta em "Agendados hoje".
 - Teste novo: `testes/teste-duasemp.js`; `teste-cargaemp.js` aceita o nº da carga sem o 0 no rótulo.
+
+## 03/12/2026 (noite) · v368 · Rodapé da TV numa linha só
+"essa legenda ocupa espaço necessário para a tela": legenda com rótulos curtos (texto completo no title: Esperando, Atrasado, Outro dia, Faturado),
+"N finalizados escondidos" foi para dentro do rodapé (`.bd-tvf .bd-tvmais`, `tvCabe` não desconta mais a altura da nota), "Troca de aba…" virou "↻ 30 s" (title com o texto).
+CSS em `@media (min-width:760px){footer.bd-tvf{flex-wrap:nowrap…}}`; no celular continua como antes.

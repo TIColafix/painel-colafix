@@ -884,3 +884,8 @@ Filtro deixado pela versão anterior (`B.sqAuto`) é limpo. `teste-solfoco.js` c
 
 ## 04/12/2026 (tarde) · v384 · Texto: "ficaram" e "vieram"
 "ficaram está escrito errado": faixa do Hoje na TV Agendados dizia "2 ficouaram de antes" → "2 ficaram de antes (reagendar)"; aviso dos Totais "não veioram" → "não vieram".
+
+## 04/12/2026 (tarde) · v385 · "Carregou às" virou "Marcar Carregado · Focco atendeu às"
+"no Focco a carga ainda está pendente, por que aparece que carregou?": o botão do diário (`bd-foccar`) era só uma sugestão (marca o Carregado com a hora em que o Focco
+mostrou todos os itens atendidos), mas o texto "Carregou às 14:17" parecia já marcado. Agora: "Marcar Carregado · Focco atendeu às HH:MM" (title explica) e a linha
+"Focco: itens atendidos às HH:MM · faturamento pendente" (`P.agFoc` devolve `fat`). Pendente no Focco = faturamento, não carregamento. `teste-agendquadro.js` atualizado.

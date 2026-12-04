@@ -48,7 +48,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Salvar com a data libera a solicitação', so&&so.st==='liberado'&&so.lib&&!!so.lib.dia, JSON.stringify(so&&{st:so.st,lib:so.lib}));
  await p.evaluate(()=>__T.go('bordo')); await H.dorme(1200);
  const bd=await p.evaluate(()=>({f:[...document.querySelectorAll('.bd-foc')].map(x=>x.innerText).join(),b:!!document.querySelector('[data-act="bd-foccar"]'),r:(document.querySelector('.bd-robo')||{}).innerText||''}));
- ok('Diário de bordo: Focco atendido com a hora e o botão Carregou', /Focco: atendida às/.test(bd.f)&&bd.b&&/40 min/.test(bd.r), JSON.stringify(bd));
+ ok('Diário de bordo: Focco atendido com a hora e o botão Carregou', /Focco: itens atendidos às/.test(bd.f)&&bd.b&&/40 min/.test(bd.r), JSON.stringify(bd));
  await p.click('[data-act="bd-foccar"]'); await H.dorme(900);
  const be=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordo/b1']);
  ok('"Carregou às" marca o Carregado com a hora do Focco', be&&be.et&&be.et.carr&&Math.abs(new Date(be.et.carr).getTime()-(Date.now()-600e3))<120e3, JSON.stringify(be&&be.et));

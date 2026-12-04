@@ -421,8 +421,8 @@
   /* 28/11/2026 · carga do Focco no diário: atendido e a hora real do carregamento (robô das cargas, pelo módulo Agendamentos) */
   function focDaEnt(e){ if(!P.agFoc) return null; const cg=e.carga||((e.agIds||[]).map(agDe).find(x=>x&&x.carga)||{}).carga; return cg?P.agFoc(cg,(e.peds||[]).length?{pedidos:e.peds}:null):null; }
   function focLinha(e){ if(e.fora) return `<small class="bd-fo">${esc(e.fora)} · fora do Focco</small>`; const f=focDaEnt(e); if(!f) return ''; const pc=f.q?Math.round(f.at/f.q*100):0, et=e.et||{};
-    const t=f.ok?'Focco: atendida'+(f.okEm?' às '+hm(f.okEm):''):f.at>0?'Focco: carregando'+(f.iniEm?' desde '+hm(f.iniEm):'')+' · '+pc+'%':'Focco: carga '+f.num+' · nada atendido';
-    return `<small class="bd-foc${f.ok?' ok':''}">${esc(t)}</small>${f.ok&&f.okEm&&!et.carr&&!e.des&&pode()?`<button type="button" class="bd-focb" data-act="bd-foccar" data-v="${esc(e._id)}">Carregou às ${esc(hm(f.okEm))}</button>`:''}`; }
+    const t=f.ok?'Focco: itens atendidos'+(f.okEm?' às '+hm(f.okEm):'')+(f.fat&&!/fatur/i.test(f.fat)?' · faturamento '+String(f.fat).toLowerCase():''):f.at>0?'Focco: carregando'+(f.iniEm?' desde '+hm(f.iniEm):'')+' · '+pc+'%':'Focco: carga '+f.num+' · nada atendido';
+    return `<small class="bd-foc${f.ok?' ok':''}">${esc(t)}</small>${f.ok&&f.okEm&&!et.carr&&!e.des&&pode()?`<button type="button" class="bd-focb" data-act="bd-foccar" data-v="${esc(e._id)}" title="O Focco mostra todos os itens atendidos (expedidos) às ${esc(hm(f.okEm))}. Ainda não está marcado: toque para marcar Carregado com essa hora. Faturamento é outra coisa (Pendente = ainda não faturada).">Marcar Carregado · Focco atendeu às ${esc(hm(f.okEm))}</button>`:''}`; }
   function vDiario(){ iniciar(); if(!B.lido.dia) return '<section class="card"><div class="empty">Carregando o diário de bordo…</div></section>';
     const d=B.dia, xs=linhasDia(), live=d===B.diaLive; if(!live&&!B.outro) return topoDia(d)+'<section class="card"><div class="empty">Carregando o dia '+esc(br(d))+'…</div></section>';
     const K=kpis(xs), vs=ordena(vivos(xs)), f=B.filt;

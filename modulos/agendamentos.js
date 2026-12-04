@@ -1080,7 +1080,7 @@
   P.agFocSemAg=()=>{ try{ return focLivres().ab.map(o=>({fid:o.fid||o.num,num:cgN(o.num)||String(o.num),dia:o.dia||'',emp:o.emp||'',peds:(o.peds||[]).map(p=>({n:String(p.n),cli:p.cli||''})),q:o.q||0,transp:trNome(o.transp)||'',placa:o.placa||''})); }catch(e){ console.warn('[agend] Do Focco',e); return []; } };
   P.agFocAgendar=fid=>{ if(pode()) focAgendar(fid); };
   P.agLista=()=>({ab:A.abertos||[],fe:A.fechados||[],lido:!!A.lido.a});
-  P.agFoc=(num,alvo)=>{ const o=focDe(num,alvo); if(!o) return null; return {num:o.num,q:o.q,at:o.at,ok:focOk(o),okEm:o.okEm||'',iniEm:o.iniEm||'',sit:o.sit}; };
+  P.agFoc=(num,alvo)=>{ const o=focDe(num,alvo); if(!o) return null; return {num:o.num,q:o.q,at:o.at,ok:focOk(o),okEm:o.okEm||'',iniEm:o.iniEm||'',sit:o.sit,fat:o.fat||((focInfo(num,alvo)||{}).fat)||''}; };
   /* solicitação do representante destes pedidos (módulo do diário de bordo) */
   const solDo=x=>{ try{ const ss=P.bordoSolDe?P.bordoSolDe(pedList(x)):[]; return ss.find(s=>s.st!=='liberado')||ss[0]||null; }catch(e){ return null; } };
   function solHtml(x){ const s=solDo(x); if(!s) return ''; const lib=s.st==='liberado'&&s.lib;

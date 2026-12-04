@@ -877,3 +877,10 @@ Teste: `testes/teste-faltapdf.js` (5; `JSPDF_REAL=1`).
 "tá puxando errado a carga dele no diário: no Focco está uma e no diário duas" (Victor: pedidos 170413/170414 na carga 412202607; o diário mostrava 412202611 + 312202305,
 cargas antigas de agendamentos com os mesmos pedidos). `cargaDaEnt0`: quando o Focco sabe em que carga(s) os pedidos do caminhão estão agora (`focCargas`, sem `naoEnc`),
 só valem os agendamentos dessas cargas; se nenhum bate, usa a carga do Focco (`focObj`). Sem leitura do Focco para os pedidos, continua como antes. Teste: `testes/teste-cargamudou.js` (4).
+
+## 04/12/2026 (tarde) · v383 · "Agendar a carga" não filtra mais o quadro
+"ele filtra a carga, não pode isso": `irQuadro(fn,q)` não põe mais `q` na busca do quadro; usa só para achar o cartão, rolar até ele e destacar por 2,6 s (`.bd-cdluz`).
+Filtro deixado pela versão anterior (`B.sqAuto`) é limpo. `teste-solfoco.js` confere que a busca fica vazia e nenhum cartão some.
+
+## 04/12/2026 (tarde) · v384 · Texto: "ficaram" e "vieram"
+"ficaram está escrito errado": faixa do Hoje na TV Agendados dizia "2 ficouaram de antes" → "2 ficaram de antes (reagendar)"; aviso dos Totais "não veioram" → "não vieram".

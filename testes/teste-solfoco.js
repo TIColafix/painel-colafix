@@ -37,8 +37,8 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.evaluate(()=>__T.go('agsol')); await H.dorme(600); v=await vis(); ok('A pesquisa continua depois de redesenhar', v.length===1&&await p.inputValue('#bd-sq')==='sem carga');
  await p.fill('#bd-sq',''); await H.dorme(300);
  await p.evaluate(()=>{ const c=[...document.querySelectorAll('[data-bd-drag]')].find(e=>e.innerText.includes('CLIENTE FOCCO')); c.querySelector('[data-act="bd-s-irag"]').click(); }); await H.dorme(1500);
- const ag=await p.evaluate(()=>({quadro:!!document.querySelector('#view .bd-cols'),lista:!!document.querySelector('#view .ag-head'),jan:!!window.__agend.ed,txt:[...document.querySelectorAll('dialog[open],.pc-jan,.ag-jan,#ag-diario')].map(e=>e.innerText.replace(/\s+/g,' ').slice(0,200)).join(' | ')}));
- ok('"Agendar a carga" (04/12) abre a janela de agendar em cima do quadro, sem ir para a Lista de agendamentos', ag.quadro&&!ag.lista&&ag.jan&&/3011202610/.test(ag.txt), JSON.stringify(ag));
+ const ag=await p.evaluate(()=>({sq:(document.getElementById('bd-sq')||{}).value||'',escondidos:[...document.querySelectorAll('#view .bd-cd')].filter(x=>x.style.display==='none').length,quadro:!!document.querySelector('#view .bd-cols'),lista:!!document.querySelector('#view .ag-head'),jan:!!window.__agend.ed,txt:[...document.querySelectorAll('dialog[open],.pc-jan,.ag-jan,#ag-diario')].map(e=>e.innerText.replace(/\s+/g,' ').slice(0,200)).join(' | ')}));
+ ok('"Agendar a carga" (04/12) abre a janela de agendar em cima do quadro, sem ir para a Lista e sem filtrar o quadro', ag.quadro&&!ag.lista&&ag.jan&&/3011202610/.test(ag.txt)&&!ag.sq&&!ag.escondidos, JSON.stringify(ag));
  await p.evaluate(()=>{ try{ window.__agend.jan&&window.__agend.jan.fechar(); }catch(e){} });
  await H.dorme(4500); await p.evaluate(()=>__T.go('agsol')); await H.dorme(800);
  const cc=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.bd-cd')].find(e=>e.innerText.includes('CLIENTE JA CARREGOU')); return c?{col:(c.closest('[data-bd-drop]')||{}).dataset.bdDrop,t:c.innerText.replace(/\s+/g,' ')}:null; });

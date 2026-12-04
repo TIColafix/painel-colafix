@@ -815,3 +815,11 @@ Continuam com cor: vermelho (esperando/atrasado), laranja (sem agenda/sem carga)
 - "Abrir a carga" do menu do caminhão no diário (`bd-cg`): mesmo caminho.
 - O dia do Calendário (`ag-verdia`) continua abrindo a lista do dia (não tem equivalente no quadro).
 - Testes: `teste-solfoco.js` atualizado (janela em cima do quadro; busca pela carga acha também o cartão da coluna do Focco).
+
+## 04/12/2026 · v375 · Estoque do Focco nas cargas (robô 04/12)
+"se clicar ali no almox aparece o estoque": o "Gerenciar cargas" aceita `Almoxarifado=3` e mostra a coluna Estoque por item + selo "Estoque suficiente / Sem estoque: N itens".
+- Robô (fora do painel, `robo-cargas.js` 04/12): `almoxEstoque` (padrão [3]) vai na consulta; colunas achadas pelo nome do cabeçalho; item ganha `es`; carga ganha `est`;
+  o selo do estoque (title "Estoque nos almoxarifados selecionados", classe --closed/--complete) não é mais lido como situação.
+- Painel (`bordo.js`): `estMapa()` {empresa:{código: estoque}} da última leitura de `cargasfocco/gerenciar`; `estCel`. Coluna "Estoque" na janela da carga e nos Totais do dia
+  (por empresa quando há duas), vermelho com "faltam X" quando o que falta passa do estoque. Sem `es` (robô antigo) a coluna não aparece.
+- Teste: `testes/teste-estoque.js`.

@@ -262,7 +262,12 @@
   function totpHtml(x){ const r=soma([x]), n=(x.itens||[]).length, ss=faltasDe(x);
     return `<div class="ag-rl">Total a carregar</div><div class="ag-pbig">${esc(!(r.pal>0)&&r.semPal.length?unTxt(r):palTxt(r))}</div><div class="ag-run">${esc(!(r.pal>0)&&r.semPal.length?'sem palete cadastrado':unTxt(r))}${r.kg?' · '+esc(fKg(r.kg)):''}</div>
       ${fora(r).length?`<div class="ag-rw">Sem palete (ficam na unidade): ${esc(foraTxt(r))}</div>`:''}
-      <div class="ag-rs"><span>${n} ite${n>1?'ns':'m'}</span>${n&&x._id?itBt('ag-itens',x._id,'lnk'):''}${!comSaldo()?'':ss.length?`<b class="ag-f" title="${esc(ss.map(i=>i.cod+' '+fN(i._falta)).join(' · '))}">${ss.length} sem estoque suficiente: ${esc(ss.slice(0,3).map(i=>i.cod).join(', '))}${ss.length>3?' +'+(ss.length-3):''}</b>`:'<b class="ag-okt">todos com estoque</b>'}</div>${veicHtml(r)}`; }
+      <div class="ag-rs"><span>${n} ite${n>1?'ns':'m'}</span>${n&&x._id?itBt('ag-itens',x._id,'lnk'):''}${!comSaldo()?'':ss.length?`<b class="ag-f" title="${esc(ss.map(i=>i.cod+' '+fN(i._falta)).join(' · '))}">${ss.length} sem estoque suficiente: ${esc(ss.slice(0,3).map(i=>i.cod).join(', '))}${ss.length>3?' +'+(ss.length-3):''}</b>`:'<b class="ag-okt">todos com estoque</b>'}</div>${estFocHtml(x)}${veicHtml(r)}`; }
+  /* 04/12/2026: estoque do Focco (robô, almox. da expedição) para os itens deste agendamento, da empresa dele */
+  function estFocHtml(x){ try{ if(!P.estFalta||!(x.itens||[]).length) return ''; const e=x.empresa||{}, r=P.estFalta((x.itens||[]).map(i=>({cod:i.cod,pend:qtdDe(i),un:i.un})),e.nome||(e.cod?'Empresa '+e.cod:'')); if(!r||!r.conhecidos) return '';
+    const lt=P.estLido(), qd=lt?' (robô, '+hm(lt)+')':'';
+    return r.falta.length?`<div class="ag-estf"><b>Estoque no Focco${esc(qd)}: falta${r.falta.length>1?'m':''} ${r.falta.length} ite${r.falta.length>1?'ns':'m'}</b>${r.falta.slice(0,5).map(o=>`<span>${esc(o.c)} · precisa ${esc(fN(o.q))}, tem ${esc(fN(o.es))} → faltam <b>${esc(fN(o.f))}</b> ${esc(String(o.un||'').toLowerCase())}</span>`).join('')}${r.falta.length>5?`<span>+${r.falta.length-5}</span>`:''}</div>`
+      :`<div class="ag-estf ok">✓ Estoque no Focco${esc(qd)} cobre os ${r.conhecidos} ite${r.conhecidos>1?'ns':'m'}${r.conhecidos<r.total?' (de '+r.total+')':''}</div>`; }catch(er){ return ''; } }
   /* peso e paletes × veículo escolhido; o menor veículo em que a carga cabe */
   function veicHtml(r){ const vk=A.jan?val('#ag-veic'):'', v=vk?veicDe(vk):null, mn=menorVeic(r), m=maiorV(); let h='';
     if(acimaMaior(r)) h+=`<div class="ag-rw ag-vc">Acima do maior veículo (${esc((m.v||{}).nome||'')}: ${fN(m.pal)} paletes · ${esc(fKg(m.kg))}). Divida a carga.</div>`;
@@ -1602,7 +1607,7 @@
   .ag-run{font-size:14px;margin-top:2px}
   .ag-rw{margin-top:6px;font-size:12px;color:var(--warn)}
   .ag-rs{display:flex;flex-direction:column;gap:2px;margin-top:10px;font-size:13px;color:var(--muted)}
-  .ag-f{color:var(--crit);font-weight:600}.ag-okt{color:var(--ok);font-weight:600}
+  .ag-f{color:var(--crit);font-weight:600}.ag-okt{color:var(--ok);font-weight:600}.ag-estf{display:flex;flex-direction:column;gap:2px;margin:8px 0 4px;padding:8px 10px;border-radius:8px;background:#fbe9e8;color:#7d1d18;font-size:12.5px}.ag-estf.ok{background:#eaf5ee;color:#1f5c3a}.ag-estf span{font-size:12px}
   .ag-dv{margin:4px 0 0;font-size:13px;color:var(--muted)}.ag-dv b{color:var(--teal-strong);font-weight:600}
   .ag-jan .pc-jb>*{flex-shrink:0}.ag-jan .ag-h3{margin:8px 0 0;font-size:14px;font-weight:600}
   .ag-it td,.ag-it th{font-size:13px;padding-top:7px;padding-bottom:7px}

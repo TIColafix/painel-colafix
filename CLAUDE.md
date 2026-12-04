@@ -831,3 +831,14 @@ Continuam com cor: vermelho (esperando/atrasado), laranja (sem agenda/sem carga)
   Pedido que saiu do Focco NÃO é tirado: histórico "o pedido N não está mais na carga (continua aqui; confira)", uma vez só (`focSaiu`).
 - A vigia rodava só na Lista de agendamentos; agora roda também no quadro (`P.agVigia`, chamado pelo quadro do bordo.js).
 - Teste: `testes/teste-agpedfoc.js`.
+
+## 04/12/2026 · v377 · Estoque do Focco em mais lugares ("pode fazer tudo")
+Base: `estMapa()`/`estDe()` (v375). Novo `estFalta(itens, empresa)` = itens cujo pendente (quantidade − atendida) passa do estoque da empresa · `estPill` · `estTxt`.
+Exportados `P.estFalta`, `P.estTxt`, `P.estLido` (usados pela janela do agendamentos.js). `empCurta` entende "Empresa 9"/"Empresa 1" sem nome.
+1. Quadro: selo "✓ Estoque ok" / "Sem estoque: AC0001…" (title com o detalhe) nos cartões do Focco (por empresa), nas solicitações não carregadas e nos agendamentos diretos.
+   Janela de agendar (`estFocHtml` no `totpHtml`): "Estoque no Focco (robô, HH:MM): falta N itens · AC0001 precisa X, tem Y → faltam Z" ou "✓ cobre os N itens".
+2. Totais do dia (aba Agendados): botão "Hoje até <2º dia útil> · falta produzir" (`B.tot.dia='prox'`, `totDia` soma os 3 dias); coluna "Estoque · falta produzir";
+   resumo "N materiais sem estoque suficiente…" (`.bd-estres`) também nos dias comuns e na aba do diário.
+3. Meu dia: "N cargas agendadas para hoje sem estoque" (crit), "…para amanhã…" (warn), "N caminhões no pátio esperando item sem estoque" (warn).
+4. TV do diário: "· sem estoque" em vermelho embaixo do nº da carga de caminhão ainda não carregado (title com o detalhe).
+Sem `es` no robô (robô antigo) nada disso aparece. Teste: `testes/teste-estoque2.js` (9).

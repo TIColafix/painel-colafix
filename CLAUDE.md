@@ -800,3 +800,10 @@ Pedido: "pensando na lei de Hick os menus precisam ser enxugados mas mantendo as
 "pode melhorar o layout do diário tirando o azul e roxo": só CSS (fim do bloco de estilo do bordo.js, seletores com `body` na frente para vencer as regras antigas).
 Carga (`.bd-tvcgb`), empresa embaixo da carga, "+N clientes" (`.bd-clm`), "+ pedido" (`.bd-tvadd`), "Agendado p/ dia" (antecipado), Descarga e o "+ motivo" ficam em grafite/cinza.
 Continuam com cor: vermelho (esperando/atrasado), laranja (sem agenda/sem carga), verde (agendado/finalizado).
+
+## 04/12/2026 · v373 · Totais do dia por aba
+"nos Totais do dia, nessa aba considerar só os caminhões que estão aí, e no Agendados só os agendados".
+- `B.tot.src` = 'pat' quando aberto na aba Diário de bordo, 'ag' na aba Agendados (troca de dia mantém). `totPatio(ver)`: caminhões da lista (`vivos(B.ent)`, sem desistente e sem Descarga),
+  itens por `cargaDaEnt` (sem repetir a carga); falta = sem Carregado/Finalizado; já carregou = com Carregado ou Finalizado. Sem os botões de dia; contagem em caminhões.
+- Aba Agendados continua com `totDia` (agendamentos do dia, com os dias seguintes e os que ficaram de antes).
+- Testes: novo `teste-totpatio.js`; `teste-totdia.js` e `teste-duasemp.js` abrem os Totais na aba Agendados.

@@ -21,6 +21,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Mostra o resumo de cada empresa (Fixcol 5 paletes, Colafix 6 paletes + 48 sc)', /Fixcol 5 paletes? fechados?/.test(t)&&/Colafix 6 paletes fechados \+ 48 sc soltos/.test(t), t.slice(0,400));
  await p.screenshot({path:'/tmp/duasemp-itens.png'});
  await p.click('.bd-tvit .bd-tvitc'); await H.dorme(300);
+ await p.click('[data-act="bd-tvaba"][data-v="agend"]'); await H.dorme(600); /* 04/12: Totais dos agendados é na aba Agendados */
  await p.click('[data-act="bd-tot"]'); await H.dorme(700);
  t=await p.evaluate(()=>{ const x=document.querySelector('.bd-tvit'); return x?x.innerText.replace(/\s+/g,' '):''; });
  const th=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvit th')].map(x=>x.innerText));
@@ -30,7 +31,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Agendamento de ontem que não veio entra no que falta, com aviso', /AC0001/.test(t)&&/de dias anteriores que não veio/.test(t), t.slice(0,300));
  await p.screenshot({path:'/tmp/duasemp-totais.png'});
  await p.click('.bd-tvit .bd-tvitc'); await H.dorme(300);
- await p.click('[data-act="bd-tvaba"][data-v="agend"]').catch(()=>{}); await H.dorme(800);
+ await H.dorme(300);
  t=await p.evaluate(()=>document.body.innerText.replace(/\s+/g,' '));
  ok('TV Agendados: "Ficou de …" no Hoje e "1 ficou de antes" na faixa do Hoje', /CLIENTE DE ONTEM/.test(t)&&/Ficou de .* reagendar/.test(t)&&/1 ficou de antes \(reagendar\)/.test(t), t.slice(t.indexOf("Agendados hoje"),t.indexOf("Agendados hoje")+700));
  ok('Sem erros', !er.length, er.join('|'));

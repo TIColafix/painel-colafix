@@ -13,7 +13,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
  const B=await H.abrir({viewport:{width:1600,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
- await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="agend"]'); await H.dorme(600); /* 04/12: na aba Agendados soma os agendados */
  await p.click('[data-act="bd-tot"]'); await H.dorme(600);
  const pop=()=>p.evaluate(()=>{ const x=document.querySelector('.bd-tvit[aria-label="Totais do dia"]'); return x?x.innerText.replace(/\s+/g,' '):''; });
  let t=await pop(); ok('Abre em "Falta carregar": 2 cargas agendadas, 1 já carregou', /3 cargas agendadas · 2 já carregaram/.test(t)&&/O que ainda falta carregar/.test(t)&&/Falta carregar · 1 carga/.test(t), t);

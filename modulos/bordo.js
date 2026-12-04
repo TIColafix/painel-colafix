@@ -553,7 +553,16 @@
     xs.forEach(x=>{ const k=x.carga?'c'+x.carga:'a'+x._id; if(vistos.has(k)) return; vistos.add(k); const cg=cargaDoAg(x), its=cg?cg.it():[]; nC++; if(!its.length){ semIt++; return; }
       its.forEach(i=>{ const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c,d:i.d,un:i.un,q:0,cs:new Set(),pe:{}}); o.q+=i.q; o.cs.add(cg.num||x.cliente||x._id); const em=i.emp||cg.emp||'Sem empresa'; o.pe[em]=(o.pe[em]||0)+i.q; }); });
     return {nC,semIt,nFoi,nFal,nFic:todos.filter(ficouAg).length,ls:Object.values(it).sort((a,b)=>b.q-a.q)}; }
-  function totHtml(){ if(!B.tot) return ''; const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], d=dias.includes(B.tot.dia)?B.tot.dia:h0, ver=B.tot.ver||'falta', T=totDia(d,ver), ls=T.ls;
+  /* 04/12/2026 ("nos Totais do dia, nessa aba considerar só os caminhões que estão aí, e no Agendados só os agendados"):
+     aberto na aba Diário de bordo, soma as cargas dos caminhões da lista (falta = ainda não carregou · já carregou = Carregado ou Finalizado);
+     aberto na aba Agendados, continua somando os agendamentos do dia (totDia). Descarga e desistente não entram. */
+  function totPatio(ver){ const vs=vivos(B.ent||[]).filter(e=>!e.des&&!ehDesc(e)), foi=e=>!!((e.et||{}).carr||(e.et||{}).fim), vistos=new Set(), it={}; let nC=0, semIt=0;
+    const nFoi=vs.filter(foi).length, nFal=vs.length-nFoi;
+    vs.filter(e=>ver==='tudo'||(ver==='foi'?foi(e):!foi(e))).forEach(e=>{ nC++; const cg=cargaDaEnt(e); if(!cg){ semIt++; return; } const k=(cg.k||'')+'|'+(cg.num||e._id); if(vistos.has(k)) return; vistos.add(k);
+      let its=[]; try{ its=cg.it()||[]; }catch(er){} if(!its.length){ semIt++; return; }
+      its.forEach(i=>{ const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c,d:i.d,un:i.un,q:0,cs:new Set(),pe:{}}); o.q+=i.q; o.cs.add(String(cg.num||e.mot).replace(/^0+(?=\d)/,'')); const em=i.emp||cg.emp||'Sem empresa'; o.pe[em]=(o.pe[em]||0)+i.q; }); });
+    return {nC,semIt,nFoi,nFal,nFic:0,pat:true,ls:Object.values(it).sort((a,b)=>b.q-a.q)}; }
+  function totHtml(){ if(!B.tot) return ''; const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], pat=B.tot.src==='pat', d=pat?h0:dias.includes(B.tot.dia)?B.tot.dia:h0, ver=B.tot.ver||'falta', T=pat?totPatio(ver):totDia(d,ver), ls=T.ls;
     const S_=P.agSomaItens&&ls.length?P.agSomaItens(ls.map(i=>({c:i.c,d:i.d,un:i.un,q:i.q}))):null, n=(x,dd)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:dd==null?2:dd});
     let pf=0, sol=0, sc=0; ls.forEach(i=>{ const u=String(i.un||'').toUpperCase(), pp=S_&&S_.porCod[String(i.c).toUpperCase()]; if(u==='SC') sc+=i.q; if(pp>0){ const z=palSc(i.q,i.q/pp,i.un); pf+=z.f; if(u==='SC') sol+=z.r; } else if(u==='SC') sol+=i.q; });
     /* 03/12 noite ("um total por empresas, ex.: o total restante de AC3 na Fixcol é 10 paletes e 9 na Colafix") */
@@ -563,13 +572,13 @@
     const resE=em=>{ let f=0,r=0; ls.forEach(i=>{ const q=(i.pe||{})[em]||0; if(!q) return; const z=zE(i,q); if(z){ f+=z.f; if(String(i.un||'').toUpperCase()==='SC') r+=z.r; } else if(String(i.un||'').toUpperCase()==='SC') r+=q; }); return `<span class="bd-tvemp ${/fixcol/i.test(em)?'fx':/colafix/i.test(em)?'cf':''}">${esc(em)}</span> <b>${f}</b> palete${f===1?'':'s'} fechado${f===1?'':'s'}${r?' + '+n(r,0)+' sc soltos':''}`; };
     const chip=(v,r,c)=>`<div class="bd-tvchip${c?' '+c:''}"><b>${v}</b><span>${r}</span></div>`, nomeD=x=>(x===h0?'Hoje · ':'')+DSL[new Date(x+'T12:00:00').getDay()]+' '+br(x);
     return `<div class="bd-tvit" role="dialog" aria-modal="true" aria-label="Totais do dia" data-act="bd-totx"><div class="bd-tvitb" data-act="bd-totin">
-      <div class="bd-tvith"><div><span class="bd-tvitk">Totais do dia · ${T.nFal+T.nFoi} carga${T.nFal+T.nFoi===1?'':'s'} agendada${T.nFal+T.nFoi===1?'':'s'} · ${T.nFoi===1?'1 já carregou':T.nFoi+' já carregaram'}</span><b>${ver==='foi'?'O que já carregou':ver==='tudo'?'Quanto de cada material':'O que ainda falta carregar'}</b><span>${esc(nomeD(d))}</span></div><button type="button" class="bd-tvitc" data-act="bd-totx" aria-label="Fechar">✕ Fechar</button></div>
-      <nav class="bd-totd" aria-label="Dia">${dias.map(x=>`<button type="button" data-act="bd-tot" data-v="${x}" aria-pressed="${x===d}">${esc(nomeD(x))}</button>`).join('')}</nav>
-      <nav class="bd-totd bd-totv" aria-label="Situação">${[['falta','Falta carregar',T.nFal],['foi','Já carregou',T.nFoi],['tudo','Tudo',T.nFal+T.nFoi]].map(([k,t,q])=>`<button type="button" data-act="bd-totver" data-v="${k}" aria-pressed="${ver===k}">${t} · ${q} carga${q===1?'':'s'}</button>`).join('')}</nav>
+      <div class="bd-tvith"><div><span class="bd-tvitk">${pat?`Totais dos caminhões do diário · ${T.nFal+T.nFoi} caminh${T.nFal+T.nFoi===1?'ão':'ões'}`:`Totais do dia · ${T.nFal+T.nFoi} carga${T.nFal+T.nFoi===1?'':'s'} agendada${T.nFal+T.nFoi===1?'':'s'}`} · ${T.nFoi===1?'1 já carregou':T.nFoi+' já carregaram'}</span><b>${ver==='foi'?'O que já carregou':ver==='tudo'?'Quanto de cada material':'O que ainda falta carregar'}</b><span>${esc(nomeD(d))}</span></div><button type="button" class="bd-tvitc" data-act="bd-totx" aria-label="Fechar">✕ Fechar</button></div>
+      ${pat?'':`<nav class="bd-totd" aria-label="Dia">`+dias.map(x=>`<button type="button" data-act="bd-tot" data-v="${x}" aria-pressed="${x===d}">${esc(nomeD(x))}</button>`).join('')+'</nav>'}
+      <nav class="bd-totd bd-totv" aria-label="Situação">${[['falta','Falta carregar',T.nFal],['foi','Já carregou',T.nFoi],['tudo','Tudo',T.nFal+T.nFoi]].map(([k,t,q])=>`<button type="button" data-act="bd-totver" data-v="${k}" aria-pressed="${ver===k}">${t} · ${q} ${pat?(q===1?'caminhão':'caminhões'):(q===1?'carga':'cargas')}</button>`).join('')}</nav>
       ${ls.length?`<div class="bd-tvchips">${chip(S_&&S_.pal>0?String(pf):'—','paletes fechados','pal')}${chip(n(sol,0),'sacos soltos','sc')}${chip(n(sc,0),'sacos no total')}${S_&&S_.pal>0?chip(n(S_.pal),'paletes (com os soltos)'):''}${S_&&S_.kg?chip(n(S_.kg/1000,1)+' t','peso'):''}${chip(ls.length,ls.length===1?'material':'materiais')}</div>
       ${emps.length>1||(emps.length===1&&emps[0]!=='Sem empresa')?`<div class="bd-totemp">${emps.map(resE).join('<i></i>')}</div>`:''}
       ${T.nFic&&d===h0?`<p class="bd-tvitw">${T.nFic} agendamento${T.nFic>1?'s':''} de dias anteriores que não veio${T.nFic>1?'ram':''} entra${T.nFic>1?'m':''} aqui até ser${T.nFic>1?'em':''} reagendado${T.nFic>1?'s':''}.</p>`:''}
-      ${T.semIt?`<p class="bd-tvitw">${T.semIt} carga${T.semIt>1?'s':''} sem itens (sem o PDF do pedido e sem a carga do Focco): não entra${T.semIt>1?'m':''} na soma.</p>`:''}
+      ${T.semIt?(pat?`<p class="bd-tvitw">${T.semIt} caminh${T.semIt>1?'ões':'ão'} sem carga ou sem itens (sem carga do Focco, fora do Focco ou sem o PDF): não entra${T.semIt>1?'m':''} na soma.</p>`:`<p class="bd-tvitw">${T.semIt} carga${T.semIt>1?'s':''} sem itens (sem o PDF do pedido e sem a carga do Focco): não entra${T.semIt>1?'m':''} na soma.</p>`):''}
       <table class="bd-tvitt"><thead><tr><th>Código</th><th class="l">Material</th><th>Quantidade</th><th>Paletes fechados</th><th>Soltos</th>${emps.length>1?emps.map(em=>`<th>${esc(em)}</th>`).join(''):''}<th>Cargas</th></tr></thead><tbody>${ls.map(i=>{ const pp=S_&&S_.porCod[String(i.c).toUpperCase()], z=pp>0?palSc(i.q,i.q/pp,i.un):null;
         return `<tr><td class="b cd">${esc(i.c)}</td><td class="l">${esc(i.d)}</td><td class="b">${n(i.q)} <small>${esc(i.un)}</small></td><td class="b">${z?(z.f||'—'):'—'}</td><td>${z?(z.r?n(z.r)+' <small>'+esc(i.un)+'</small>':'—'):'<small>sem palete</small>'}</td>${emps.length>1?emps.map(em=>celE(i,em)).join(''):''}<td title="${esc([...i.cs].join(', '))}">${i.cs.size}</td></tr>`; }).join('')}</tbody></table>`
       :`<p class="bd-tvvz">${T.nC?'As cargas deste dia ainda não têm itens.':'Nenhuma carga agendada neste dia.'}</p>`}
@@ -1267,7 +1276,7 @@
     if(a==='bd-filt'){ B.filt=v; P.render(); return; }
     if(a==='bd-dia'){ const n=+v; B.dia=n===0?B.diaLive:addD(B.dia,n); if(B.dia>B.diaLive) B.dia=B.diaLive; if(B.dia!==B.diaLive) lerOutro(B.dia); else B.outro=null; P.render(); return; }
     if(a==='bd-csv') return csvDia();
-    if(a==='bd-tot'){ B.tot={dia:v||B.diaLive,em:Date.now()}; B.tv.fixo=Date.now(); P.render(); return; }
+    if(a==='bd-tot'){ B.tot={dia:v||B.diaLive,em:Date.now(),src:v&&B.tot?B.tot.src:(B.tv.aba==='agend'?'ag':'pat')}; B.tv.fixo=Date.now(); P.render(); return; }
     if(a==='bd-totx'){ B.tot=null; P.render(); return; }
     if(a==='bd-totin') return;
     if(a==='bd-ib'){ B.ib={q:'',em:Date.now()}; B.tv.fixo=Date.now(); P.render(); setTimeout(()=>{ const i=document.getElementById('bd-ib-q'); if(i) i.focus(); },60); return; }

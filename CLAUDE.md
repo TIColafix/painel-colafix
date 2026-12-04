@@ -872,3 +872,8 @@ Totais: faixa da transferência em blocos (`.bd-trt` título · `.bd-trn` Enviar
 total e paletes) e as linhas de cada carga: Nº do diário · Motorista · Placa · Carga · Empresa · Cliente · Pedido · Quantidade · Paletes ("Dia" a mais em "Hoje até…").
 Os totais guardam o detalhe por item (`o.det`: aba Diário = caminhão; aba Agendados = caminhão ligado (`entLig`) ou placa/motorista do agendamento). Itens do Focco levam `cli` do pedido.
 Teste: `testes/teste-faltapdf.js` (5; `JSPDF_REAL=1`).
+
+## 04/12/2026 (tarde) · v382 · Carga do caminhão = carga atual do Focco
+"tá puxando errado a carga dele no diário: no Focco está uma e no diário duas" (Victor: pedidos 170413/170414 na carga 412202607; o diário mostrava 412202611 + 312202305,
+cargas antigas de agendamentos com os mesmos pedidos). `cargaDaEnt0`: quando o Focco sabe em que carga(s) os pedidos do caminhão estão agora (`focCargas`, sem `naoEnc`),
+só valem os agendamentos dessas cargas; se nenhum bate, usa a carga do Focco (`focObj`). Sem leitura do Focco para os pedidos, continua como antes. Teste: `testes/teste-cargamudou.js` (4).

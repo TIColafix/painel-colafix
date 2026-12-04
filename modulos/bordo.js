@@ -905,7 +905,13 @@
   const fcLbl=(o,todas)=>o.num+((todas||[]).filter(x=>x.num===o.num).length>1||(B.ger&&((B.ger.cargas||{})[o.num]||{}).outras&&((B.ger.cargas||{})[o.num].outras||[]).length)?' ('+empCurta(o.emp)+')':'');
   /* 02/12/2026 ("um atalho no diário de bordo para a carga"): a carga do caminhão pelo agendamento ligado, pelo pedido ou pela carga do Focco */
   function cargaDaEnt(e){ const cg=cargaDaEnt0(e); if(cg&&e&&(e.et||{}).fat&&typeof cg.it==='function'){ const f0=cg.it; return Object.assign({},cg,{it:()=>f0().map(i=>Object.assign({},i,{fatd:true}))}); } return cg; }
-  function cargaDaEnt0(e){ if(e&&e.fora) return null; try{ const vz=new Set(), ags=(e.agIds||[]).map(agDe).filter(Boolean).concat(agsLocal(e.peds||[])).filter(x=>x&&x.status!=='cancelado'&&x.status!=='devolvido'&&!vz.has(x._id)&&vz.add(x._id)); const a=ags.find(x=>x.carga)||ags[0];
+  function cargaDaEnt0(e){ if(e&&e.fora) return null; try{ const vz=new Set(); let ags=(e.agIds||[]).map(agDe).filter(Boolean).concat(agsLocal(e.peds||[])).filter(x=>x&&x.status!=='cancelado'&&x.status!=='devolvido'&&!vz.has(x._id)&&vz.add(x._id));
+      /* 04/12 tarde ("tá puxando errado a carga dele: no Focco está uma e no diário duas"): o pedido muda de carga no Focco e os agendamentos
+         antigos com o mesmo pedido continuavam entrando. Quando o Focco sabe em que carga os pedidos do caminhão estão AGORA, só valem os
+         agendamentos dessa(s) carga(s); se nenhum bate, a carga é a do Focco. */
+      const zN=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,''), fset=new Set(focCargas(e.peds||[]).filter(o=>!o.naoEnc).map(o=>zN(o.num)));
+      if(fset.size&&ags.length){ const bate=ags.filter(y=>y.carga&&fset.has(zN(y.carga))); if(bate.length) ags=bate; else { const f=focObj(e.peds||[]); if(f) return f; } }
+      const a=ags.find(x=>x.carga)||ags[0];
       if(a){ const v2=new Set(), xs=ags.flatMap(y=>y.carga?(B.ag||[]).filter(x=>x.carga===y.carga&&x.status!=='cancelado'&&x.status!=='devolvido'):[y]).filter(y=>!v2.has(y._id)&&v2.add(y._id));
         const its=xs.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||'',emp:empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''),fatd:fatCarga(y.carga,empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''))})));
         const pAll=[...new Set(xs.flatMap(pedsDe).concat(e.peds||[]))];

@@ -788,3 +788,10 @@ Pedido: "pensando na lei de Hick os menus precisam ser enxugados mas mantendo as
 - Células Mix/Faturado/Carregado com "—" (diário, TV, celular); `marcar` não aplica o par Carregado+Finalizado na Descarga.
 - TV: carga "descarga", agenda "Descarga · sem agenda"; diário: agenda "Descarga"; `sincroniza` não procura agenda/solicitação para Descarga; TV dos motoristas: "DESCARREGANDO".
 - Relatório/CSV: coluna Tipo = Descarga. Teste: `testes/teste-bordodesc.js`.
+
+## 04/12/2026 · v371 · Pedidos fora do Focco (Nop Cimento)
+"no sem carga temos clientes que não são do Focco: ter a opção de colocar Nop Cimento e o número dos pedidos".
+- Formulário do caminhão: "Origem dos pedidos" = Focco · Nop Cimento · Outro (nome digitado, `#bd-f-fora-tx`); grava `bordo.fora` (null = Focco). `FORA_ORIG` = lista fixa.
+- Com origem: `olhaAg` não procura carga/agendamento (aviso "fora do Focco"); `cargaDaEnt` devolve null; TV mostra a origem + pedidos no lugar de "sem carga"
+  (toque abre o formulário); diário: "Nop Cimento · fora do Focco" embaixo do cliente; celular: o botão mostra a origem; CSV: pedidos "(Nop Cimento)"; pesquisa acha pela origem.
+- Teste: `testes/teste-bordofora.js`.

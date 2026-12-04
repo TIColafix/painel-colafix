@@ -539,7 +539,22 @@
   const snapDe=o=>{ const m={}; focItens(o).forEach(i=>{ const c=String(i.cod).toUpperCase(); m[c]=(m[c]||0)+(qtdDe(i)||0); }); return {it:m,pl:Math.round(+o.pl||0)}; };
   let _vig='';
   async function focVigia(){ if(!pode()||!A.lido.a) return; const chave=[(A.foc&&A.foc._lido)||'',(A.ger&&A.ger.lido)||''].join('|'); if(!chave.replace('|','')||chave===_vig) return; _vig=chave;
-    for(const x of A.abertos.filter(x=>x.carga&&x.status!=='devolvido')){ const o=focDe(x.carga,x), fi=focInfo(x.carga,x); if(!o||!fi||fi.naoEnc||!(o.it||[]).length) continue;
+    for(const x of A.abertos.filter(x=>x.carga&&x.status!=='devolvido')){ const o=focDe(x.carga,x), fi=focInfo(x.carga,x); if(!o||!fi||fi.naoEnc) continue;
+      /* 04/12/2026 ("não puxou todos os pedidos, por quê?"): o agendamento guardava só os pedidos do dia em que foi criado; pedido que o
+         faturamento juntou depois na carga do Focco não entrava. Agora, a cada leitura, pedido novo da carga entra no agendamento (fica no
+         histórico) e, se os itens do agendamento ainda são os do Focco (iguais à última versão vista), os itens passam a ser os de agora.
+         Pedido que saiu do Focco não é tirado: só fica anotado. */
+      try{ const fp=[...new Set((fi.peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean))], ap=[...new Set((x.pedidos&&x.pedidos.length?x.pedidos:String(x.pedido||'').split(/[^\d]+/)).map(p=>String(p).replace(/\D/g,'')).filter(Boolean))];
+        const novos=fp.filter(p=>!ap.includes(p)), sairam=ap.filter(p=>fp.length&&!fp.includes(p)), jaAvisou=(x.focSaiu||'')===sairam.join(',');
+        if(novos.length||(sairam.length&&!jaAvisou)){ const em=new Date().toISOString(), lt=fi.lido||em, up={}, tx=[];
+          if(novos.length){ const ps=ap.concat(novos); Object.assign(up,{pedidos:ps,pedido:ps.join(', ')},ps.length>1?{ehCarga:true}:{}); tx.push('entrou'+(novos.length>1?'ram':'')+' na carga o'+(novos.length>1?'s':'')+' pedido'+(novos.length>1?'s ':' ')+novos.join(', '));
+            const v0=x.focSnap, meu={}; (x.itens||[]).forEach(i=>{ const c=String(i.cod).toUpperCase(); meu[c]=(meu[c]||0)+(qtdDe(i)||0); });
+            const iguais=v0&&v0.it&&Object.keys(Object.assign({},meu,v0.it)).every(c=>Math.round(meu[c]||0)===Math.round(v0.it[c]||0));
+            if((o.it||[]).length&&(iguais||!(x.itens||[]).length)){ up.itens=focItens(o,x.itens); up.focSnap=snapDe(o); tx.push('itens atualizados com os do Focco'); } }
+          if(sairam.length&&!jaAvisou){ up.focSaiu=sairam.join(','); tx.push((sairam.length>1?'os pedidos ':'o pedido ')+sairam.join(', ')+' não est'+(sairam.length>1?'ão':'á')+' mais na carga (continua'+(sairam.length>1?'m':'')+' aqui; confira)'); }
+          up.hist=(x.hist||[]).concat([{em,por:'robô do Focco',t:'Focco: '+tx.join(' · ')+' (leitura de '+brC(String(lt).slice(0,10))+' '+hm(lt)+')'}]).slice(-40);
+          await P.db().collection(COL).doc(x._id).set(up,{merge:true}); local(x._id,up); Object.assign(x,up); } }catch(e){ console.warn('[agend] pedidos do Focco',e); }
+      if(!(o.it||[]).length) continue;
       const n=snapDe(o), v=x.focSnap; if(!v||!v.it){ try{ await P.db().collection(COL).doc(x._id).set({focSnap:n},{merge:true}); x.focSnap=n; }catch(e){} continue; }
       const tx=[]; new Set(Object.keys(n.it).concat(Object.keys(v.it))).forEach(c=>{ const a=v.it[c]||0, b=n.it[c]||0; if(Math.round(a)!==Math.round(b)){ const un=((x.itens||[]).find(i=>String(i.cod).toUpperCase()===c)||{}).un||''; tx.push(c+(a&&!b?' saiu (era '+fN(a)+')':!a?' entrou ('+fN(b)+')':' de '+fN(a)+' para '+fN(b))+(un?' '+String(un).toLowerCase():'')); } });
       if(v.pl&&n.pl&&Math.abs(v.pl-n.pl)>=1) tx.push('peso de '+fKg(v.pl)+' para '+fKg(n.pl));
@@ -1056,6 +1071,7 @@
   P.agRobo=roboHtml;
   /* Focco de uma carga para o Diário de bordo: atendido, quando começou e quando terminou */
   /* 03/12 ("o módulo agendamento pode ser só um, com o layout das Solicitações, e uma coluna com cargas do Focco que não estão agendadas") */
+  P.agVigia=()=>{ try{ focVigia().catch(()=>{}); }catch(e){} };  /* 04/12: o quadro (agsol, bordo.js) também roda a vigia do Focco */
   P.agFocSemAg=()=>{ try{ return focLivres().ab.map(o=>({fid:o.fid||o.num,num:cgN(o.num)||String(o.num),dia:o.dia||'',emp:o.emp||'',peds:(o.peds||[]).map(p=>({n:String(p.n),cli:p.cli||''})),q:o.q||0,transp:trNome(o.transp)||'',placa:o.placa||''})); }catch(e){ console.warn('[agend] Do Focco',e); return []; } };
   P.agFocAgendar=fid=>{ if(pode()) focAgendar(fid); };
   P.agLista=()=>({ab:A.abertos||[],fe:A.fechados||[],lido:!!A.lido.a});

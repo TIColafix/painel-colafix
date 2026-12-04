@@ -963,6 +963,7 @@
         <div class="bd-pis">${x.data?`<span class="bd-pi ok">${esc(dsem(x.data))} ${esc(br(x.data))}${x.hora?' · '+esc(x.hora):''}</span>`:'<span class="bd-pi warn">sem dia marcado</span>'}${x.status==='carregado'?`<span class="bd-pi ok">✓ Carregado</span>`:''}${e?`<span class="bd-pi">Diário nº ${e.ord}</span>`:''}${focChip(focDiaCarga(x.carga)||focDiaDe(ps),x.data||'')}</div>${(()=>{ const hh=(x.hist||[]).filter(z=>/^(re)?agendad/i.test(String(z.t||''))).pop(); return quemAg((hh&&hh.por)||x.agPor||'',(hh&&hh.em)||''); })()}
         ${pode()?`<div class="bd-cda"><button type="button" class="bd-b0 sm" data-act="bd-agab" data-v="${esc(x._id)}">${x.status==='aguardando'?'Marcar o dia':x.status==='agendado'?'Abrir / mudar dia':'Abrir'}</button></div>`:''}</article>`; };
     /* cargas do Focco sem agendamento: a mesma carga nas duas empresas vira um cartão só, com as duas */
+    if(P.agVigia&&pode()) setTimeout(()=>P.agVigia(),1500);
     const fsa=(P.agFocSemAg?P.agFocSemAg():[]), fg=new Map(); fsa.forEach(o=>{ const k=String(o.num).replace(/^0+/,''); if(!fg.has(k)) fg.set(k,[]); fg.get(k).push(o); });
     const focCard=([num,os])=>{ const ps=os.flatMap(o=>o.peds), cl=[...new Set(ps.map(p=>p.cli).filter(Boolean))].join(' / '), busca=norm([num,cl,ps.map(p=>p.n).join(' ')].join(' '));
       return `<article class="bd-cd bd-cdfoc" data-b="${esc(busca)}"><div class="bd-cdh"><b>Carga ${esc(num)}</b><span class="bd-cdtag">${esc(os.map(o=>empCurta(o.emp)||'—').join(' + '))}</span></div>

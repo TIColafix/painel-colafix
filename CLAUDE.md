@@ -823,3 +823,11 @@ Continuam com cor: vermelho (esperando/atrasado), laranja (sem agenda/sem carga)
 - Painel (`bordo.js`): `estMapa()` {empresa:{código: estoque}} da última leitura de `cargasfocco/gerenciar`; `estCel`. Coluna "Estoque" na janela da carga e nos Totais do dia
   (por empresa quando há duas), vermelho com "faltam X" quando o que falta passa do estoque. Sem `es` (robô antigo) a coluna não aparece.
 - Teste: `testes/teste-estoque.js`.
+
+## 04/12/2026 · v376 · Pedido que entra depois na carga do Focco entra no agendamento
+"não puxou todos os pedidos, por quê?" (carga 312202301: agendamento com 9 pedidos, Focco com mais): o agendamento guardava os pedidos do dia em que foi criado.
+- `focVigia` (agendamentos.js): a cada leitura do robô, pedido novo da carga (`focInfo().peds`, mesma empresa) entra em `pedidos`/`pedido` (+ `ehCarga`), com histórico
+  "Focco: entrou na carga o pedido N"; se os itens do agendamento ainda eram os do Focco (iguais ao `focSnap`) ou estavam vazios, viram os de agora (`focItens`) e o `focSnap` é atualizado.
+  Pedido que saiu do Focco NÃO é tirado: histórico "o pedido N não está mais na carga (continua aqui; confira)", uma vez só (`focSaiu`).
+- A vigia rodava só na Lista de agendamentos; agora roda também no quadro (`P.agVigia`, chamado pelo quadro do bordo.js).
+- Teste: `testes/teste-agpedfoc.js`.

@@ -865,3 +865,10 @@ Totais: faixa da transferência em blocos (`.bd-trt` título · `.bd-trn` Enviar
 - `estFalta` pula `fatd` (selos, verde, "sem estoque/transferir", Meu dia). Totais somam `pef` (só não faturado) para Estoque, resumo e transferência; coluna Estoque mostra "faturado" quando só há faturado.
   Janela da carga: Estoque = "faturado" para item já faturado.
 - Teste: `testes/teste-estfat.js` (5).
+
+## 04/12/2026 (tarde) · v381 · PDF do que falta carregar, por produto
+"um PDF do que falta carregar, com detalhe de que motorista e carga é, por produto". Totais do dia (as duas abas): botão na linha Falta/Já carregou/Tudo
+("PDF do que falta carregar" / "do que já carregou" / "por produto", `bd-faltapdf` → `faltaPdf`, jsPDF A4). Um bloco por produto (maior quantidade primeiro: código, descrição,
+total e paletes) e as linhas de cada carga: Nº do diário · Motorista · Placa · Carga · Empresa · Cliente · Pedido · Quantidade · Paletes ("Dia" a mais em "Hoje até…").
+Os totais guardam o detalhe por item (`o.det`: aba Diário = caminhão; aba Agendados = caminhão ligado (`entLig`) ou placa/motorista do agendamento). Itens do Focco levam `cli` do pedido.
+Teste: `testes/teste-faltapdf.js` (5; `JSPDF_REAL=1`).

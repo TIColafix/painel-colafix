@@ -29,7 +29,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.evaluate(()=>{ try{ window.__agend.jan&&window.__agend.jan.fechar(); }catch(e){} }); await H.dorme(400);
  await p.evaluate(()=>__T.go('bordo')); await H.dorme(1500);
  const lk=await p.evaluate(()=>[...document.querySelectorAll('[data-act="bd-cg"]')].map(b=>b.dataset.v+':'+b.textContent.trim()));
- ok('Diário: atalho para a carga (pelo agendamento e pelo Do Focco)', lk.some(x=>/^b2:carga 0212202699/.test(x))&&lk.some(x=>/^b1:carga 0212202604 \(Fixcol\) \(Do Focco\)/.test(x)), JSON.stringify(lk));
+ ok('Diário: atalho para a carga (pelo agendamento e pelo Do Focco)', lk.some(x=>/^b2:carga 0212202699/.test(x))&&lk.some(x=>/^b1:carga 0?212202604 \(Fixcol\) \(Do Focco\)/.test(x)), JSON.stringify(lk));
  await p.click('[data-act="bd-cg"][data-v="b2"]'); await H.dorme(2500);
  ok('Atalho abre o agendamento da carga', await p.evaluate(()=>!!document.getElementById('ag-diario')&&window.__agend.ed&&window.__agend.ed.id==='p600009'), await p.evaluate(()=>[!!document.getElementById('ag-diario'),JSON.stringify((window.__agend.ed||{}).id),document.querySelectorAll('dialog,.pc-jan,.jan').length].join(' ')));
  await p.evaluate(()=>{ try{ window.__agend.jan&&window.__agend.jan.fechar(); }catch(e){} }); await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1500);

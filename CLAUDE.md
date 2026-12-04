@@ -756,3 +756,12 @@ Pedido: "melhorar o layout dessas abas para o mais útil possível · colocar o 
   - Coluna do Focco: data no topo do cartão; vermelho "já passou", amarelo "hoje"; mais de 3 pedidos por empresa → "+N pedidos".
   - Caixa da carga da solicitação sem o 0 da frente.
 - Teste novo: `testes/teste-agquemfoc.js` (dados inventados).
+
+## 03/12/2026 (noite) · v367 · Duas empresas na mesma carga, totais por empresa, agendamento que não veio
+- "foi colocado dois pedidos no motorista e puxou só de um pedido (duas cargas em empresas diferentes)": `focObj` junta as cargas de todas as empresas dos pedidos
+  (`focJunta`, uma por empresa: a com mais pedidos do caminhão); `cargaDaEnt` junta todos os agendamentos ligados ao caminhão e, sem itens neles, cai no Focco;
+  nº da carga gravado também traz `outras`. Cada item leva `emp`. Janela de itens com 2 empresas: coluna Empresa + resumo de paletes por empresa (`.bd-totemp`).
+- "um total por empresas (AC3 10 paletes na Fixcol e 9 na Colafix)": `totDia` soma `pe[empresa]`; Totais do dia ganha uma coluna por empresa (paletes fechados + soltos) e o resumo por empresa.
+- "esses que ficaram hoje vão para amanhã?": NÃO mudam de dia sozinhos (só reagendando, com motivo). `ficouAg`: agendado aberto, de até 7 dias atrás, sem chegada e sem caminhão no diário
+  → aparece no Hoje da TV Agendados ("Ficou de qua 02/12 · reagendar", faixa "N ficou de antes") e entra no "Falta carregar" de hoje (com aviso). Não conta em "Agendados hoje".
+- Teste novo: `testes/teste-duasemp.js`; `teste-cargaemp.js` aceita o nº da carga sem o 0 no rótulo.

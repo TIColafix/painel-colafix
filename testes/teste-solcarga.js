@@ -26,6 +26,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Escolhendo a Fixcol entra o pedido dela', c.join()==='700001', c.join());
  await p.fill('#bd-n-ped','170999 '); await H.dorme(300); c=await chips(); ok('Pedido comum continua entrando como pedido', c.includes('170999'), c.join());
  await p.selectOption('#bd-n-rep','r1'); await p.click('[data-act="bd-n-ok"]').catch(()=>{}); await H.dorme(1000);
+
  const sv=await p.evaluate(()=>Object.entries(JSON.parse(localStorage.getItem('__srv')).docs).filter(([k])=>k.startsWith('bordosol/')).map(([,v])=>v));
  ok('A solicitação grava os pedidos e o nº da carga', sv.some(x=>(x.peds||[]).includes('700001')&&x.carga==='212202604'), JSON.stringify(sv.map(x=>({p:x.peds,c:x.carga}))));
  if(process.env.SHOT){ await p.click('[data-act="bd-n-abre"]'); await H.dorme(500); await p.fill('#bd-n-ped','312202306 '); await H.dorme(400); await p.screenshot({path:'/tmp/solnova.png'}); }

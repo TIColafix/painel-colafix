@@ -76,7 +76,10 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{font-size:13px;font-weight:70
   const esc=s=>String(s==null?'':s).replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
   const LS={get:k=>{ try{ return localStorage.getItem(k); }catch(e){ return null; } },set:(k,v)=>{ try{ localStorage.setItem(k,v); }catch(e){} }};
   const tokUrl=(location.search.match(/[?&]t=([a-f0-9]{20,64})/i)||[])[1]; if(tokUrl) LS.set('colafix.rep.t',tokUrl);
-  const TOK=tokUrl||LS.get('colafix.rep.t')||'';
+  /* 03/12/2026 ("os vendedores vão usar o login da frota"): ?login=1 = aberto de dentro do painel, com o login (perfil motorista).
+     O login precisa estar ligado a um representante (bordorepuid/<uid>, liberado pelo faturamento); os pedidos levam uid em vez do link. */
+  const LOGIN=/[?&]login=1\b/.test(location.search); let UID='';
+  const TOK=LOGIN?'':(tokUrl||LS.get('colafix.rep.t')||'');
   const pz=n=>String(n).padStart(2,'0'), dstr=d=>d.getFullYear()+'-'+pz(d.getMonth()+1)+'-'+pz(d.getDate());
   const hoje=()=>dstr(new Date()), addD=(d,n)=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()+n); return dstr(x); };
   const util=d=>{ const w=new Date(d+'T12:00:00').getDay(); return w!==0&&w!==6; }, proxUtil=(d,n)=>{ let x=d,k=0; while(k<(n||1)){ x=addD(x,1); if(util(x)) k++; } return x; };
@@ -90,14 +93,22 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{font-size:13px;font-weight:70
   const veicN=k=>(VEICS.find(v=>v[0]===k)||[k,k||''])[1];
   const R={rep:null,aba:'pedir',f:{peds:[],cli:'',dia:'',turno:'manhã',veic:'',obs:''},meus:[],lidoMeus:false,feito:null,err:'',env:false,sheet:null};
 
-  async function entrar(){ try{ if(!auth.currentUser) await auth.signInAnonymously(); }catch(e){ console.info('sem conta anônima',e&&e.code); } }
-  async function abrir(){ if(!TOK){ bloq('Link incompleto','Abra o link que o faturamento da Colafix mandou para você.'); return; }
+  async function entrar(){ if(LOGIN) return; try{ if(!auth.currentUser) await auth.signInAnonymously(); }catch(e){ console.info('sem conta anônima',e&&e.code); } }
+  async function abrirLogin(){ const u=await new Promise(ok=>{ const off=auth.onAuthStateChanged(x=>{ off(); ok(x); }); });
+    if(!u||u.isAnonymous){ bloq('Entre no painel','Abra esta tela pelo painel da Colafix, no menu "Pedir agendamento".'); return; } UID=u.uid;
+    let g; try{ g=await fs.collection('bordorepuid').doc(UID).get(); }catch(e){ bloq('Sem conexão','Não deu para abrir agora ('+((e&&e.code)||'erro')+'). Tente de novo.'); return; }
+    if(!g.exists){ app.innerHTML='<div class="bloq"><h1>Ligar seu login</h1><p>Para pedir agendamento, o faturamento precisa ligar o seu login ao seu nome de representante.</p><button type="button" class="b1" data-a="vinc">Pedir para o faturamento liberar</button></div>'; $('tabs').hidden=true; return; }
+    const v=g.data(); if(v.ok!==true||!v.repId){ bloq('Aguardando o faturamento','Seu pedido foi enviado. Assim que o faturamento ligar seu login a um representante, esta tela libera.'); return; }
+    R.rep={repId:v.repId,nome:v.nome||'',reg:v.reg||''}; $('nm').textContent=R.rep.nome+(R.rep.reg?' · '+R.rep.reg:''); $('tabs').hidden=false; lerMeus(); desenha(); setInterval(lerMeus,60000); }
+  async function pedirVinculo(){ const u=auth.currentUser; if(!u) return; try{ await fs.collection('bordorepuid').doc(u.uid).set({ok:false,em:new Date().toISOString(),login:String(u.email||'').replace(/@.*/,''),nomeUser:String(u.displayName||'').slice(0,60)}); bloq('Pedido enviado','O faturamento vai ligar seu login ao seu nome de representante. Depois é só abrir esta tela de novo.'); }
+    catch(e){ bloq('Não deu para enviar',(e&&e.code)||'erro'); } }
+  async function abrir(){ if(LOGIN) return abrirLogin(); if(!TOK){ bloq('Link incompleto','Abra o link que o faturamento da Colafix mandou para você.'); return; }
     await entrar();
     try{ const g=await fs.collection('bordorep').doc(TOK).get(); if(!g.exists||g.data().ativo!==true){ bloq('Link desligado','Este link não está mais ativo. Peça um link novo ao faturamento da Colafix.'); return; } R.rep=g.data(); }
     catch(e){ bloq('Sem conexão','Não deu para abrir agora ('+((e&&e.code)||'erro')+'). Confira a internet e tente de novo.'); return; }
     $('nm').textContent=R.rep.nome+(R.rep.reg?' · '+R.rep.reg:''); $('tabs').hidden=false; lerMeus(); desenha(); setInterval(lerMeus,60000); }
   function bloq(t,x){ $('tabs').hidden=true; app.innerHTML='<div class="bloq"><h1>'+esc(t)+'</h1><p>'+esc(x)+'</p></div>'; }
-  async function lerMeus(){ try{ const q=await fs.collection('bordosol').where('tok','==',TOK).limit(80).get(); R.meus=q.docs.map(d=>Object.assign({_id:d.id},d.data())).sort((a,b)=>String(b.recebido).localeCompare(String(a.recebido))); R.lidoMeus=true;
+  async function lerMeus(){ try{ const q=await (LOGIN?fs.collection('bordosol').where('uid','==',UID):fs.collection('bordosol').where('tok','==',TOK)).limit(80).get(); R.meus=q.docs.map(d=>Object.assign({_id:d.id},d.data())).sort((a,b)=>String(b.recebido).localeCompare(String(a.recebido))); R.lidoMeus=true;
       const n=R.meus.filter(s=>s.aberto!==false&&s.st!=='cancelado').length, b=$('nmeus'); b.hidden=!n; b.textContent=n; if(R.aba==='meus'&&!R.sheet) desenha(); }catch(e){ console.warn('meus',e&&e.code); } }
   const pedsDe=t=>[...new Set(String(t||'').match(/\d{4,8}/g)||[])];
   function addPeds(t){ const n=pedsDe(t).filter(p=>!R.f.peds.includes(p)); if(!n.length) return false; R.f.peds=R.f.peds.concat(n).slice(0,20); return true; }
@@ -138,7 +149,7 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{font-size:13px;font-weight:70
     R.err=!F.peds.length?'Coloque pelo menos um pedido.':String(F.cli||'').trim().length<2?'Escreva o nome do cliente.':(function(){ var n=String(F.cli).normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(), r=String((R.rep&&R.rep.nome)||'').normalize('NFD').replace(/[\u0300-\u036f]/g,'').toLowerCase(); return /representa/.test(n)||(r&&(n===r||n.indexOf(r)>=0)); })()?'Escreva o nome do cliente (quem compra), não o seu.':!F.dia?'Escolha o dia que o cliente quer carregar.':!F.veic?'Escolha o veículo.':''; if(R.err){ desenha(); return; }
     R.env=true; desenha();
     try{ await entrar(); const agora=new Date().toISOString(), p=prazos(agora), id='r'+Date.now().toString(36)+Math.random().toString(36).slice(2,7);
-      const d={peds:F.peds,cli:F.cli.trim().slice(0,80),repId:R.rep.repId,repNome:R.rep.nome,tok:TOK,origem:'link',recebido:agora,prazoConf:p.conf,prazoCarr:p.carr,quer:{dia:F.dia,turno:F.turno},veic:F.veic,obs:String(F.obs||'').trim().slice(0,200),st:'recebido',aberto:true,hist:[{em:agora,por:R.rep.nome,t:'Enviado pelo link do representante'}],acao:null};
+      const d=Object.assign({peds:F.peds,cli:F.cli.trim().slice(0,80),repId:R.rep.repId,repNome:R.rep.nome},LOGIN?{uid:UID,origem:'login'}:{tok:TOK,origem:'link'},{recebido:agora,prazoConf:p.conf,prazoCarr:p.carr,quer:{dia:F.dia,turno:F.turno},veic:F.veic,obs:String(F.obs||'').trim().slice(0,200),st:'recebido',aberto:true,hist:[{em:agora,por:R.rep.nome,t:LOGIN?'Enviado pelo login do representante no painel':'Enviado pelo link do representante'}],acao:null});
       await fs.collection('bordosol').doc(id).set(d); R.feito=d; R.f={peds:[],cli:'',dia:'',turno:'manhã',veic:'',obs:''}; R.err=''; lerMeus(); }
     catch(e){ console.warn(e); R.err=e&&/permission/.test(e.code||'')?'O link não tem permissão (desligado?). Fale com o faturamento.':'Não deu para enviar ('+((e&&e.code)||'erro')+'). Tente de novo.'; }
     R.env=false; desenha(); }
@@ -149,7 +160,7 @@ fieldset{border:0;padding:0;margin:0 0 14px}legend{font-size:13px;font-weight:70
     else o.acao=tipo==='cancelar'?{tipo:'cancelar',motivo:mot,em:agora}:{tipo:'reagendar',dia:S.dia,turno:S.turno,motivo:mot,em:agora};
     try{ await entrar(); await fs.collection('bordosol').doc(s._id).update(o); Object.assign(s,o); R.sheet=null; R.err=''; desenha(); lerMeus(); }
     catch(e){ R.err='Não deu certo ('+((e&&e.code)||'erro')+'). Tente de novo.'; desenha(); } }
-  document.addEventListener('click',async ev=>{ const t=ev.target.closest('[data-aba],[data-a]'); if(!t) return;
+  document.addEventListener('click',async ev=>{ const t=ev.target.closest('[data-aba],[data-a]'); if(!t) return; if(t.dataset.a==='vinc'){ t.disabled=true; pedirVinculo(); return; }
     if(t.dataset.aba){ R.aba=t.dataset.aba; R.feito=null; R.err=''; desenha(); if(R.aba==='meus') lerMeus(); return; }
     const a=t.dataset.a, v=t.dataset.v; ev.preventDefault(); const F=R.f; const cap=()=>{ const c=$('cli'), o=$('obs'); if(c) F.cli=c.value; if(o) F.obs=o.value; };
     if(a==='px'){ cap(); F.peds.splice(+v,1); desenha(); return; } if(a==='dia'){ cap(); F.dia=v; desenha(); return; } if(a==='turno'){ cap(); F.turno=v; desenha(); return; } if(a==='veic'){ cap(); F.veic=v; desenha(); return; }

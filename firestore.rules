@@ -31,8 +31,9 @@ service cloud.firestore {
 
     // Tudo o que é operacional (ordens, entregas, paradas, ranchos, almox, premix, chamados, config...)
     match /{col}/{id} {
-      allow read: if le() && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog']);
-      allow write: if grava() && !bloq(col) && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog'])
+      allow read: if le() && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'bordorepuid', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog'])
+        && !(col == 'config' && id == 'bordo' && ehMot()); // 03/12: config/bordo tem os links dos representantes; o login de motorista não lê
+      allow write: if grava() && !bloq(col) && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'bordorepuid', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog'])
         && !(col == 'config' && id == 'geral'); // config/geral tem regra própria (logo abaixo)
     }
 
@@ -80,8 +81,9 @@ service cloud.firestore {
       allow delete: if dono();
     }
     match /{col}/{id}/{resto=**} {
-      allow read: if le() && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog']);
-      allow write: if grava() && !bloq(col) && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog'])
+      allow read: if le() && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'bordorepuid', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog'])
+        && !(col == 'config' && id == 'bordo' && ehMot()); // 03/12: config/bordo tem os links dos representantes; o login de motorista não lê
+      allow write: if grava() && !bloq(col) && !(col in ['acessos', 'pedidos', 'perfis', 'silomov', 'crachas', 'rh', 'presenca', 'gxquadro', 'melhorias', 'horaextra', 'frota', 'carros', 'carrosv', 'carrosk', 'carrosf', 'carrosp', 'carrost', 'bordosol', 'bordorep', 'bordorepuid', 'rhatestrec', 'rhatestarq', 'api', 'apibots', 'erros', 'pedsenha', 'rhlog'])
         && !(col == 'config' && id == 'geral'); // o ** também pega o próprio documento (config/geral não tem subcoleções)
     }
 
@@ -275,17 +277,34 @@ service cloud.firestore {
     // Link do representante (rep.html, sem login): bordorep/<token> diz se o link está ligado; com ele o representante
     // lê só as próprias solicitações (tok = token dele), cria uma nova (status recebido) e só pede reagendar/cancelar
     // (campo acao) ou cancela a que ainda não foi liberada. O painel (quem grava) faz o resto.
+    // 03/12/2026: vendedores com login de motorista pedem agendamento pelo painel (bordorepuid/<uid> liberado pelo faturamento)
+    function ehMot() { return liberado() && !dono() && acs().get('perfil', '') == 'motorista'; }
+    function repUid() { return request.auth != null && exists(/databases/$(database)/documents/bordorepuid/$(request.auth.uid))
+      && get(/databases/$(database)/documents/bordorepuid/$(request.auth.uid)).data.get('ok', false) == true; }
+    match /bordorepuid/{uid} {
+      allow read: if (le() && !ehMot()) || (request.auth != null && request.auth.uid == uid);
+      allow create: if (grava() && !ehMot()) || (request.auth != null && request.auth.uid == uid && request.resource.data.get('ok', true) == false
+        && request.resource.data.keys().hasOnly(['ok', 'em', 'login', 'nomeUser']));
+      allow update, delete: if grava() && !ehMot();
+    }
     function repTok(t) { return t is string && t.size() >= 20 && exists(/databases/$(database)/documents/bordorep/$(t))
       && get(/databases/$(database)/documents/bordorep/$(t)).data.ativo == true; }
     match /bordorep/{tok} { allow get: if true; allow list: if le(); allow write: if grava(); }
     match /bordosol/{id} {
-      allow read: if le() || repTok(resource.data.get('tok', ''));
-      allow create: if grava() || (repTok(request.resource.data.get('tok', ''))
+      allow read: if (le() && !ehMot()) || repTok(resource.data.get('tok', '')) || (request.auth != null && resource.data.get('uid', '') == request.auth.uid);
+      allow create: if (grava() && !ehMot()) || (repUid()
+        && request.resource.data.keys().hasOnly(['peds', 'cli', 'repId', 'repNome', 'uid', 'origem', 'recebido', 'prazoConf', 'prazoCarr', 'quer', 'veic', 'obs', 'st', 'aberto', 'hist', 'acao'])
+        && request.resource.data.uid == request.auth.uid && request.resource.data.origem == 'login' && request.resource.data.st == 'recebido' && request.resource.data.aberto == true
+        && request.resource.data.repId == get(/databases/$(database)/documents/bordorepuid/$(request.auth.uid)).data.repId
+        && request.resource.data.peds is list && request.resource.data.peds.size() > 0 && request.resource.data.peds.size() <= 20) || (repTok(request.resource.data.get('tok', ''))
         && request.resource.data.keys().hasOnly(['peds', 'cli', 'repId', 'repNome', 'tok', 'origem', 'recebido', 'prazoConf', 'prazoCarr', 'quer', 'veic', 'obs', 'st', 'aberto', 'hist', 'acao'])
         && request.resource.data.origem == 'link' && request.resource.data.st == 'recebido' && request.resource.data.aberto == true
         && request.resource.data.repId == get(/databases/$(database)/documents/bordorep/$(request.resource.data.tok)).data.repId
         && request.resource.data.peds is list && request.resource.data.peds.size() > 0 && request.resource.data.peds.size() <= 20);
-      allow update: if grava() || (repTok(resource.data.get('tok', '')) && request.resource.data.get('tok', '') == resource.data.get('tok', '')
+      allow update: if (grava() && !ehMot()) || (request.auth != null && resource.data.get('uid', '') == request.auth.uid && request.resource.data.get('uid', '') == request.auth.uid
+        && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acao', 'hist', 'st', 'aberto', 'alterado'])
+        && (request.resource.data.st == resource.data.st || (request.resource.data.st == 'cancelado' && request.resource.data.aberto == false && resource.data.st in ['recebido', 'avaliacao'])))
+        || (repTok(resource.data.get('tok', '')) && request.resource.data.get('tok', '') == resource.data.get('tok', '')
         && request.resource.data.diff(resource.data).affectedKeys().hasOnly(['acao', 'hist', 'st', 'aberto', 'alterado'])
         && (request.resource.data.st == resource.data.st || (request.resource.data.st == 'cancelado' && request.resource.data.aberto == false && resource.data.st in ['recebido', 'avaliacao'])));
       allow delete: if dono();

@@ -390,6 +390,16 @@
       if(emp!==undefined&&empTxt({empresa:emp})!==empTxt(x)) mud.push(emp?'Empresa: '+empTxt({empresa:emp})+' (à mão)':'Empresa tirada');
       [['cliente','Cliente'],['carga','Carga']].concat(CAMPOS_CARGA,[['obs','Observação']]).forEach(([k,r])=>{ if((x[k]||'')!==(o[k]||'')) mud.push(r+(o[k]?': '+String(k==='veiculo'?(veicDe(o[k])||{}).nome||o[k]:o[k]).slice(0,60):' apagado')); });
       if(!!x.semCarga!==sc&&sc) mud.push('Sem carga por enquanto'); }
+    /* 04/12/2026 ("não deixar agendar duas vezes o mesmo pedido"): pedido que já está em outro agendamento aberto com dia marcado não é agendado de novo.
+       Quem salva escolhe: tirar o pedido do outro agendamento (que é cancelado se ficar sem pedidos) ou não salvar. */
+    if(st==='agendado'){ const nrm=v=>String(v||'').replace(/\D/g,''), meus=[...new Set(((o.pedidos&&o.pedidos.length?o.pedidos:(x&&x.pedidos&&x.pedidos.length?x.pedidos:String(o.pedido||(x&&x.pedido)||'').split(/[^\d]+/)))||[]).map(nrm).filter(Boolean))];
+      const pedsY=y=>[...new Set((y.pedidos&&y.pedidos.length?y.pedidos:String(y.pedido||'').split(/[^\d]+/)).map(nrm).filter(Boolean))];
+      const dup=meus.length?A.abertos.filter(y=>y._id!==id&&y.status==='agendado'&&y.aberto!==false&&pedsY(y).some(p=>meus.includes(p))):[];
+      if(dup.length){ const txt=dup.map(y=>{ const ps=pedsY(y).filter(p=>meus.includes(p)); return 'pedido'+(ps.length>1?'s ':' ')+ps.join(', ')+' já agendado'+(ps.length>1?'s':'')+(y.carga?' na carga '+String(y.carga).replace(/^0+(?=\d)/,''):'')+(y.data?' para '+br(y.data):'')+(y.cliente?' ('+y.cliente+')':''); }).join('\n');
+        if(!confirm('Não dá para agendar o mesmo pedido duas vezes:\n'+txt+'\n\nOK = tirar esse(s) pedido(s) do outro agendamento e agendar aqui.\nCancelar = não salvar.')) return;
+        for(const y of dup){ const fica=pedsY(y).filter(p=>!meus.includes(p)), sai=pedsY(y).filter(p=>meus.includes(p)), alvo='agendamento '+(o.carga?'da carga '+String(o.carga).replace(/^0+(?=\d)/,''):'do pedido '+meus.join(', '));
+          const up=fica.length?{pedidos:fica,pedido:fica.join(', ')}:{status:'cancelado',aberto:false,motivoCanc:'Pedido agendado em outro agendamento'};
+          try{ await grava(y._id,up,(fica.length?'Pedido'+(sai.length>1?'s ':' ')+sai.join(', ')+' saiu deste agendamento: foi para o '+alvo+' (confira os itens)':'Cancelado: o'+(sai.length>1?'s pedidos ':' pedido ')+sai.join(', ')+' foi para o '+alvo)); }catch(e){ P.erro('Não consegui tirar o pedido do outro agendamento',e); return; } } } }
     try{ await grava(id,o,mud.join(' · ')||null);
       /* mesma carga = mesmo caminhão: diário, transportadora, placa, veículo e horário valem para os outros pedidos abertos da carga */
       if(o.carga){ for(const y of A.abertos.filter(y=>y._id!==id&&y.carga===o.carga)){ const up={}, tx=[]; CAMPOS_CARGA.forEach(([k,r])=>{ if(o[k]&&(y[k]||'')!==o[k]){ up[k]=o[k]; tx.push(r+': '+(k==='veiculo'?(veicDe(o[k])||{}).nome||o[k]:o[k])); } }); if(tx.length) await grava(y._id,up,tx.join(' · ')+' (pela carga '+o.carga+')'); } }
@@ -544,13 +554,26 @@
   const snapDe=o=>{ const m={}; focItens(o).forEach(i=>{ const c=String(i.cod).toUpperCase(); m[c]=(m[c]||0)+(qtdDe(i)||0); }); return {it:m,pl:Math.round(+o.pl||0)}; };
   let _vig='';
   async function focVigia(){ if(!pode()||!A.lido.a) return; const chave=[(A.foc&&A.foc._lido)||'',(A.ger&&A.ger.lido)||''].join('|'); if(!chave.replace('|','')||chave===_vig) return; _vig=chave;
-    for(const x of A.abertos.filter(x=>x.carga&&x.status!=='devolvido')){ const o=focDe(x.carga,x), fi=focInfo(x.carga,x); if(!o||!fi||fi.naoEnc) continue;
+    for(const x of A.abertos.filter(x=>x.carga&&x.status!=='devolvido')){ let o=focDe(x.carga,x), fi=focInfo(x.carga,x);
+      /* 04/12: os pedidos do agendamento saíram da carga dele e estão TODOS numa outra carga do Focco (mesma empresa) → troca o nº da carga */
+      try{ const nr=v=>String(v||'').replace(/\D/g,''), meus=[...new Set((x.pedidos&&x.pedidos.length?x.pedidos:String(x.pedido||'').split(/[^\d]+/)).map(nr).filter(Boolean))];
+        const cur=o&&!(fi&&fi.naoEnc)?(fi&&fi.peds&&fi.peds.length?fi.peds:(o.peds||[]).map(p=>p.n)).map(nr):[];
+        if(meus.length&&!meus.some(p=>cur.includes(p))){ const ae=alvoEmp(x), cands=focLista().filter(c=>!c.naoEnc&&(!ae||empD(c.emp)===ae)&&meus.every(p=>(c.peds||[]).some(q=>nr(q.n)===p)));
+          if(cands.length===1&&cgN(cands[0].num)!==cgN(x.carga)){ const nv=cands[0], em=new Date().toISOString(), lt=(A.ger&&A.ger.lido)||em;
+            const v0=x.focSnap, meuIt={}; (x.itens||[]).forEach(i=>{ const c=String(i.cod).toUpperCase(); meuIt[c]=(meuIt[c]||0)+(qtdDe(i)||0); });
+            const iguais=!(x.itens||[]).length||(v0&&v0.it&&Object.keys(Object.assign({},meuIt,v0.it)).every(c=>Math.round(meuIt[c]||0)===Math.round(v0.it[c]||0)));
+            const z=v=>cgN(v).replace(/^0+/,''), troca=iguais&&(nv.it||[]).length;
+            const up=Object.assign({carga:nv.num,focSnap:troca?snapDe(nv):null},troca?{itens:focItens(nv,x.itens)}:{},{hist:(x.hist||[]).concat([{em,por:'robô do Focco',t:'Focco: os pedidos foram para a carga '+z(nv.num)+' (era '+z(x.carga)+')'+(troca?' · itens atualizados com os do Focco':'')+' (leitura de '+brC(String(lt).slice(0,10))+' '+hm(lt)+')'}]).slice(-40)});
+            await P.db().collection(COL).doc(x._id).set(up,{merge:true}); local(x._id,up); Object.assign(x,up); o=focDe(x.carga,x); fi=focInfo(x.carga,x); } } }catch(e){ console.warn('[agend] troca de carga',e); }
+      if(!o||!fi||fi.naoEnc) continue;
       /* 04/12/2026 ("não puxou todos os pedidos, por quê?"): o agendamento guardava só os pedidos do dia em que foi criado; pedido que o
          faturamento juntou depois na carga do Focco não entrava. Agora, a cada leitura, pedido novo da carga entra no agendamento (fica no
          histórico) e, se os itens do agendamento ainda são os do Focco (iguais à última versão vista), os itens passam a ser os de agora.
          Pedido que saiu do Focco não é tirado: só fica anotado. */
       try{ const fp=[...new Set((fi.peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean))], ap=[...new Set((x.pedidos&&x.pedidos.length?x.pedidos:String(x.pedido||'').split(/[^\d]+/)).map(p=>String(p).replace(/\D/g,'')).filter(Boolean))];
-        const novos=fp.filter(p=>!ap.includes(p)), sairam=ap.filter(p=>fp.length&&!fp.includes(p)), jaAvisou=(x.focSaiu||'')===sairam.join(',');
+        const emOutro=new Set(A.abertos.filter(y=>y._id!==x._id&&y.status==='agendado'&&y.aberto!==false).flatMap(y=>(y.pedidos&&y.pedidos.length?y.pedidos:String(y.pedido||'').split(/[^\d]+/)).map(p=>String(p).replace(/\D/g,''))));
+        /* 04/12: pedido que já está em outro agendamento aberto não entra aqui (não agendar duas vezes o mesmo pedido) */
+        const novos=fp.filter(p=>!ap.includes(p)&&!emOutro.has(p)), sairam=ap.filter(p=>fp.length&&!fp.includes(p)), jaAvisou=(x.focSaiu||'')===sairam.join(',');
         if(novos.length||(sairam.length&&!jaAvisou)){ const em=new Date().toISOString(), lt=fi.lido||em, up={}, tx=[];
           if(novos.length){ const ps=ap.concat(novos); Object.assign(up,{pedidos:ps,pedido:ps.join(', ')},ps.length>1?{ehCarga:true}:{}); tx.push('entrou'+(novos.length>1?'ram':'')+' na carga o'+(novos.length>1?'s':'')+' pedido'+(novos.length>1?'s ':' ')+novos.join(', '));
             const v0=x.focSnap, meu={}; (x.itens||[]).forEach(i=>{ const c=String(i.cod).toUpperCase(); meu[c]=(meu[c]||0)+(qtdDe(i)||0); });
@@ -586,7 +609,11 @@
     return `<div class="ag-nag"><b>Não agendado · no diário de bordo hoje</b><span>${esc(totDia(r))}${r.kg?' · '+esc(fKg(r.kg)):''}</span><ul>${xs.map(x=>`<li>Carga ${esc(x.carga)} · ${esc(x.cliente||'')} · ${esc(totDia(soma([x])))}${x._ok?' · já atendida no Focco':''} <button type="button" class="lnk" data-act="ag-diafoc" data-v="${esc(x.carga)}">abrir no Do Focco</button></li>`).join('')}</ul></div>`; }
   function focLivres(){ const ag=new Set(), ign0=A.cfg.focIgn||{}, ign={}; todos().forEach(x=>{ if(x.status==='devolvido') return; const k=fidDe(x.carga,x); if(k) ag.add(k); });
     focLista().forEach(o=>{ const f=o.fid||o.num; if(ign0[f]) ign[o.num===f?o.num:f]=1; }); const ig=o=>!!ign0[o.fid||o.num];
-    const xs=focLista().filter(o=>!ag.has(o.fid||o.num)).sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||b.num.localeCompare(a.num));
+    /* 04/12 ("está duplicando as cargas, são os mesmos pedidos"): carga do Focco cujos pedidos já estão todos num agendamento aberto não é
+       "sem agendamento" (o faturamento remontou a carga com outro número); a vigia troca o nº da carga no agendamento */
+    const pAg=new Set(todos().filter(x=>x.status==='agendado'&&x.aberto!==false).flatMap(x=>(x.pedidos&&x.pedidos.length?x.pedidos:String(x.pedido||'').split(/[^\d]+/)).map(p=>String(p).replace(/\D/g,''))).filter(Boolean));
+    const jaAg=o=>{ const ps=(o.peds||[]).map(p=>String(p.n).replace(/\D/g,'')).filter(Boolean); return ps.length>0&&ps.every(p=>pAg.has(p)); };
+    const xs=focLista().filter(o=>!ag.has(o.fid||o.num)&&!jaAg(o)).sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||b.num.localeCompare(a.num));
     /* 02/12/2026 ("se não está no Focco e não está pedindo agendamento não tem por que estar aqui"): carga que sumiu da última leitura
        do robô (naoEnc) só fica na lista se algum pedido dela tiver solicitação de representante; senão vai para "Sumiram do Focco" */
     const solOk=!P.bordoSolPronto||P.bordoSolPronto();

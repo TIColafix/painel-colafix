@@ -896,3 +896,31 @@ mostrou todos os itens atendidos), mas o texto "Carregou às 14:17" parecia já 
 - "nesse card mostrar qual a empresa da carga": etiqueta da empresa (Fixcol/Colafix) ao lado do nº no título da janela da carga (`.bd-tvitemp`).
 - "aqui pode ficar esperando faturado ou faturado e não carregado" (Buscar item): Etapa = "Esperando faturado" / "Faturado · falta carregar" / "Carregado · falta finalizar" / "Esperando mix".
 - Teste: `testes/teste-estoutra.js` (5).
+
+## 04/12/2026 (tarde) · v387 · Não agendar duas vezes o mesmo pedido
+"não deixar agendar duas vezes o mesmo pedido". `salvar` (janela do agendamento, inclusive "Agendar" do Focco no quadro): com status agendado, se algum pedido já está em
+outro agendamento aberto com dia (`A.abertos`, status agendado), pergunta (confirm): Cancelar = não salva; OK = tira o(s) pedido(s) do outro agendamento (fica com os que sobram,
+histórico "Pedido N saiu deste agendamento: foi para o agendamento da carga X (confira os itens)") ou cancela-o se ficar sem pedidos (`motivoCanc`).
+`focVigia` não acrescenta pedido que já está em outro agendamento aberto. A confirmação da solicitação já reaproveitava o agendamento existente (`agsDosPeds`).
+Teste: `testes/teste-agdup.js` (6).
+
+## 04/12/2026 (tarde) · v388 · Pedir agendamento só para carga montada no Focco (REGRAS: publicar)
+"pode só deixar pedir agendamento somente para carga montada no Focco".
+- `bordo.js` `pubPedMont`: o painel de quem grava publica `pedmont/lista` {p:{pedido: nº da carga}, lido, em, n} com os pedidos que estão em carga do Focco (sem `naoEnc`);
+  grava só quando muda, no máximo a cada 2 min (hash no `localStorage bd.pedmontH`).
+- `rep.html` (link e login do representante/vendedor): antes de enviar, lê `pedmont/lista`; pedido fora da lista → "O pedido N ainda não está em uma carga montada no Focco.
+  Peça ao faturamento para montar a carga…" e não envia. Lista ilegível ou com mais de 6 h → não trava.
+- "+ Nova solicitação" do quadro: mesma regra com `focCargas` (com a leitura do robô em mãos).
+- `firestore.rules`: `match /pedmont/{id} { allow get: if true; }` (só o documento; listar e gravar continuam pela regra geral, só login interno). Casos novos em `testes/regras/teste-regras.mjs`.
+- Testes: `teste-repmot.js` (trava e depois envia), `teste-solcarga.js` (publica a lista; trava na Nova solicitação).
+
+## 04/12/2026 (tarde) · v389 · Volta o fluxo dos representantes · "Pedir agendamento" no cartão do Focco · carga remontada não duplica
+- "acho que não precisa ser assim… o fluxo anterior vai ter que funcionar para os representantes": a trava da v388 SAIU (rep.html, regras e Nova solicitação voltaram como na v365/v387;
+  `pedmont` não é mais usado; se a regra já foi publicada, não faz mal).
+- Cartão "Do Focco, sem agendamento": botão "Pedir agendamento" (`bd-focsol`) abre a Nova solicitação com os pedidos, o cliente e a carga (origem `focco`); grava `focRec:true`
+  e a solicitação fica em "Solicitações recebidas" (`solCol`) até alguém passar para "Carga montada"; linha "Pedido pelo faturamento (carga do Focco)". Carga cujos pedidos já estão
+  todos numa solicitação aberta não repete na coluna do Focco.
+- "está duplicando as cargas, são os mesmos pedidos" (ARTUS: agendamento na carga 4122602, Focco remontou como 4122611 com os mesmos pedidos + 1):
+  `focLivres` não lista carga cujos pedidos já estão todos num agendamento aberto; `focVigia` troca o nº da carga do agendamento quando TODOS os pedidos dele estão numa
+  outra carga do Focco da mesma empresa e nenhum está mais na carga antiga (histórico; itens trocados se ainda eram os do Focco) e, na mesma leitura, puxa o pedido novo.
+- Teste: `testes/teste-cargatroca.js` (8); `teste-repmot.js` e `teste-solcarga.js` voltaram sem a trava.

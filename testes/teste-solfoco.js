@@ -23,7 +23,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const card=n=>p.evaluate(n=>{ const c=[...document.querySelectorAll('[data-bd-drag]')].find(e=>e.innerText.includes(n)); return c?c.innerText.replace(/\s+/g,' '):''; },n);
  ok('Carga achada no Focco: a solicitação vai para "Carga montada"', await col('CLIENTE FOCCO')==='carga', await col('CLIENTE FOCCO'));
  const c1=await card('CLIENTE FOCCO');
- ok('Cartão diz a carga do Focco e manda avaliar no Agendamentos', /Carga 3011202610 montada no Focco/.test(c1)&&/Avaliar no Agendamentos/.test(c1)&&!/Falta montar a carga/.test(c1), c1);
+ ok('Cartão diz a carga do Focco e manda avaliar no Agendamentos', /Carga 3011202610 montada no Focco/.test(c1)&&/Agendar a carga/.test(c1)&&!/Falta montar a carga/.test(c1), c1);
  const c2=await card('CLIENTE PARCIAL');
  ok('Carga com só parte dos pedidos: avisa quais faltam', /carga parcial: faltam os pedidos 170301/.test(c2), c2);
  const c4=await card('CLIENTE FATURADO'); ok('Carga já faturada (lida com as faturadas de 7 dias): continua em "Carga montada" e diz que faturou', await col('CLIENTE FATURADO')==='carga'&&/3011202612 \(já faturada\)/.test(c4), c4);
@@ -31,14 +31,15 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  /* pesquisar (30/11) */
  const vis=()=>p.evaluate(()=>[...document.querySelectorAll('.bd-cd')].filter(e=>e.style.display!=='none').map(e=>e.innerText.split('\n')[0]));
  await p.fill('#bd-sq','170301'); await H.dorme(300); let v=await vis(); ok('Pesquisar pelo pedido deixa só a solicitação dele', v.length===1&&/CLIENTE PARCIAL/.test(v[0]), JSON.stringify(v));
- await p.fill('#bd-sq','3011202610'); await H.dorme(300); v=await vis(); ok('Pesquisar pelo número da carga do Focco', v.length===1&&/CLIENTE FOCCO/.test(v[0]), JSON.stringify(v));
+ await p.fill('#bd-sq','3011202610'); await H.dorme(300); v=await vis(); ok('Pesquisar pelo número da carga do Focco (acha a solicitação e o cartão da carga na coluna do Focco, desde 03/12)', v.some(x=>/CLIENTE FOCCO/.test(x))&&v.every(x=>/CLIENTE FOCCO|Carga 3011202610/.test(x)), JSON.stringify(v));
  await p.fill('#bd-sq','sem carga'); await H.dorme(300); v=await vis(); const cont=await p.evaluate(()=>[...document.querySelectorAll('.bd-colh span')].map(e=>e.textContent).join('|'));
  ok('Pesquisar pelo cliente e a contagem mostra "N de M"', v.length===1&&/1 de/.test(cont), JSON.stringify(v)+' '+cont);
  await p.evaluate(()=>__T.go('agsol')); await H.dorme(600); v=await vis(); ok('A pesquisa continua depois de redesenhar', v.length===1&&await p.inputValue('#bd-sq')==='sem carga');
  await p.fill('#bd-sq',''); await H.dorme(300);
  await p.evaluate(()=>{ const c=[...document.querySelectorAll('[data-bd-drag]')].find(e=>e.innerText.includes('CLIENTE FOCCO')); c.querySelector('[data-act="bd-s-irag"]').click(); }); await H.dorme(1500);
- const ag=await p.evaluate(()=>({aba:window.__agend.aba,q:(document.getElementById('ag-q')||{}).value,vis:[...document.querySelectorAll('.ag-fl')].filter(e=>e.style.display!=='none').map(e=>e.innerText.slice(0,30))}));
- ok('"Avaliar no Agendamentos" abre Do Focco já na carga', ag.aba==='focco'&&ag.q==='3011202610'&&ag.vis.length===1&&/3011202610/.test(ag.vis[0]), JSON.stringify(ag));
+ const ag=await p.evaluate(()=>({quadro:!!document.querySelector('#view .bd-cols'),lista:!!document.querySelector('#view .ag-head'),jan:!!window.__agend.ed,txt:[...document.querySelectorAll('dialog[open],.pc-jan,.ag-jan,#ag-diario')].map(e=>e.innerText.replace(/\s+/g,' ').slice(0,200)).join(' | ')}));
+ ok('"Agendar a carga" (04/12) abre a janela de agendar em cima do quadro, sem ir para a Lista de agendamentos', ag.quadro&&!ag.lista&&ag.jan&&/3011202610/.test(ag.txt), JSON.stringify(ag));
+ await p.evaluate(()=>{ try{ window.__agend.jan&&window.__agend.jan.fechar(); }catch(e){} });
  await H.dorme(4500); await p.evaluate(()=>__T.go('agsol')); await H.dorme(800);
  const cc=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.bd-cd')].find(e=>e.innerText.includes('CLIENTE JA CARREGOU')); return c?{col:(c.closest('[data-bd-drop]')||{}).dataset.bdDrop,t:c.innerText.replace(/\s+/g,' ')}:null; });
  const sv=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordosol/s5']);

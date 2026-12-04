@@ -872,6 +872,9 @@
     const grp={}; por.forEach(o=>{ const key=o.k+'|'+(o.lbl||o.carga||(o.ag?o.ag._id:''))+'|'+(o.ag&&o.ag.data||''); (grp[key]=grp[key]||Object.assign({},o,{peds:[]})).peds.push(o.p); });
     return {ps,ags,fc,por,grp:Object.values(grp)}; }
   const cgTx=o=>o.carga?'carga '+(o.lbl||o.carga):'pedido'+(o.peds.length>1?'s ':' ')+o.peds.join(', ');
+  /* abre o quadro dos agendamentos (agsol) e, já nele, roda fn (abrir a janela); q = texto da busca do quadro (opcional) */
+  function irQuadro(fn,q){ if(q!=null&&q!==''){ B.sq=q; } if(S.view!=='agsol') P.go('agsol'); let n=0; const tenta=()=>{ n++; if(S.view==='agsol'&&document.querySelector('#view .bd-cols')){ setTimeout(()=>{ try{ if(typeof sqAplica==='function') sqAplica(); }catch(er){} try{ fn&&fn(); }catch(er){ console.warn('[bordo] quadro',er); } },120); return; } if(n<40) setTimeout(tenta,150); }; setTimeout(tenta,100); }
+  P.agQuadro=irQuadro;
   function avalInfo(s){ const C=avalCob(s), G=C.grp, ag=G.filter(o=>o.k==='ag'), resto=G.filter(o=>o.k!=='ag');
     const dTx=o=>dsem(o.ag.data)+' '+br(o.ag.data)+(o.ag.hora?' às '+o.ag.hora:'');
     const faltaTx=resto.map(o=>o.k==='semdia'?cgTx(o)+' sem dia no Agendamentos':o.k==='foc'?'carga '+(o.lbl||o.carga)+' montada no Focco'+(o.faturada?' (já faturada)':'')+', falta agendar':'pedido'+(o.peds.length>1?'s ':' ')+o.peds.join(', ')+' ainda não está em carga no Focco').join(' · ');
@@ -900,8 +903,8 @@
       const id=t.slice(6), x=solDe(id); if(!x||!pode()) return; const de=solCol(x), para=z.dataset.bdDrop; if(de===para||para==='conf') return;
       try{ if(para==='carga') await solMuda(id,{montada:true,st:'avaliacao'},'Carga montada no Focco (arrastada)'); else if(para==='rec'){ if(agsLocal(x.peds).length){ P.toast('A carga destes pedidos já chegou do Focco.'); return; } await solMuda(id,{montada:false,st:'recebido'},'Voltou para recebidas'); } }catch(e){ P.erro(e); } P.render(); }); }
   function semCargaPeds(){ return [...new Set((B.sol||[]).filter(s=>s.aberto!==false&&s.st!=='cancelado'&&solCol(s)==='rec').flatMap(s=>(s.peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean)))]; }
-  function avalHtml(s,curto){ const I=avalInfo(s), ir=P.viewOk('agendamentos')&&S.view!=='agendamentos';
-    return `<div class="bd-avl ${I.k}"><span>${I.k==='ok'?'✓ ':''}${esc(I.t)}</span><div>${I.k==='ok'&&pode()?`<button type="button" class="bd-b1 sm ok" data-act="bd-s-conf" data-v="${esc(s._id)}">Confirmar ao representante</button>`:''}${I.k==='parc'&&pode()?`<button type="button" class="bd-b0 sm" data-act="bd-s-conf" data-v="${esc(s._id)}" data-p="1" title="Avisa o representante do que já tem dia; o resto fica para depois">Confirmar só o que já tem dia</button>`:''}${I.k==='imp'&&pode()?`<button type="button" class="bd-b0 sm" data-act="bd-s-cpp" data-v="${esc(s._id)}">Copiar pedidos</button>`:''}${ir&&I.k!=='imp'?`<button type="button" class="bd-b0 sm" data-act="bd-s-irag" data-v="${esc(s._id)}">${I.k==='dia'||I.k==='parc'?'Avaliar no Agendamentos':'Abrir no Agendamentos'}</button>`:''}</div></div>`; }
+  function avalHtml(s,curto){ const I=avalInfo(s), ir=P.viewOk('agendamentos')||P.viewOk('agsol');
+    return `<div class="bd-avl ${I.k}"><span>${I.k==='ok'?'✓ ':''}${esc(I.t)}</span><div>${I.k==='ok'&&pode()?`<button type="button" class="bd-b1 sm ok" data-act="bd-s-conf" data-v="${esc(s._id)}">Confirmar ao representante</button>`:''}${I.k==='parc'&&pode()?`<button type="button" class="bd-b0 sm" data-act="bd-s-conf" data-v="${esc(s._id)}" data-p="1" title="Avisa o representante do que já tem dia; o resto fica para depois">Confirmar só o que já tem dia</button>`:''}${I.k==='imp'&&pode()?`<button type="button" class="bd-b0 sm" data-act="bd-s-cpp" data-v="${esc(s._id)}">Copiar pedidos</button>`:''}${ir&&I.k!=='imp'?`<button type="button" class="bd-b0 sm" data-act="bd-s-irag" data-v="${esc(s._id)}">${I.k==='dia'||I.k==='parc'?'Agendar a carga':'Abrir o agendamento'}</button>`:''}</div></div>`; }
   /* faixa no alto do Agendamentos com as solicitações em avaliação */
   function faixaAval(){ try{ if(!B.lido.sol) return ''; const xs=(B.sol||[]).filter(s=>s.aberto!==false&&s.st!=='cancelado'&&solCol(s)==='carga'); if(!xs.length) return '';
       return `<section class="card bd-fx"><div class="bd-fxh"><b>Cargas montadas para avaliar · ${xs.length}</b><button type="button" class="bd-lk" data-go="agsol">Ver todas as solicitações</button></div>${xs.map(s=>`<div class="bd-fxi${B.avalFoco===s._id?' foco':''}"><div><b>${esc(s.cli||'Cliente não informado')}</b> · pedido${(s.peds||[]).length>1?'s':''} ${esc((s.peds||[]).join(', '))}<small>${esc(s.repNome||'sem representante')}${s.quer&&s.quer.dia?' · pediu '+esc(dsem(s.quer.dia)+' '+br(s.quer.dia))+(s.quer.turno?' '+esc(s.quer.turno):''):''}${s.prazoConf?' · confirmar até '+esc(hm(s.prazoConf))+' de '+esc(br(diaDe(s.prazoConf))):''}</small></div>${avalHtml(s,true)}</div>`).join('')}</section>`; }catch(e){ return ''; } }
@@ -1308,7 +1311,10 @@
     if(a==='bd-n-ok') return novaSol();
     if(!pode()&&/^bd-(s-|f-reag|f-canc|r-|a-)/.test(a)&&a!=='bd-r-tp'){ P.toast('Seu acesso é só para ver.'); return; }
     if(a==='bd-s-av'){ try{ await solMuda(v,{st:'avaliacao'},'Em avaliação'); }catch(e){ P.erro(e); } B.avalFoco=v; P.toast(agsLocal((solDe(v)||{}).peds).length?'A carga já chegou do Focco: marque o dia no Agendamentos.':'Copie os pedidos e monte a carga no Focco. Quando a carga chegar, ela aparece no Agendamentos para marcar o dia.'); P.render(); return; }
-    if(a==='bd-s-irag'){ B.avalFoco=v; const so=(B.sol||[]).find(x=>x._id===v), I=so?avalInfo(so):null; if(I&&I.foc&&window.__agend){ window.__agend.aba='focco'; window.__agend.q=I.foc; } P.go('agendamentos'); return; }
+    /* 04/12/2026 ("não pode vir nessa tela, tem que abrir no quadro direto; essa tela é muito bagunçada"): "avalie e agende", "abrir a carga" do diário
+       e o dia do calendário abrem o quadro (tela agsol) e a janela de agendar/abrir em cima dele, nunca a Lista de agendamentos */
+    if(a==='bd-s-irag'){ B.avalFoco=v; const so=(B.sol||[]).find(x=>x._id===v), I=so?avalInfo(so):null, ag0=I&&(I.cargas||[]).map(c=>c.agId).find(Boolean);
+      irQuadro(()=>{ if(I&&I.foc&&P.agFocAgendar) P.agFocAgendar(I.foc); else if(ag0&&P.agAbrir) P.agAbrir(ag0); }, I&&I.foc?String(I.foc).replace(/^0+(?=\d)/,''):''); return; }
     if(a==='bd-n-abre'){ B.novaAb=!B.novaAb; P.render(); setTimeout(()=>{ const i=document.getElementById('bd-n-ped'); i&&B.novaAb&&i.focus(); },60); return; }
     if(a==='bd-n-fecha'){ B.novaAb=false; P.render(); return; }
     if(a==='bd-s-mont'){ try{ await solMuda(v,{montada:true,st:'avaliacao'},'Carga montada no Focco'); P.toast('Na Carga montada. Quando a carga chegar do Focco, avalie e marque o dia no Agendamentos.'); }catch(e){ P.erro(e); } P.render(); return; }
@@ -1316,8 +1322,8 @@
     if(a==='bd-s-cpp'){ const x=solDe(v); const ps=((x&&x.peds)||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean); if(!ps.length) return; await copiar(ps.join(',')); P.toast('Copiado: '+ps.join(',')+'. Cole no Focco e monte a carga.'); return; }
     if(a==='bd-s-cpall'){ const ps=semCargaPeds(); if(!ps.length) return; await copiar(ps.join(',')); P.toast(ps.length+' pedido'+(ps.length>1?'s':'')+' copiado'+(ps.length>1?'s':'')+'. Cole no Focco e monte a carga.'); return; }
     if(a==='bd-cg'){ const e=entDe(v), cg=e&&cargaDaEnt(e); B.menu=null; if(!cg) return P.toast('Não achei a carga deste caminhão.');
-      if(cg.k==='ag'){ P.go('agendamentos'); let n=0; const tenta=()=>{ n++; const pronto=S.view==='agendamentos'&&document.querySelector('#view .ag-head'); if(pronto&&P.agAbrir){ setTimeout(()=>{ try{ P.agAbrir(cg.id); }catch(er){} },120); return; } if(n<40) setTimeout(tenta,150); }; setTimeout(tenta,150); return; }
-      if(window.__agend){ window.__agend.aba='focco'; window.__agend.q=cg.num; } P.go('agendamentos'); return; }
+      if(cg.k==='ag'){ irQuadro(()=>{ if(P.agAbrir) P.agAbrir(cg.id); }); return; }
+      irQuadro(()=>{ if(P.agFocAgendar) P.agFocAgendar(String(cg.num).split(' + ')[0]); }, String(cg.num).split(' + ')[0].replace(/^0+(?=\d)/,'')); return; }
     if(a==='bd-s-ped'){ const s=solDe(v); if(!s) return; B.edPed=B.edPed||{}; B.edPed[v]={txt:(s.peds||[]).join(', ')}; P.render(); setTimeout(()=>{ const t=document.getElementById('bd-pe-'+v); if(t){ t.focus(); t.select(); } },40); return; }
     if(a==='bd-s-px'){ if(B.edPed) delete B.edPed[v]; P.render(); return; }
     if(a==='bd-s-pok') return salvaPeds(v);

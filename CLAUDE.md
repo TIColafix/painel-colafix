@@ -807,3 +807,11 @@ Continuam com cor: vermelho (esperando/atrasado), laranja (sem agenda/sem carga)
   itens por `cargaDaEnt` (sem repetir a carga); falta = sem Carregado/Finalizado; já carregou = com Carregado ou Finalizado. Sem os botões de dia; contagem em caminhões.
 - Aba Agendados continua com `totDia` (agendamentos do dia, com os dias seguintes e os que ficaram de antes).
 - Testes: novo `teste-totpatio.js`; `teste-totdia.js` e `teste-duasemp.js` abrem os Totais na aba Agendados.
+
+## 04/12/2026 · v374 · Agendar abre em cima do quadro (nunca na Lista de agendamentos)
+"não pode vir nessa tela, tem que abrir no quadro direto; essa tela é muito bagunçada".
+- `irQuadro(fn,q)` (exportado `P.agQuadro`): vai para `agsol` (se não está), espera o quadro e roda `fn`; `q` vai para a busca do quadro (`B.sq`).
+- "Agendar a carga" / "Abrir o agendamento" (antes "Avaliar/Abrir no Agendamentos", `bd-s-irag`): abre a janela de agendar da carga do Focco (`P.agFocAgendar`) ou o agendamento (`P.agAbrir`) em cima do quadro, já filtrado pela carga.
+- "Abrir a carga" do menu do caminhão no diário (`bd-cg`): mesmo caminho.
+- O dia do Calendário (`ag-verdia`) continua abrindo a lista do dia (não tem equivalente no quadro).
+- Testes: `teste-solfoco.js` atualizado (janela em cima do quadro; busca pela carga acha também o cartão da coluna do Focco).

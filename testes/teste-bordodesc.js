@@ -1,0 +1,27 @@
+/* 04/12/2026 · Tipo Descarga ("o luciano é diferente, ele é descarregamento de material"): sem Mix/Faturado/Carregado, sem carga e agenda;
+   o tempo conta da chegada até o Finalizado; Finalizado não preenche o Carregado. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T0=new Date(Date.now()-40*60000).toISOString(), T2=new Date(Date.now()-120*60000).toISOString();
+ D['bordo/d1']={dia:HJ,ord:1,placa:'DES1A11',mot:'FORNECEDOR TESTE',cli:'',peds:[],cheg:T0,et:{},agKind:'sem',veic:'carreta',tipo:'desc'};
+ D['bordo/d2']={dia:HJ,ord:2,placa:'DES2B22',mot:'FORNECEDOR DOIS',cli:'',peds:[],cheg:T2,et:{},agKind:'sem',veic:'carreta',tipo:'desc'};
+ D['bordo/c1']={dia:HJ,ord:3,placa:'CAR3C33',mot:'MOTORISTA CARREGA',cli:'CLIENTE X',peds:[],cheg:T0,et:{},agKind:'sem',veic:'truck',tipo:'carrega'};
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1900,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('dialog',dl=>dl.accept());
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(800);
+ const row=pl=>p.evaluate(pl=>{ const r=[...document.querySelectorAll('.bd-tvtab tbody tr')].find(x=>x.innerText.includes(pl)); return r?[...r.children].map(c=>c.innerText.replace(/\s+/g,' ').trim()):null; },pl);
+ let r=await row('DES1A11'); ok('TV: tipo Descarga, carga "descarga", agenda "Descarga"', r&&r.includes('Descarga')&&r.some(x=>/^descarga$/.test(x))&&r.some(x=>/^Descarga sem agenda$/.test(x)), JSON.stringify(r));
+ ok('TV: Mix, Faturado e Carregado com "—" e o tempo no Finalizado', r&&r.filter(x=>x==='—').length>=3&&r.some(x=>/^\d+ min$/.test(x)), JSON.stringify(r));
+ r=await row('DES2B22'); ok('Descarga com 2h passa do limite (90 min) e fica atrasada', r&&r.some(x=>/⚠ 2h/.test(x)), JSON.stringify(r));
+ r=await row('CAR3C33'); ok('Carregamento continua igual (Mix pendente)', r&&r.includes('Carrega')&&!r.includes('Descarga'), JSON.stringify(r));
+ await p.screenshot({path:'/tmp/bordodesc.png'});
+ await p.click('[data-act="bd-et"][data-v="d1|fim"]'); await H.dorme(800);
+ const et=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['bordo/d1'].et);
+ ok('Finalizado marca só o Finalizado (não preenche Carregado)', et&&et.fim&&!et.carr&&!et.mix, JSON.stringify(et));
+ await p.evaluate(()=>__T.go('bordo')); await H.dorme(1200);
+ await p.evaluate(()=>{ const b=document.createElement('button'); b.dataset.act='bd-ed'; b.dataset.v='c1'; (document.querySelector('#view')||document.body).appendChild(b); b.click(); b.remove(); }); await H.dorme(700);
+ const tem=await p.evaluate(()=>!!document.querySelector('[data-act="bd-f-tipo"][data-v="desc"]'));
+ ok('Formulário tem o tipo Descarga', tem);
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

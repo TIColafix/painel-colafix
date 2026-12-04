@@ -781,3 +781,10 @@ Pedido: "pensando na lei de Hick os menus precisam ser enxugados mas mantendo as
 - Abas em seções (mesmo mecanismo `NAV_GRP` da Análise PCP, js/06): Visão do gestor 19 abas → Início · Pessoas · Produção · Manutenção · Cadastros e TVs;
   Manutenção 15 abas → Dia a dia · Planejamento · Indicadores · Telas e QR · Equipe e ajustes. "Outros" só com telas que estão nas abas. Login do gestor (gxSolo) não muda.
 - Testes: novo `teste-menuareas.js`; atualizados `teste-menugrupos.js`, `teste-manorg.js`, `teste-meumenu.js` (lê textContent: área fechada esconde o texto).
+
+## 04/12/2026 · v370 · Tipo Descarga no Diário de bordo
+"o luciano pozosul é diferente, ele é descarregamento de material": terceiro tipo no formulário (Carrega · PIT · Descarga, `tipo:'desc'`, `ehDesc`/`tipoN`).
+- `estado`: Descarga não tem Mix/Faturado/Carregado; a etapa pendente é o Finalizado, contando da chegada; atrasa com `lim('desc')` (B.cfg.lim.desc, padrão 90 min, sem campo nos Ajustes ainda).
+- Células Mix/Faturado/Carregado com "—" (diário, TV, celular); `marcar` não aplica o par Carregado+Finalizado na Descarga.
+- TV: carga "descarga", agenda "Descarga · sem agenda"; diário: agenda "Descarga"; `sincroniza` não procura agenda/solicitação para Descarga; TV dos motoristas: "DESCARREGANDO".
+- Relatório/CSV: coluna Tipo = Descarga. Teste: `testes/teste-bordodesc.js`.

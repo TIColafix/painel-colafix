@@ -1,6 +1,6 @@
 const H=require('./harness'); const {seedManut}=require('./manut-seed'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!!c}); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,240):'')); };
 (async()=>{ const {d}=seedManut(); let B=await H.abrir(); let p=B.page; await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(3500);
- const nav=()=>p.evaluate(()=>document.getElementById('navlist').innerText.replace(/\n/g,'|'));
+ const nav=()=>p.evaluate(()=>[...document.querySelectorAll('#navlist .navbtn')].map(b=>b.textContent.trim()).join('|'));
  const n0=await nav(); await p.evaluate(()=>__T.go('meumenu')); await H.dorme(400);
  await p.uncheck('[data-mm="rh"]'); await p.uncheck('[data-mm="manut"]'); await H.dorme(800); const n1=await nav();
  ok('Administradora esconde RH e Manutenção do próprio menu', /RH/.test(n0)&&/Manutenção/.test(n0)&&!/\bRH\b/.test(n1)&&!/Manutenção/.test(n1)&&/Meu menu/.test(n1), n1);

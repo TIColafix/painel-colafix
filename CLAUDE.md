@@ -770,3 +770,14 @@ Pedido: "melhorar o layout dessas abas para o mais útil possível · colocar o 
 "essa legenda ocupa espaço necessário para a tela": legenda com rótulos curtos (texto completo no title: Esperando, Atrasado, Outro dia, Faturado),
 "N finalizados escondidos" foi para dentro do rodapé (`.bd-tvf .bd-tvmais`, `tvCabe` não desconta mais a altura da nota), "Troca de aba…" virou "↻ 30 s" (title com o texto).
 CSS em `@media (min-width:760px){footer.bd-tvf{flex-wrap:nowrap…}}`; no celular continua como antes.
+
+## 04/12/2026 · v369 · Menus enxutos (lei de Hick), sem perder nada
+Pedido: "pensando na lei de Hick os menus precisam ser enxugados mas mantendo as informações". Escolhas: lateral + abas grandes; agrupar por área da empresa.
+- `js/56-menus-grupos.js` · lateral da administradora: `ADMA` = Meu dia · Fábrica ▸ (Produção, Silos, Almoxarifado, Manutenção) · Expedição ▸ (Diário de bordo,
+  Agendamentos, Portaria, Carros, Motorista, Frota) · Comercial · RH · Gestão ▸ (Visão do gestor, Telas de TV) · Outros (módulo novo fora das áreas) · Sistema ▸ no pé (`.sba-pe`).
+  Área com a tela aberta fica aberta; as outras fechadas (`.sba-h[data-area]` / `.sba-b[data-areab]`), abrir uma fecha as abertas à mão; lembra no aparelho (`colafix.areaAb`),
+  e ao navegar para outra área as abertas à mão fecham (`S._sbaCur`). Dentro da área, grupo mostra as telas só quando aberto (contador `.sba-q`); as telas próprias do
+  Diário/Agendamentos/Comercial só aparecem com o módulo aberto (CSS `.sba-b .navbtn[data-mod]:not([aria-current])+.gxg-sub`). Lateral recolhida: todos os ícones, sem os nomes de área.
+- Abas em seções (mesmo mecanismo `NAV_GRP` da Análise PCP, js/06): Visão do gestor 19 abas → Início · Pessoas · Produção · Manutenção · Cadastros e TVs;
+  Manutenção 15 abas → Dia a dia · Planejamento · Indicadores · Telas e QR · Equipe e ajustes. "Outros" só com telas que estão nas abas. Login do gestor (gxSolo) não muda.
+- Testes: novo `teste-menuareas.js`; atualizados `teste-menugrupos.js`, `teste-manorg.js`, `teste-meumenu.js` (lê textContent: área fechada esconde o texto).

@@ -10,6 +10,22 @@
 "use strict";
 const ADMG=[{id:'inicio'},{g:'Produção',ms:['producao','analise','importar','relatorios','ordfocco','tabprod']},{g:'Almoxarifado',ms:['premix','almox','monitor']},{g:'Silos',ms:['silos','silosver','silocel']},
   {id:'manut'},{id:'rh'},{id:'frota'},{id:'gestor'},{id:'telas'},{g:'Sistema',ic:'ajuste',ms:['meumenu','backup']}];
+/* 04/12/2026 ("pensando na lei de Hick os menus precisam ser enxugados mas mantendo as informações"; escolha: por área da empresa):
+   a lateral da administradora tem 7 escolhas no primeiro nível: Meu dia · Fábrica ▸ · Expedição ▸ · Comercial · RH · Gestão ▸ · Sistema ▸ (no pé).
+   A área da tela aberta fica aberta; as outras ficam fechadas e abrem com um toque (lembrado no aparelho, localStorage colafix.areaAb).
+   Dentro da área, um grupo (Produção, Silos, Almoxarifado) mostra as telas dele só quando é o grupo aberto. Área com um módulo só vira botão direto.
+   Nada some: todo módulo continua na lateral (o que não está em área vai em "Outros") e a busca da lateral acha todas as telas. */
+const ADMA=[{id:'inicio'},
+  {a:'fab',n:'Fábrica',ic:'fabrica',it:[{g:'Produção',ms:['producao','analise','importar','relatorios','ordfocco','tabprod']},{g:'Silos',ms:['silos','silosver','silocel']},{g:'Almoxarifado',ms:['premix','almox','monitor']},{id:'manut'}]},
+  {a:'exp',n:'Expedição',ic:'caminhao',it:[{id:'bordo'},{id:'agend'},{id:'portaria'},{id:'carros'},{id:'motorista'},{id:'frota'}]},
+  {a:'com',n:'Comercial',ic:'grafico',it:[{id:'comercial'}]},
+  {a:'pes',n:'RH',ic:'equipe',it:[{id:'rh'}]},
+  {a:'ges',n:'Gestão',ic:'olho',it:[{id:'gestor'},{id:'telas'}]},
+  {a:'out',n:'Outros',ic:'grid',it:[]},
+  {a:'sis',n:'Sistema',ic:'ajuste',pe:1,it:[{id:'meumenu'},{id:'backup'}]}];
+const SBA_KEY='colafix.areaAb';
+const sbaLer=()=>{ try{ return new Set(JSON.parse(localStorage.getItem(SBA_KEY)||'[]')); }catch(e){ return new Set(); } };
+const sbaGrava=st=>{ try{ if(st.size) localStorage.setItem(SBA_KEY,JSON.stringify([...st])); else localStorage.removeItem(SBA_KEY); }catch(e){} };
 /* menu do RH reorganizado (30/10, escolha da usuária): cada item abre direto a tela; Uniformes em Pessoas */
 if(typeof P==='object'&&!P.dinheiro) P.dinheiro='<rect x="2.5" y="6" width="19" height="12" rx="2"/><circle cx="12" cy="12" r="2.6"/><path d="M6 9.5v5M18 9.5v5"/>';
 const RHG=[{v:'rhinicio'},
@@ -38,13 +54,27 @@ function admNav(){ const nl=$('#navlist'); if(!nl) return; const ms=modsVis(), p
   const fora=['ajustes','itens','acessos'].includes(S.view), cur=id=>!fora&&(id==='relatorios'?admEhRel():id==='importar'?admEhImp():S.mod===id&&!admEhRel()&&!admEhImp());
   const alvo=m=>m.go?`data-go="${m.go}"`:`data-mod="${m.id}"`;
   const um=m=>`<button class="navbtn" ${alvo(m)} ${cur(m.id)?'aria-current="page"':''}>${ic(m.ic)}<span>${esc(m.nome)}</span></button>`;
-  let h=''; ADMG.forEach(g=>{ if(!g.ms){ const m=por[g.id]; if(m){ usados.add(m.id); h+=um(m); } return; }
-    const xs=g.ms.map(id=>por[id]).filter(Boolean); xs.forEach(m=>usados.add(m.id)); if(!xs.length) return; if(xs.length===1){ h+=um(xs[0]); return; }
+  /* item de área: módulo sozinho ou grupo (as telas do grupo aparecem quando ele é o aberto) */
+  const itH=(g,emArea)=>{ if(!g.ms){ const m=por[g.id]; if(!m) return ''; usados.add(m.id); return um(m); }
+    const xs=g.ms.map(id=>por[id]).filter(Boolean); xs.forEach(m=>usados.add(m.id)); if(!xs.length) return ''; if(xs.length===1) return um(xs[0]);
     const ab=xs.some(m=>cur(m.id));
-    h+=`<button class="navbtn gxn-nb gxg-gr" ${alvo(xs[0])} ${ab?'data-aberto="1"':''}>${ic(g.ic||xs[0].ic)}<span>${esc(g.g)}</span></button>`
-      /* 16/11 ("Inventário não está aparecendo pra mim"): os itens do grupo aparecem sempre, não só com o grupo aberto */
-      +`<div class="gxg-sub">${xs.map(m=>`<button class="navbtn gxg-si" ${alvo(m)} ${cur(m.id)?'aria-current="page"':''}><span>${esc(m.nome)}</span></button>`).join('')}</div>`; });
-  ms.filter(m=>!usados.has(m.id)).forEach(m=>{ h+=um(m); });
+    return `<button class="navbtn gxn-nb gxg-gr" ${alvo(xs[0])} ${ab?'data-aberto="1" aria-current="page"':''}>${ic(g.ic||xs[0].ic)}<span>${esc(g.g)}</span>${emArea&&!ab?`<small class="sba-q">${xs.length}</small>`:''}</button>`
+      +(ab||!emArea?`<div class="gxg-sub">${xs.map(m=>`<button class="navbtn gxg-si" ${alvo(m)} ${cur(m.id)?'aria-current="page"':''}><span>${esc(m.nome)}</span></button>`).join('')}</div>`:''); };
+  const abertas=sbaLer(); let h='', pe='';
+  /* trocou de área (navegou para outra): as áreas abertas à mão fecham, fica só a da tela */
+  const areaCur=(ADMA.find(A=>A.a&&(A.it||[]).some(g=>(g.ms||[g.id]).some(id=>por[id]&&cur(id))))||{}).a||'';
+  if(S._sbaCur!==undefined&&S._sbaCur!==areaCur&&abertas.size){ abertas.clear(); sbaGrava(abertas); } S._sbaCur=areaCur;
+  const noArea=new Set(); ADMA.forEach(A=>{ (A.it||[]).forEach(g=>(g.ms||[g.id]).forEach(id=>noArea.add(id))); });
+  ADMA.forEach(A=>{ if(!A.a){ h+=itH(A,false); return; }
+    let its=(A.it||[]).slice(); if(A.a==='out') its=ms.filter(m=>!noArea.has(m.id)&&!usados.has(m.id)).map(m=>({id:m.id}));
+    const corpo=its.map(g=>itH(g,true)).filter(Boolean); if(!corpo.length) return;
+    let html;
+    if(corpo.length===1&&!its.some(g=>g.ms&&g.ms.filter(id=>por[id]).length>1)) html=corpo[0];
+    else { const temCur=its.some(g=>(g.ms||[g.id]).some(id=>por[id]&&cur(id))), ab=temCur||abertas.has(A.a);
+      html=`<button class="navbtn sba-h${temCur?' sba-cur':''}" type="button" data-area="${A.a}" aria-expanded="${ab}">${ic(A.ic)}<span>${esc(A.n)}</span><span class="sba-ar" aria-hidden="true"></span></button>`
+        +`<div class="sba-b" data-areab="${A.a}"${ab?'':' hidden'}>${corpo.join('')}</div>`; }
+    if(A.pe) pe+=html; else h+=html; });
+  if(pe) h+=`<div class="sba-pe">${pe}</div>`;
   /* RH aberto: os grupos do RH embaixo do item (como no menu do próprio RH) */
   if(S.mod==='rh'&&!fora){ const k=h.indexOf('data-mod="rh"'); if(k>=0){ const fim=h.indexOf('</button>',k)+9, gAt=rhgDe(S.view);
     const sub=RHG.map(g=>{ const v=g.vs?((g.vs.find(t=>sbOk(t[0]))||[])[0]):g.v; if(!v||!sbOk(v)) return ''; const nome=g.g||(VIEWS[v]&&VIEWS[v].nome)||v;
@@ -130,3 +160,48 @@ body.sbg-adm #navlist .navbtn>span{flex:1;min-width:0}
 /* 27/10: "Entregar uniforme" nas ações rápidas (+) de quem vê a tela Uniformes do RH */
 { const _tm=tpMais; tpMais=function(){ const xs=_tm.apply(this,arguments); try{ if(viewOk('rhunif')&&window.RHUnifNovo) xs.push(['unif','Entregar uniforme (avisar o RH)','']); }catch(e){} return xs; };
   const _ta=tpAcao; tpAcao=function(a){ if(a==='unif'){ S.tp.pop=null; tpFechaPop(); window.RHUnifNovo&&window.RHUnifNovo(); return; } return _ta.apply(this,arguments); }; }
+/* 04/12/2026 · áreas da lateral da administradora (ver ADMA): tocar no nome da área abre/fecha; abrir uma fecha as outras que estavam abertas à mão */
+document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('.side [data-area]'); if(!b) return; ev.preventDefault(); ev.stopPropagation();
+  const a=b.dataset.area, corpo=document.querySelector('.side [data-areab="'+a+'"]'); if(!corpo) return; const abrir=corpo.hidden;
+  const st=sbaLer(); if(abrir){ st.clear(); st.add(a); document.querySelectorAll('.side .sba-h:not(.sba-cur)').forEach(h=>{ if(h===b) return; const c=document.querySelector('.side [data-areab="'+h.dataset.area+'"]'); if(c){ c.hidden=true; h.setAttribute('aria-expanded','false'); } }); } else st.delete(a);
+  sbaGrava(st); corpo.hidden=!abrir; b.setAttribute('aria-expanded',String(abrir)); const nl=document.getElementById('navlist'); if(nl) nl.__h=null; },true);
+document.head.insertAdjacentHTML('beforeend',`<style id="sba-css">
+.side .sba-h{position:relative}
+.side .sba-h .sba-ar{margin-left:auto;display:inline-flex;width:20px;justify-content:center;color:rgba(255,255,255,.6);font-size:12px}
+.side .sba-h .sba-ar::before{content:'▸'}.side .sba-h[aria-expanded="true"] .sba-ar::before{content:'▾'}
+.side .sba-q{margin-left:auto;font-size:11px;font-weight:700;color:rgba(255,255,255,.55);background:rgba(255,255,255,.08);border-radius:999px;padding:0 7px;line-height:18px}
+.side .sba-h .sba-q{margin-left:auto;margin-right:2px}.side .sba-h[aria-expanded="true"] .sba-q{display:none}
+.side .sba-h.sba-cur{color:#fff}
+.side .sba-b{margin:0 0 4px 6px;padding-left:4px;border-left:1px solid rgba(255,255,255,.14)}.side .sba-b .navbtn>span{min-width:0;overflow:hidden;text-overflow:ellipsis}.side .sba-b .gxg-sub{margin-left:6px}
+.side .sba-b>.navbtn{font-size:.95em}
+.side .sba-b .navbtn[data-mod]:not([aria-current])+.gxg-sub{display:none}.side .sba-b .navbtn[data-mod]:not([aria-current]) .nf-tg{display:none}
+.side .navbtn .nf-tg,.side .navbtn .sba-ar{flex:none!important}
+.side .sba-pe{margin-top:8px;padding-top:8px;border-top:1px solid rgba(255,255,255,.1)}
+.side .sba-pe .navbtn{font-size:.9em;opacity:.85}
+@media (min-width:901px){
+ body.side-min .side .sba-h{display:none}
+ body.side-min .side .sba-b{display:block!important;margin:0;padding:0;border:0}
+ body.side-min .side .sba-b[hidden]{display:block!important}
+ body.side-min .side .sba-q{display:none}
+}
+</style>`);
+/* 04/12/2026 (lei de Hick, abas grandes): Visão do gestor (19 abas) e Manutenção (15 abas) em seções, no mesmo jeito da Análise PCP
+   (NAV_GRP do js/06: 1ª linha = seções, 2ª linha = as telas da seção; a seção lembra a última tela aberta). Tela nova que não estiver
+   numa seção vai em "Outros". O login do gestor (Marcelo) já tem o menu próprio (js/55) e não muda. */
+if(typeof NAV_GRP==='object'){
+  NAV_GRP.gestor=[
+    {k:'gini',n:'Início',ic:'grid',v:['gxinicio','gxacoes']},
+    {k:'gpes',n:'Pessoas',ic:'equipe',v:['gxpres','gxsai','gxhe','gxqd','gxunif','gxseg']},
+    {k:'gprod',n:'Produção',ic:'grafico',v:['gxprod','gxpar','gxdia']},
+    {k:'gman',n:'Manutenção',ic:'chave',v:['gxch','gxpec','gxitens','gxcal']},
+    {k:'gcad',n:'Cadastros e TVs',ic:'ajuste',v:['gxturnos','gxcad','gestao']}];
+  NAV_GRP.manut=[
+    {k:'mdia',n:'Dia a dia',ic:'grid',v:['manpainel','manch','manprev']},
+    {k:'mpla',n:'Planejamento',ic:'cal2',v:['manplano','manequip','manpecas']},
+    {k:'mind',n:'Indicadores',ic:'grafico',v:['manind','manres']},
+    {k:'mtv',n:'Telas e QR',ic:'tv',v:['manmon','tvnman','tvnmanind','manqr']},
+    {k:'mcad',n:'Equipe e ajustes',ic:'ajuste',v:['mancrachas','mancfg']}];
+  const _ng=navGrupos; navGrupos=function(m){ try{ if(m&&(m.id==='gestor'||m.id==='manut')&&typeof gxSolo==='function'&&gxSolo()) return null; }catch(e){} const r=_ng.apply(this,arguments); if(!r||!m||(m.id!=='gestor'&&m.id!=='manut')) return r;
+    /* "Outros" só com telas que aparecem nas abas (as escondidas, como gxmes, ficam fora) */
+    try{ const ok=new Set(mTabs(m)); const xs=r.map(g=>g.k==='outros'?Object.assign({},g,{v:g.v.filter(v=>ok.has(v))}):g).filter(g=>g.v.length); return xs.length>1?xs:null; }catch(e){ return r; } };
+}

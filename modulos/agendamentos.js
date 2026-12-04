@@ -558,8 +558,12 @@
       /* 04/12: os pedidos do agendamento saíram da carga dele e estão TODOS numa outra carga do Focco (mesma empresa) → troca o nº da carga */
       try{ const nr=v=>String(v||'').replace(/\D/g,''), meus=[...new Set((x.pedidos&&x.pedidos.length?x.pedidos:String(x.pedido||'').split(/[^\d]+/)).map(nr).filter(Boolean))];
         const cur=o&&!(fi&&fi.naoEnc)?(fi&&fi.peds&&fi.peds.length?fi.peds:(o.peds||[]).map(p=>p.n)).map(nr):[];
-        if(meus.length&&!meus.some(p=>cur.includes(p))){ const ae=alvoEmp(x), cands=focLista().filter(c=>!c.naoEnc&&(!ae||empD(c.emp)===ae)&&meus.every(p=>(c.peds||[]).some(q=>nr(q.n)===p)));
-          if(cands.length===1&&cgN(cands[0].num)!==cgN(x.carga)){ const nv=cands[0], em=new Date().toISOString(), lt=(A.ger&&A.ger.lido)||em;
+        /* 04/12 tarde ("ainda está ali? sempre considerar o do Focco"): as cargas do Focco (mesma empresa) que têm pedidos deste agendamento;
+           vale a que tem mais deles e, empatando, a mais nova (dia e nº). Se não for a do agendamento, troca. */
+        const ae=alvoEmp(x), seqN=c=>+(cgN(c.num).slice(-2))||0, cands=meus.length?focLista().filter(c=>!c.naoEnc&&!(focInfo(c.fid||c.num)||{}).naoEnc&&(!ae||empD(c.emp)===ae)).map(c=>({c,n:meus.filter(p=>(c.peds||[]).some(q=>nr(q.n)===p)).length})).filter(z=>z.n>0):[];
+        cands.sort((a,b)=>b.n-a.n||String(b.c.dia||'').localeCompare(String(a.c.dia||''))||seqN(b.c)-seqN(a.c));
+        if(cands.length){ const best=cands[0].c, curZ=cgN(x.carga).replace(/^0+/,''), curC=cands.find(z=>cgN(z.c.num).replace(/^0+/,'')===curZ);
+          if(cgN(best.num).replace(/^0+/,'')!==curZ&&(!curC||cands[0].n>curC.n||(cands[0].n===curC.n&&best!==curC.c))){ const nv=best, em=new Date().toISOString(), lt=(A.ger&&A.ger.lido)||em;
             const v0=x.focSnap, meuIt={}; (x.itens||[]).forEach(i=>{ const c=String(i.cod).toUpperCase(); meuIt[c]=(meuIt[c]||0)+(qtdDe(i)||0); });
             const iguais=!(x.itens||[]).length||(v0&&v0.it&&Object.keys(Object.assign({},meuIt,v0.it)).every(c=>Math.round(meuIt[c]||0)===Math.round(v0.it[c]||0)));
             const z=v=>cgN(v).replace(/^0+/,''), troca=iguais&&(nv.it||[]).length;
@@ -612,7 +616,7 @@
     /* 04/12 ("está duplicando as cargas, são os mesmos pedidos"): carga do Focco cujos pedidos já estão todos num agendamento aberto não é
        "sem agendamento" (o faturamento remontou a carga com outro número); a vigia troca o nº da carga no agendamento */
     const pAg=new Set(todos().filter(x=>x.status==='agendado'&&x.aberto!==false).flatMap(x=>(x.pedidos&&x.pedidos.length?x.pedidos:String(x.pedido||'').split(/[^\d]+/)).map(p=>String(p).replace(/\D/g,''))).filter(Boolean));
-    const jaAg=o=>{ const ps=(o.peds||[]).map(p=>String(p.n).replace(/\D/g,'')).filter(Boolean); return ps.length>0&&ps.every(p=>pAg.has(p)); };
+    const jaAg=o=>{ const ps=(o.peds||[]).map(p=>String(p.n).replace(/\D/g,'')).filter(Boolean); return ps.length>0&&ps.some(p=>pAg.has(p)); };
     const xs=focLista().filter(o=>!ag.has(o.fid||o.num)&&!jaAg(o)).sort((a,b)=>String(b.dia).localeCompare(String(a.dia))||b.num.localeCompare(a.num));
     /* 02/12/2026 ("se não está no Focco e não está pedindo agendamento não tem por que estar aqui"): carga que sumiu da última leitura
        do robô (naoEnc) só fica na lista se algum pedido dela tiver solicitação de representante; senão vai para "Sumiram do Focco" */

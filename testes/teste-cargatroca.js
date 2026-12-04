@@ -5,6 +5,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
 (async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T=m=>new Date(Date.now()-m*60000).toISOString();
  const gi=(c,q)=>({c,d:'ARGAMASSA '+c,q,ca:0,at:0,um:'SC'}), PS=['146560','146561','146562','146639','146640','146641'];
  D['cargasfocco/gerenciar']={lido:T(1),em:T(1),cargas:{'04122611':{dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',peds:PS.concat(['146700']).map(n=>({n,cli:'ARTUS TESTE',it:[gi('AC0005',96)]}))},
+   '04122602':{dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',peds:PS.map(n=>({n,cli:'ARTUS TESTE',it:[gi('AC0005',96)]}))}, /* a carga antiga continua no Focco com os mesmos pedidos */
    '04122650':{dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',peds:[{n:'146800',cli:'NOVO CLIENTE',it:[gi('AC0001',48)]}]}}};
  const it=(c,q)=>({cod:c,desc:'ARGAMASSA '+c,un:'SC',qtd:q,atend:0,canc:0,pend:q,valor:0});
  D['agendamentos/a1']={pedido:PS.join(', '),pedidos:PS,ehCarga:true,carga:'4122602',empresa:{cod:'1',nome:'COLAFIX'},cliente:'ARTUS TESTE',status:'agendado',aberto:true,data:HJ,itens:[it('AC0005',576)],focSnap:{it:{AC0005:576},pl:0},hist:[]};

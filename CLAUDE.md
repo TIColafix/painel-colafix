@@ -924,3 +924,11 @@ Teste: `testes/teste-agdup.js` (6).
   `focLivres` não lista carga cujos pedidos já estão todos num agendamento aberto; `focVigia` troca o nº da carga do agendamento quando TODOS os pedidos dele estão numa
   outra carga do Focco da mesma empresa e nenhum está mais na carga antiga (histórico; itens trocados se ainda eram os do Focco) e, na mesma leitura, puxa o pedido novo.
 - Teste: `testes/teste-cargatroca.js` (8); `teste-repmot.js` e `teste-solcarga.js` voltaram sem a trava.
+
+## 04/12/2026 (tarde) · v390 · "Sempre considerar o do Focco"
+"AINDA ESTÁ ALI? SEMPRE CONSIDERAR O DO FOCCO" (a carga antiga 4122602 continuava no Focco com os mesmos pedidos, então a troca da v389 não acontecia).
+- `focVigia`: entre as cargas do Focco da mesma empresa que têm pedidos do agendamento, vale a que tem mais deles; empatando, a mais nova (dia, depois os 2 últimos dígitos do nº).
+  Se não é a do agendamento, troca (histórico; itens se ainda eram os do Focco).
+- `focLivres`: carga com QUALQUER pedido já num agendamento aberto não aparece em "Do Focco, sem agendamento" (um pedido = um agendamento, v387).
+- `bordo.js` `focAtuais(peds)` (mesma regra, por empresa) usado em `focObj`, `cargaDaEnt0` e `cargaDoSol` (solicitação mostra a carga atual do Focco, não a de agendamento antigo).
+- `teste-cargatroca.js`: carga antiga continua no Focco com os mesmos pedidos.

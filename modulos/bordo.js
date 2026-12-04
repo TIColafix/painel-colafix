@@ -909,7 +909,7 @@
       /* 04/12 tarde ("tá puxando errado a carga dele: no Focco está uma e no diário duas"): o pedido muda de carga no Focco e os agendamentos
          antigos com o mesmo pedido continuavam entrando. Quando o Focco sabe em que carga os pedidos do caminhão estão AGORA, só valem os
          agendamentos dessa(s) carga(s); se nenhum bate, a carga é a do Focco. */
-      const zN=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,''), fset=new Set(focCargas(e.peds||[]).filter(o=>!o.naoEnc).map(o=>zN(o.num)));
+      const zN=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,''), fset=new Set(focAtuais(e.peds||[]).map(o=>zN(o.num)));
       if(fset.size&&ags.length){ const bate=ags.filter(y=>y.carga&&fset.has(zN(y.carga))); if(bate.length) ags=bate; else { const f=focObj(e.peds||[]); if(f) return f; } }
       const a=ags.find(x=>x.carga)||ags[0];
       if(a){ const v2=new Set(), xs=ags.flatMap(y=>y.carga?(B.ag||[]).filter(x=>x.carga===y.carga&&x.status!=='cancelado'&&x.status!=='devolvido'):[y]).filter(y=>!v2.has(y._id)&&v2.add(y._id));
@@ -956,9 +956,12 @@
   const focIt=c=>(c.peds||[]).flatMap(p=>(p.it||[]).map(i=>({ped:p.n,cli:p.cli||'',c:i.c||'',d:i.d||'',q:Math.max(0,(+i.q||0)-(+i.ca||0)),at:+i.at||0,un:i.um||'',emp:empCurta(c.emp),fatd:fatTot(c)})));
   const focJunta=cs=>{ cs=cs.filter(Boolean); if(!cs.length) return null; const nums=[...new Set(cs.map(o=>String(o.num)))], nV=[...new Set(nums.map(x=>x.replace(/^0+(?=\d)/,'')))], emps=[...new Set(cs.map(o=>empCurta(o.c.emp)).filter(Boolean))];
     return {k:'foc',num:nums.join(' + '),t:'carga '+nV.join(' + ')+(emps.length?' ('+emps.join(' + ')+')':'')+' (Do Focco)',emp:emps.join(' + '),emps,cli:[...new Set(cs.flatMap(o=>(o.c.peds||[]).map(p=>p.cli)).filter(Boolean))].join(' / '),it:()=>cs.flatMap(o=>focIt(o.c))}; };
-  function focObj(peds){ const ps=(peds||[]).map(nPed), f=focCargas(peds||[]).filter(o=>!o.naoEnc); if(!f.length) return null;
-    const por={}; f.forEach(o=>{ const k=empCurta(o.emp)||o.emp||'?', n=o.peds.filter(x=>ps.includes(x)).length; if(!por[k]||n>por[k].n) por[k]={o,n}; });
-    return focJunta(Object.values(por).map(z=>({num:z.o.num,c:z.o.c}))); }
+  /* 04/12 tarde ("sempre considerar o do Focco"): por empresa, a carga do Focco com mais pedidos do caminhão/solicitação; empatando, a mais nova (dia e nº) */
+  function focAtuais(peds){ const ps=(peds||[]).map(nPed), f=focCargas(peds||[]).filter(o=>!o.naoEnc), por={};
+    f.forEach(o=>{ const k=empCurta(o.emp)||o.emp||'?', n=o.peds.filter(x=>ps.includes(x)).length, dia=(o.c&&o.c.dia)||'', sq=+String(o.num).replace(/\D/g,'').slice(-2)||0, b=por[k];
+      if(!b||n>b.n||(n===b.n&&(dia>b.dia||(dia===b.dia&&sq>b.sq)))) por[k]={o,n,dia,sq}; });
+    return Object.values(por).map(z=>z.o); }
+  function focObj(peds){ const at=focAtuais(peds); if(!at.length) return null; return focJunta(at.map(o=>({num:o.num,c:o.c}))); }
   /* 02/12/2026 (TV Agendados, "incluir a possibilidade de ver os itens"): os itens do agendamento (PDF do pedido); sem itens, os da carga do Focco */
   function cargaDoAg(x){ if(!x) return null; const vz=new Set(), pool=(B.ag||[]).concat(B.agD||[]).filter(y=>!vz.has(y._id)&&vz.add(y._id)); let xs=x.carga?pool.filter(y=>y.carga===x.carga&&y.status!=='cancelado'&&y.status!=='devolvido'):[x]; if(!xs.length) xs=[x];
     const its=xs.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||'',emp:empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''),fatd:fatCarga(y.carga,empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''))})));
@@ -967,7 +970,10 @@
     const f=focObj([...new Set(xs.flatMap(pedsDe))]); if(f){ if(!f.emp){ f.emp=emp; const it0=f.it; f.it=()=>it0().map(i=>Object.assign(i,{emp:i.emp||emp})); } return f; }
     return {k:'ag',id:x._id,num:x.carga||'',emp,t:x.carga?'carga '+x.carga:'pedido '+pedsDe(x).join(', '),cli:x.cliente||'',it:()=>[]}; }
   /* 02/12/2026 ("ver os itens da carga direto aqui", Solicitações): itens dos agendamentos dos pedidos; sem itens, os da carga do Focco */
-  function cargaDoSol(s){ if(!s) return null; const ags=agsLocal(s.peds).filter(x=>x.status!=='devolvido');
+  function cargaDoSol(s){ if(!s) return null; let ags=agsLocal(s.peds).filter(x=>x.status!=='devolvido'&&x.status!=='cancelado');
+    /* 04/12 tarde ("sempre considerar o do Focco"): com a leitura do robô, valem só os agendamentos da carga em que os pedidos estão agora */
+    { const zN=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,''), fset=new Set(focAtuais(s.peds||[]).map(o=>zN(o.num)));
+      if(fset.size&&ags.length){ const bate=ags.filter(y=>y.carga&&fset.has(zN(y.carga))); if(bate.length) ags=bate; else { const f=focObj(s.peds||[]); if(f) return f; } } }
     const its=ags.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||'',emp:empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''),fatd:fatCarga(y.carga,empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''))})));
     const nums=[...new Set(ags.map(x=>x.carga).filter(Boolean))], e0=ags.find(x=>x.empresa);
     if(its.length) return {k:'ag',num:nums.join(' + '),emp:e0?empCurta(e0.empresa.nome||('Empresa '+e0.empresa.cod)):'',t:nums.length?'carga '+nums.join(' + '):'pedidos '+(s.peds||[]).join(', '),cli:s.cli||'',it:()=>its};

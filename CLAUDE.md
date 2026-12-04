@@ -857,3 +857,11 @@ Sem `es` no robô (robô antigo) nada disso aparece. Teste: `testes/teste-estoqu
 descrição cortada na largura da coluna (`fit`, com …), totais por unidade (`porUn`: "425 sc · 15 fd"), paletes "2 pal. + 93 sc" / "40 sc" (`palTxtR`), sem "0 sc"/"0 pal.".
 Totais: faixa da transferência em blocos (`.bd-trt` título · `.bd-trn` Enviar / Falta produzir, por unidade; classes novas porque `.tt`/`.nb` são globais);
 "N sem estoque suficiente" em etiquetas pequenas (8 maiores faltas + "+N"); coluna Estoque compacta ("Fixcol 675 −285"); célula da empresa sem "0 pal."; material em fonte menor.
+
+## 04/12/2026 (tarde) · v380 · Faturado não conta estoque
+"se já foi faturado não precisa mais contar estoque" (o faturamento já baixou o estoque no Focco; a carga 2122602 aparecia "faltam 48").
+- `fatTot(c)` (Focco "Faturada total"; não "Pendente"/"parcial"), `fatCarga(num, empresa)` (carga do agendamento em `B.ger`). Itens ganham `fatd` em `focIt` e nos itens de agendamento
+  (cargaDoAg, cargaDaEnt, cargaDoSol); `cargaDaEnt` (agora envolve `cargaDaEnt0`) marca tudo `fatd` quando o caminhão tem Faturado no diário (`e.et.fat`).
+- `estFalta` pula `fatd` (selos, verde, "sem estoque/transferir", Meu dia). Totais somam `pef` (só não faturado) para Estoque, resumo e transferência; coluna Estoque mostra "faturado" quando só há faturado.
+  Janela da carga: Estoque = "faturado" para item já faturado.
+- Teste: `testes/teste-estfat.js` (5).

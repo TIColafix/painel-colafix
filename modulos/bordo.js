@@ -521,7 +521,7 @@
     let its=[]; try{ its=typeof cg.it==='function'?cg.it()||[]:[]; }catch(er){ console.warn('[bordo] itens da carga',er); }
     /* 03/12 noite: carga com pedidos nas duas empresas → uma linha por material e empresa, coluna Empresa e o resumo de cada uma */
     const empsI=[...new Set(its.map(i=>i.emp).filter(Boolean))], multi=empsI.length>1;
-    const tot={}; its.forEach(i=>{ const k=String(i.c||i.d).toUpperCase()+(multi?'|'+(i.emp||''):''); const t=tot[k]||(tot[k]={c:i.c,d:i.d,un:i.un,emp:i.emp||'',q:0,at:0,peds:new Set()}); t.q+=i.q; t.at+=i.at||0; if(i.ped) t.peds.add(i.ped); });
+    const tot={}; its.forEach(i=>{ const k=String(i.c||i.d).toUpperCase()+(multi?'|'+(i.emp||''):''); const t=tot[k]||(tot[k]={c:i.c,d:i.d,un:i.un,emp:i.emp||'',q:0,at:0,peds:new Set(),fatd:true}); if(!i.fatd) t.fatd=false; t.q+=i.q; t.at+=i.at||0; if(i.ped) t.peds.add(i.ped); });
     const ls=Object.values(tot).sort((a,b)=>String(a.emp).localeCompare(String(b.emp))||String(a.c).localeCompare(String(b.c))), S_=P.agSomaItens?P.agSomaItens(ls.map(i=>({c:i.c,d:i.d,un:i.un,q:i.q}))):null;
     const n=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?2:d}), un={}; ls.forEach(i=>{ const u=(i.un||'un').toUpperCase(); un[u]=(un[u]||0)+i.q; });
     const sc=un.SC||0, outras=Object.entries(un).filter(([u])=>u!=='SC'), pal=S_&&S_.pal>0?S_.pal:0, semPal=S_?S_.semPal.length:0, kg=S_?S_.kg:0;
@@ -535,7 +535,7 @@
       <div class="bd-tvith"><div><span class="bd-tvitk">${cg.k==='foc'?'Carga do Focco':'Carga'}</span><b>${esc(cg.num?String(cg.num).replace(/^0+(?=\d)/,''):cg.t)}</b><span>${esc(sub)}</span></div><button type="button" class="bd-tvitc" data-act="bd-tvitx" aria-label="Fechar">✕ Fechar</button></div>
       <div class="bd-tvchips">${chip(pal?String(pf):'—','paletes fechados','pal')}${chip(n(solto,0),'sacos soltos','sc')}${chip(n(sc,0),'sacos no total')}${pal?chip(n(pal),'paletes (com os soltos)'):''}${outras.map(([u,q])=>chip(n(q,0),esc(u.toLowerCase()))).join('')}${kg?chip(n(kg/1000,1)+' t','peso'):''}${chip(ls.length,'ite'+(ls.length===1?'m':'ns'))}</div>
       ${semPal?`<p class="bd-tvitw">${semPal} ite${semPal>1?'ns':'m'} sem palete cadastrado: o total de paletes não inclui ${semPal>1?'esses itens':'esse item'}.</p>`:''}
-      ${resEmp}${ls.length?`<table class="bd-tvitt"><thead><tr>${multi?'<th class="l">Empresa</th>':''}<th>Código</th><th class="l">Produto</th><th>Quantidade</th><th>Paletes fechados</th><th>Soltos</th>${cg.k==='foc'?'<th>Já atendido</th>':''}${estMapa()?'<th title="Estoque no Focco (almoxarifado da expedição)">Estoque</th>':''}<th class="l">Pedido</th></tr></thead><tbody>${ls.map(i=>{ return `<tr>${multi?`<td class="l"><span class="bd-tvemp ${/fixcol/i.test(i.emp)?'fx':'cf'}">${esc(i.emp||'—')}</span></td>`:''}<td class="b cd">${esc(i.c)}</td><td class="l">${esc(i.d)}</td><td class="b">${n(i.q)} <small>${esc(i.un)}</small></td>${(()=>{ const z=zDe(i); return z?`<td class="b">${z.f||'—'}</td><td>${z.r?n(z.r)+' <small>'+esc(i.un)+'</small>':'—'}</td>`:'<td>—</td><td>—</td>'; })()}${cg.k==='foc'?`<td>${i.at?n(i.at):'—'}</td>`:''}${estMapa()?`<td>${estCel(i.emp,i.c,i.q,i.un,false)}</td>`:''}<td class="l ps">${esc([...i.peds].join(', '))}</td></tr>`; }).join('')}</tbody></table>`:`<p class="bd-tvvz">${cg.k==='ag'?'Sem itens: o agendamento ainda não tem o PDF do pedido e a carga ainda não chegou do Focco.':'Sem itens: a carga ainda não tem os itens do Focco.'}</p>`}
+      ${resEmp}${ls.length?`<table class="bd-tvitt"><thead><tr>${multi?'<th class="l">Empresa</th>':''}<th>Código</th><th class="l">Produto</th><th>Quantidade</th><th>Paletes fechados</th><th>Soltos</th>${cg.k==='foc'?'<th>Já atendido</th>':''}${estMapa()?'<th title="Estoque no Focco (almoxarifado da expedição)">Estoque</th>':''}<th class="l">Pedido</th></tr></thead><tbody>${ls.map(i=>{ return `<tr>${multi?`<td class="l"><span class="bd-tvemp ${/fixcol/i.test(i.emp)?'fx':'cf'}">${esc(i.emp||'—')}</span></td>`:''}<td class="b cd">${esc(i.c)}</td><td class="l">${esc(i.d)}</td><td class="b">${n(i.q)} <small>${esc(i.un)}</small></td>${(()=>{ const z=zDe(i); return z?`<td class="b">${z.f||'—'}</td><td>${z.r?n(z.r)+' <small>'+esc(i.un)+'</small>':'—'}</td>`:'<td>—</td><td>—</td>'; })()}${cg.k==='foc'?`<td>${i.at?n(i.at):'—'}</td>`:''}${estMapa()?`<td>${i.fatd?'<span class="bd-est fat" title="Já faturado: o estoque já foi baixado no Focco">faturado</span>':estCel(i.emp,i.c,i.q,i.un,false)}</td>`:''}<td class="l ps">${esc([...i.peds].join(', '))}</td></tr>`; }).join('')}</tbody></table>`:`<p class="bd-tvvz">${cg.k==='ag'?'Sem itens: o agendamento ainda não tem o PDF do pedido e a carga ainda não chegou do Focco.':'Sem itens: a carga ainda não tem os itens do Focco.'}</p>`}
       <p class="bd-tvitn">Fecha sozinha em 1 minuto · toque fora para fechar</p></div></div>`; }
   /* 02/12/2026 ("um botão com totais do dia para ver quanto de cada material"): soma os itens de todas as cargas agendadas do dia
      (itens do agendamento; sem itens, os da carga do Focco), com paletes fechados e sacos soltos por material e em quantas cargas aparece */
@@ -551,7 +551,7 @@
     const vk=new Set(); todos.forEach(x=>{ const k=x.carga?'c'+x.carga:'a'+x._id; if(vk.has(k)) return; vk.add(k); if(jaFoi(x)) nFoi++; else nFal++; });
     const xs=todos.filter(x=>ver==='tudo'||(ver==='foi'?jaFoi(x):!jaFoi(x)));
     xs.forEach(x=>{ const k=x.carga?'c'+x.carga:'a'+x._id; if(vistos.has(k)) return; vistos.add(k); const cg=cargaDoAg(x), its=cg?cg.it():[]; nC++; if(!its.length){ semIt++; return; }
-      its.forEach(i=>{ const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c,d:i.d,un:i.un,q:0,cs:new Set(),pe:{}}); o.q+=i.q; o.cs.add(cg.num||x.cliente||x._id); const em=i.emp||cg.emp||'Sem empresa'; o.pe[em]=(o.pe[em]||0)+i.q; }); });
+      its.forEach(i=>{ const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c,d:i.d,un:i.un,q:0,cs:new Set(),pe:{}}); o.q+=i.q; o.cs.add(cg.num||x.cliente||x._id); const em=i.emp||cg.emp||'Sem empresa'; o.pe[em]=(o.pe[em]||0)+i.q; if(!i.fatd){ o.pef=o.pef||{}; o.pef[em]=(o.pef[em]||0)+i.q; } }); });
     return {nC,semIt,nFoi,nFal,nFic:todos.filter(ficouAg).length,ls:Object.values(it).sort((a,b)=>b.q-a.q)}; }
   /* 04/12/2026 ("nos Totais do dia, nessa aba considerar só os caminhões que estão aí, e no Agendados só os agendados"):
      aberto na aba Diário de bordo, soma as cargas dos caminhões da lista (falta = ainda não carregou · já carregou = Carregado ou Finalizado);
@@ -560,7 +560,7 @@
     const nFoi=vs.filter(foi).length, nFal=vs.length-nFoi;
     vs.filter(e=>ver==='tudo'||(ver==='foi'?foi(e):!foi(e))).forEach(e=>{ nC++; const cg=cargaDaEnt(e); if(!cg){ semIt++; return; } const k=(cg.k||'')+'|'+(cg.num||e._id); if(vistos.has(k)) return; vistos.add(k);
       let its=[]; try{ its=cg.it()||[]; }catch(er){} if(!its.length){ semIt++; return; }
-      its.forEach(i=>{ const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c,d:i.d,un:i.un,q:0,cs:new Set(),pe:{}}); o.q+=i.q; o.cs.add(String(cg.num||e.mot).replace(/^0+(?=\d)/,'')); const em=i.emp||cg.emp||'Sem empresa'; o.pe[em]=(o.pe[em]||0)+i.q; }); });
+      its.forEach(i=>{ const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c,d:i.d,un:i.un,q:0,cs:new Set(),pe:{}}); o.q+=i.q; o.cs.add(String(cg.num||e.mot).replace(/^0+(?=\d)/,'')); const em=i.emp||cg.emp||'Sem empresa'; o.pe[em]=(o.pe[em]||0)+i.q; if(!i.fatd){ o.pef=o.pef||{}; o.pef[em]=(o.pef[em]||0)+i.q; } }); });
     return {nC,semIt,nFoi,nFal,nFic:0,pat:true,ls:Object.values(it).sort((a,b)=>b.q-a.q)}; }
   /* soma por unidade: "425 sc · 15 fd · 8 cx" */
   const porUn=(rows,k)=>{ const m={}; rows.forEach(r=>{ const v=+r[k]||0; if(v>0){ const u=String(r.un||'un').toLowerCase(); m[u]=(m[u]||0)+v; } }); return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([u,v])=>nfE(v)+' '+u).join(' · '); };
@@ -611,7 +611,7 @@
       ${(()=>{ /* 04/12 ("tirar um PDF do totais do dia com o quanto precisa enviar para a Fixcol"): Fixcol precisa − estoque Fixcol = falta;
           envia o que a Colafix tem sobrando depois das cargas dela; o resto é "falta produzir" */
         B.totTransf=null; if(!estMapa()||ver==='foi') return '';
-        const rows=ls.map(i=>{ const nF=(i.pe||{}).Fixcol||0, nC=(i.pe||{}).Colafix||0, eF=estDe('Fixcol',i.c), eC=estDe('Colafix',i.c); if(!nF||eF==null) return null;
+        const rows=ls.map(i=>{ const nF=(i.pef||{}).Fixcol||0, nC=(i.pef||{}).Colafix||0, eF=estDe('Fixcol',i.c), eC=estDe('Colafix',i.c); if(!nF||eF==null) return null;
           const fF=Math.max(0,nF-eF); if(!(fF>0)) return null; const sC=Math.max(0,(eC||0)-nC), env=Math.min(fF,sC), pp=S_&&S_.porCod[String(i.c).toUpperCase()], per=pp>0?i.q/pp:0, z=per>0?palSc(env,per,i.un):null;
           return {c:i.c,d:i.d,un:i.un,nF,eF,nC,eC,sC,fF,env,prod:fF-env,pf:z?z.f:null,ps:z?z.r:null}; }).filter(Boolean);
         if(!rows.length) return '';
@@ -622,13 +622,13 @@
           <div class="bd-trn"><small>Enviar</small><b>${esc(porUn(rows,'env')||'nada')}</b>${tPal?`<em>${tPal} palete${tPal===1?'':'s'} fechado${tPal===1?'':'s'}</em>`:''}</div>
           ${tProd>0?`<div class="bd-trn pr"><small>Falta produzir</small><b>${esc(porUn(rows,'prod'))}</b><em>a Colafix também não tem</em></div>`:''}
           <button type="button" class="bd-b1 sm" data-act="bd-transfpdf">PDF da transferência</button></div>`; })()}
-      ${(()=>{ if(!estMapa()||ver==='foi') return ''; const its=ls.flatMap(i=>Object.entries(i.pe||{}).filter(([em])=>em!=='Sem empresa').map(([em,q])=>({c:i.c,emp:em,q,un:i.un}))), r=estFalta(its); if(!r.conhecidos) return '';
+      ${(()=>{ if(!estMapa()||ver==='foi') return ''; const its=ls.flatMap(i=>Object.entries(i.pef||{}).filter(([em])=>em!=='Sem empresa').map(([em,q])=>({c:i.c,emp:em,q,un:i.un}))), r=estFalta(its); if(!r.conhecidos) return '';
         const fs=r.falta.slice().sort((a,b)=>b.f-a.f);
         return r.falta.length?`<div class="bd-estres falta"><b>${r.falta.length} sem estoque suficiente${d==='prox'?' nos próximos dias':''}</b>${fs.slice(0,8).map(o=>`<span title="${esc(o.c+' '+(o.em||'')+': precisa '+nfE(o.q)+', estoque '+nfE(o.es))}">${esc(o.c)} <i>${esc(o.em||'')}</i> −${esc(nfE(o.f))}</span>`).join('')}${fs.length>8?`<span>+${fs.length-8}</span>`:''}</div>`:`<p class="bd-estres">✓ O estoque do Focco cobre todos os materiais${d==='prox'?' até '+esc(br(dias[2])):''}.</p>`; })()}
       ${T.nFic&&d===h0?`<p class="bd-tvitw">${T.nFic} agendamento${T.nFic>1?'s':''} de dias anteriores que não veio${T.nFic>1?'ram':''} entra${T.nFic>1?'m':''} aqui até ser${T.nFic>1?'em':''} reagendado${T.nFic>1?'s':''}.</p>`:''}
       ${T.semIt?(pat?`<p class="bd-tvitw">${T.semIt} caminh${T.semIt>1?'ões':'ão'} sem carga ou sem itens (sem carga do Focco, fora do Focco ou sem o PDF): não entra${T.semIt>1?'m':''} na soma.</p>`:`<p class="bd-tvitw">${T.semIt} carga${T.semIt>1?'s':''} sem itens (sem o PDF do pedido e sem a carga do Focco): não entra${T.semIt>1?'m':''} na soma.</p>`):''}
       <table class="bd-tvitt"><thead><tr><th>Código</th><th class="l">Material</th><th>Quantidade</th><th>Paletes fechados</th><th>Soltos</th>${emps.length>1?emps.map(em=>`<th>${esc(em)}</th>`).join(''):''}${estMapa()?`<th title="Estoque no Focco (almoxarifado da expedição), por empresa">${d==='prox'?'Estoque · falta produzir':'Estoque'}</th>`:''}<th>Cargas</th></tr></thead><tbody>${ls.map(i=>{ const pp=S_&&S_.porCod[String(i.c).toUpperCase()], z=pp>0?palSc(i.q,i.q/pp,i.un):null;
-        return `<tr><td class="b cd">${esc(i.c)}</td><td class="l">${esc(i.d)}</td><td class="b">${n(i.q)} <small>${esc(i.un)}</small></td><td class="b">${z?(z.f||'—'):'—'}</td><td>${z?(z.r?n(z.r)+' <small>'+esc(i.un)+'</small>':'—'):'<small>sem palete</small>'}</td>${emps.length>1?emps.map(em=>celE(i,em)).join(''):''}${estMapa()?`<td class="bd-estc">${Object.entries(i.pe||{}).filter(([em])=>em!=='Sem empresa').map(([em,q])=>estCel(em,i.c,q,i.un,Object.keys(i.pe).length>1)).filter(Boolean).join('<br>')||'—'}</td>`:''}<td title="${esc([...i.cs].join(', '))}">${i.cs.size}</td></tr>`; }).join('')}</tbody></table>`
+        return `<tr><td class="b cd">${esc(i.c)}</td><td class="l">${esc(i.d)}</td><td class="b">${n(i.q)} <small>${esc(i.un)}</small></td><td class="b">${z?(z.f||'—'):'—'}</td><td>${z?(z.r?n(z.r)+' <small>'+esc(i.un)+'</small>':'—'):'<small>sem palete</small>'}</td>${emps.length>1?emps.map(em=>celE(i,em)).join(''):''}${estMapa()?`<td class="bd-estc">${Object.entries(i.pef||{}).filter(([em])=>em!=='Sem empresa').map(([em,q])=>estCel(em,i.c,q,i.un,Object.keys(i.pef).length>1)).filter(Boolean).join('<br>')||(i.pef?'—':'<span class="bd-est fat" title="Só itens já faturados: o estoque já foi baixado">faturado</span>')}</td>`:''}<td title="${esc([...i.cs].join(', '))}">${i.cs.size}</td></tr>`; }).join('')}</tbody></table>`
       :`<p class="bd-tvvz">${T.nC?'As cargas deste dia ainda não têm itens.':'Nenhuma carga agendada neste dia.'}</p>`}
       <p class="bd-tvitn">Fecha sozinha em 3 minutos · toque fora para fechar</p></div></div>`; }
   /* 02/12/2026: a mesma janela de itens em qualquer tela (Agendamentos, Do Focco, quadro): P.itensJanela({k,num,emp,cli,it:()=>[{ped,c,d,q,at,un}]}, subtítulo) */
@@ -874,9 +874,10 @@
   const empCurta=e=>{ const t=String(e||''); return /fixcol/i.test(t)?'Fixcol':/colafix/i.test(t)?'Colafix':/^\s*empresa\s*0*9\s*$/i.test(t)?'Fixcol':/^\s*empresa\s*0*1\s*$/i.test(t)?'Colafix':t.replace(/^Empresa\s*\d+\s*-\s*/i,''); };
   const fcLbl=(o,todas)=>o.num+((todas||[]).filter(x=>x.num===o.num).length>1||(B.ger&&((B.ger.cargas||{})[o.num]||{}).outras&&((B.ger.cargas||{})[o.num].outras||[]).length)?' ('+empCurta(o.emp)+')':'');
   /* 02/12/2026 ("um atalho no diário de bordo para a carga"): a carga do caminhão pelo agendamento ligado, pelo pedido ou pela carga do Focco */
-  function cargaDaEnt(e){ if(e&&e.fora) return null; try{ const vz=new Set(), ags=(e.agIds||[]).map(agDe).filter(Boolean).concat(agsLocal(e.peds||[])).filter(x=>x&&x.status!=='cancelado'&&x.status!=='devolvido'&&!vz.has(x._id)&&vz.add(x._id)); const a=ags.find(x=>x.carga)||ags[0];
+  function cargaDaEnt(e){ const cg=cargaDaEnt0(e); if(cg&&e&&(e.et||{}).fat&&typeof cg.it==='function'){ const f0=cg.it; return Object.assign({},cg,{it:()=>f0().map(i=>Object.assign({},i,{fatd:true}))}); } return cg; }
+  function cargaDaEnt0(e){ if(e&&e.fora) return null; try{ const vz=new Set(), ags=(e.agIds||[]).map(agDe).filter(Boolean).concat(agsLocal(e.peds||[])).filter(x=>x&&x.status!=='cancelado'&&x.status!=='devolvido'&&!vz.has(x._id)&&vz.add(x._id)); const a=ags.find(x=>x.carga)||ags[0];
       if(a){ const v2=new Set(), xs=ags.flatMap(y=>y.carga?(B.ag||[]).filter(x=>x.carga===y.carga&&x.status!=='cancelado'&&x.status!=='devolvido'):[y]).filter(y=>!v2.has(y._id)&&v2.add(y._id));
-        const its=xs.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||'',emp:empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||'')})));
+        const its=xs.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||'',emp:empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''),fatd:fatCarga(y.carga,empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''))})));
         const pAll=[...new Set(xs.flatMap(pedsDe).concat(e.peds||[]))];
         if(!its.length){ const f=focObj(pAll); if(f) return f; }
         const nums=[...new Set(xs.map(y=>y.carga).filter(Boolean))], emps=[...new Set(xs.map(y=>empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||'')).filter(Boolean))];
@@ -898,7 +899,7 @@
     return `<span class="bd-est${f>0?' falta':''}" title="Estoque no Focco (almox. expedição)${em?' · '+esc(em):''}${f>0?' · faltam '+nf(f):''}">${comEmp?`<i>${esc(em)}</i> `:''}${nf(v)}${f>0?` <em>−${nf(f)}</em>`:''}</span>`; };
   /* 04/12/2026 ("aproveitar essa informação de estoque · pode fazer tudo"): estFalta(itens, empresa padrão) = itens cujo pendente
      (quantidade − atendida) passa do estoque da empresa no Focco. {falta:[{c,em,q,es,f,un}], conhecidos, total}. */
-  function estFalta(its,empPad){ const m={}; (its||[]).forEach(i=>{ const em=empCurta(i.emp||empPad||''), c=String(i.c||i.cod||'').toUpperCase(); if(!c) return;
+  function estFalta(its,empPad){ const m={}; (its||[]).forEach(i=>{ if(i.fatd) return; const em=empCurta(i.emp||empPad||''), c=String(i.c||i.cod||'').toUpperCase(); if(!c) return;
       const q=i.q!=null?(+i.q||0)-(+i.at||0):(i.pend!=null?+i.pend:(+i.qtd||0)-(+i.atend||0)); const k=em+'|'+c, o=m[k]||(m[k]={c,em,q:0,un:i.un||i.um||''}); o.q+=Math.max(0,q); });
     const out=[]; let conhecidos=0; Object.values(m).forEach(o=>{ const es=estDe(o.em,o.c); if(es==null) return; conhecidos++; if(o.q>es+0.0001){ const f=o.q-es, ou=o.em==='Fixcol'?'Colafix':o.em==='Colafix'?'Fixcol':'', eo=ou?estDe(ou,o.c):null; out.push(Object.assign(o,{es,f,ou,eo,tr:eo!=null&&eo>=f-0.0001})); } });
     /* 04/12 ("o estoque fica inteiro na Colafix, temos que transferir para a Fixcol"): transf = tudo o que falta a outra empresa tem */
@@ -908,7 +909,12 @@
   const estPill=r=>!r||!r.conhecidos?'':r.transf?`<span class="bd-pi warn" title="${esc('Falta na empresa da carga, mas tem na '+r.falta[0].ou+': '+estTxt(r))}">Transferir da ${esc(r.falta[0].ou)}: ${esc(r.falta.slice(0,3).map(o=>o.c).join(', '))}${r.falta.length>3?' +'+(r.falta.length-3):''}</span>`:r.falta.length?`<span class="bd-pi crit" title="${esc('Sem estoque no Focco (almox. expedição): '+estTxt(r))}">Sem estoque: ${esc(r.falta.slice(0,3).map(o=>o.c).join(', '))}${r.falta.length>3?' +'+(r.falta.length-3):''}</span>`:`<span class="bd-pi ok" title="Estoque no Focco (almox. expedição) cobre todos os itens">✓ Estoque ok</span>`;
   P.estFalta=(its,emp)=>{ try{ return estMapa()?estFalta(its,emp):null; }catch(e){ return null; } };
   P.estTxt=r=>estTxt(r); P.estLido=()=>(B.ger&&B.ger.lido)||'';
-  const focIt=c=>(c.peds||[]).flatMap(p=>(p.it||[]).map(i=>({ped:p.n,c:i.c||'',d:i.d||'',q:Math.max(0,(+i.q||0)-(+i.ca||0)),at:+i.at||0,un:i.um||'',emp:empCurta(c.emp)})));
+  /* 04/12 tarde ("se já foi faturado não precisa mais contar estoque"): o faturamento já baixou o estoque no Focco; item de carga faturada
+     (Focco "Faturada total") ou de caminhão com Faturado no diário leva fatd:true e fica fora de toda conta de estoque/transferência */
+  const fatTot=c=>!!c&&/fatur/i.test(c.fat||'')&&!/n[ãa]o|parcial|pendente/i.test(c.fat||'');
+  function fatCarga(num,em){ const C=(B.ger&&B.ger.cargas)||{}, z=String(num||'').replace(/\D/g,'').replace(/^0+/,''); if(!z) return false; const k=Object.keys(C).find(x=>x.replace(/^0+/,'')===z); if(!k) return false;
+    const cs=[C[k]].concat(C[k].outras||[]), e=em?cs.find(x=>empCurta(x.emp)===empCurta(em)):cs[0]; return fatTot(e||cs[0]); }
+  const focIt=c=>(c.peds||[]).flatMap(p=>(p.it||[]).map(i=>({ped:p.n,c:i.c||'',d:i.d||'',q:Math.max(0,(+i.q||0)-(+i.ca||0)),at:+i.at||0,un:i.um||'',emp:empCurta(c.emp),fatd:fatTot(c)})));
   const focJunta=cs=>{ cs=cs.filter(Boolean); if(!cs.length) return null; const nums=[...new Set(cs.map(o=>String(o.num)))], nV=[...new Set(nums.map(x=>x.replace(/^0+(?=\d)/,'')))], emps=[...new Set(cs.map(o=>empCurta(o.c.emp)).filter(Boolean))];
     return {k:'foc',num:nums.join(' + '),t:'carga '+nV.join(' + ')+(emps.length?' ('+emps.join(' + ')+')':'')+' (Do Focco)',emp:emps.join(' + '),emps,cli:[...new Set(cs.flatMap(o=>(o.c.peds||[]).map(p=>p.cli)).filter(Boolean))].join(' / '),it:()=>cs.flatMap(o=>focIt(o.c))}; };
   function focObj(peds){ const ps=(peds||[]).map(nPed), f=focCargas(peds||[]).filter(o=>!o.naoEnc); if(!f.length) return null;
@@ -916,14 +922,14 @@
     return focJunta(Object.values(por).map(z=>({num:z.o.num,c:z.o.c}))); }
   /* 02/12/2026 (TV Agendados, "incluir a possibilidade de ver os itens"): os itens do agendamento (PDF do pedido); sem itens, os da carga do Focco */
   function cargaDoAg(x){ if(!x) return null; const vz=new Set(), pool=(B.ag||[]).concat(B.agD||[]).filter(y=>!vz.has(y._id)&&vz.add(y._id)); let xs=x.carga?pool.filter(y=>y.carga===x.carga&&y.status!=='cancelado'&&y.status!=='devolvido'):[x]; if(!xs.length) xs=[x];
-    const its=xs.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||'',emp:empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||'')})));
+    const its=xs.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||'',emp:empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''),fatd:fatCarga(y.carga,empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''))})));
     const emp=empCurta((x.empresa&&(x.empresa.nome||x.empresa.cod&&('Empresa '+x.empresa.cod)))||'');
     if(its.length) return {k:'ag',id:x._id,num:x.carga||'',emp,t:x.carga?'carga '+x.carga:'pedido '+pedsDe(x).join(', '),cli:[...new Set(xs.map(y=>y.cliente).filter(Boolean))].join(' / '),it:()=>its};
     const f=focObj([...new Set(xs.flatMap(pedsDe))]); if(f){ if(!f.emp){ f.emp=emp; const it0=f.it; f.it=()=>it0().map(i=>Object.assign(i,{emp:i.emp||emp})); } return f; }
     return {k:'ag',id:x._id,num:x.carga||'',emp,t:x.carga?'carga '+x.carga:'pedido '+pedsDe(x).join(', '),cli:x.cliente||'',it:()=>[]}; }
   /* 02/12/2026 ("ver os itens da carga direto aqui", Solicitações): itens dos agendamentos dos pedidos; sem itens, os da carga do Focco */
   function cargaDoSol(s){ if(!s) return null; const ags=agsLocal(s.peds).filter(x=>x.status!=='devolvido');
-    const its=ags.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||'',emp:empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||'')})));
+    const its=ags.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||'',emp:empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''),fatd:fatCarga(y.carga,empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''))})));
     const nums=[...new Set(ags.map(x=>x.carga).filter(Boolean))], e0=ags.find(x=>x.empresa);
     if(its.length) return {k:'ag',num:nums.join(' + '),emp:e0?empCurta(e0.empresa.nome||('Empresa '+e0.empresa.cod)):'',t:nums.length?'carga '+nums.join(' + '):'pedidos '+(s.peds||[]).join(', '),cli:s.cli||'',it:()=>its};
     return focObj(s.peds); }
@@ -1522,6 +1528,7 @@
   .bd-transf .bd-trn{display:flex;flex-direction:column;justify-content:center;padding-left:1.1em;border-left:1px solid #f0d9a8}.bd-transf .bd-trn small{font-size:.75em;color:#8a6a2a;font-weight:700}.bd-transf .bd-trn b{font-size:1.15em;color:#3a2a08}.bd-transf .bd-trn em{font-style:normal;font-size:.8em;color:#6b5a3a}
   .bd-transf .bd-trn.pr b{color:#8f1d19}.bd-transf button{margin-left:auto;align-self:center}
   .bd-estres.falta{display:flex;flex-wrap:wrap;align-items:center;gap:.3em .4em}.bd-estres.falta b{margin-right:.3em}.bd-estres.falta span{font-size:.85em;background:#fbe9e8;border-radius:.35em;padding:.05em .45em;color:#7d1d18;white-space:nowrap}.bd-estres.falta span i{font-style:normal;color:#9a5a55;font-size:.9em}
+  .bd-est.fat{color:#66757d;font-style:italic}
   .bd-est{font-size:.9em}.bd-est i{font-style:normal;color:#66757d;font-size:.85em}.bd-est.falta i{color:#9a5a55}.bd-est em{font-size:.85em}
   .bd-tvit .bd-tvitt td.l:not(.ps){font-size:.88em;line-height:1.2}
   .bd-estres{margin:.2em 1.3em .5em;font-size:.95em;color:#1f5c3a}.bd-estres.falta{color:#8f1d19}.bd-tvsem{color:#b3261e;font-weight:800}

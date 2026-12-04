@@ -842,3 +842,12 @@ Exportados `P.estFalta`, `P.estTxt`, `P.estLido` (usados pela janela do agendame
 3. Meu dia: "N cargas agendadas para hoje sem estoque" (crit), "…para amanhã…" (warn), "N caminhões no pátio esperando item sem estoque" (warn).
 4. TV do diário: "· sem estoque" em vermelho embaixo do nº da carga de caminhão ainda não carregado (title com o detalhe).
 Sem `es` no robô (robô antigo) nada disso aparece. Teste: `testes/teste-estoque2.js` (9).
+
+## 04/12/2026 · v378 · Carga verde com estoque · transferir da Colafix · PDF da transferência
+"a carga pode ficar levemente verde se tiver com todos os itens? o estoque fica inteiro na Colafix, temos que transferir para a Fixcol; PDF do totais com o quanto precisa enviar".
+- `estFalta` marca, em cada falta, `ou` (outra empresa), `eo` (estoque dela) e `tr` (ela cobre); `transf` = toda a falta coberta pela outra empresa.
+- TV do diário: nº da carga com fundo verde-claro (`.bd-tvcgb.estok`) quando todos os itens têm estoque na empresa da carga (caminhão não carregado);
+  "· transferir" (âmbar, `.bd-tvtr`) quando falta na Fixcol e a Colafix tem; "· sem estoque" (vermelho) quando nem a outra tem. Quadro: selo "Transferir da Colafix: …" (warn).
+- Totais do dia (as duas abas, falta/tudo): faixa "Enviar da Colafix para a Fixcol: N materiais · X un. · P paletes · ainda falta produzir Y" (`.bd-transf`, `B.totTransf`)
+  e botão "PDF da transferência" (`transfPdf`, jsPDF A4): Fixcol precisa · Estoque Fixcol · Sobra Colafix (estoque − cargas da Colafix) · Enviar (menor dos dois) · Paletes · Falta produzir.
+- Teste: `testes/teste-transf.js` (6; com `JSPDF_REAL=1` gera o PDF de verdade).

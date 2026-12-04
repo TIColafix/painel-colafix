@@ -889,3 +889,17 @@ Filtro deixado pela versão anterior (`B.sqAuto`) é limpo. `teste-solfoco.js` c
 "no Focco a carga ainda está pendente, por que aparece que carregou?": o botão do diário (`bd-foccar`) era só uma sugestão (marca o Carregado com a hora em que o Focco
 mostrou todos os itens atendidos), mas o texto "Carregou às 14:17" parecia já marcado. Agora: "Marcar Carregado · Focco atendeu às HH:MM" (title explica) e a linha
 "Focco: itens atendidos às HH:MM · faturamento pendente" (`P.agFoc` devolve `fat`). Pendente no Focco = faturamento, não carregamento. `teste-agendquadro.js` atualizado.
+
+## 04/12/2026 (tarde) · v386 · Estoque da outra empresa · empresa no título · etapas do Buscar item
+- "os da Fixcol podem mostrar o saldo da Colafix também": `estOutra(em,c,falta)` = 2ª linha pequena com o estoque da outra empresa (âmbar "· transferir" quando cobre a falta),
+  na janela da carga e nos Totais (quando o material é de uma empresa só). Totais passam a escrever o nome da empresa sempre na coluna Estoque.
+- "nesse card mostrar qual a empresa da carga": etiqueta da empresa (Fixcol/Colafix) ao lado do nº no título da janela da carga (`.bd-tvitemp`).
+- "aqui pode ficar esperando faturado ou faturado e não carregado" (Buscar item): Etapa = "Esperando faturado" / "Faturado · falta carregar" / "Carregado · falta finalizar" / "Esperando mix".
+- Teste: `testes/teste-estoutra.js` (5).
+
+## 04/12/2026 (tarde) · v387 · Não agendar duas vezes o mesmo pedido
+"não deixar agendar duas vezes o mesmo pedido". `salvar` (janela do agendamento, inclusive "Agendar" do Focco no quadro): com status agendado, se algum pedido já está em
+outro agendamento aberto com dia (`A.abertos`, status agendado), pergunta (confirm): Cancelar = não salva; OK = tira o(s) pedido(s) do outro agendamento (fica com os que sobram,
+histórico "Pedido N saiu deste agendamento: foi para o agendamento da carga X (confira os itens)") ou cancela-o se ficar sem pedidos (`motivoCanc`).
+`focVigia` não acrescenta pedido que já está em outro agendamento aberto. A confirmação da solicitação já reaproveitava o agendamento existente (`agsDosPeds`).
+Teste: `testes/teste-agdup.js` (6).

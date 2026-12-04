@@ -390,6 +390,16 @@
       if(emp!==undefined&&empTxt({empresa:emp})!==empTxt(x)) mud.push(emp?'Empresa: '+empTxt({empresa:emp})+' (à mão)':'Empresa tirada');
       [['cliente','Cliente'],['carga','Carga']].concat(CAMPOS_CARGA,[['obs','Observação']]).forEach(([k,r])=>{ if((x[k]||'')!==(o[k]||'')) mud.push(r+(o[k]?': '+String(k==='veiculo'?(veicDe(o[k])||{}).nome||o[k]:o[k]).slice(0,60):' apagado')); });
       if(!!x.semCarga!==sc&&sc) mud.push('Sem carga por enquanto'); }
+    /* 04/12/2026 ("não deixar agendar duas vezes o mesmo pedido"): pedido que já está em outro agendamento aberto com dia marcado não é agendado de novo.
+       Quem salva escolhe: tirar o pedido do outro agendamento (que é cancelado se ficar sem pedidos) ou não salvar. */
+    if(st==='agendado'){ const nrm=v=>String(v||'').replace(/\D/g,''), meus=[...new Set(((o.pedidos&&o.pedidos.length?o.pedidos:(x&&x.pedidos&&x.pedidos.length?x.pedidos:String(o.pedido||(x&&x.pedido)||'').split(/[^\d]+/)))||[]).map(nrm).filter(Boolean))];
+      const pedsY=y=>[...new Set((y.pedidos&&y.pedidos.length?y.pedidos:String(y.pedido||'').split(/[^\d]+/)).map(nrm).filter(Boolean))];
+      const dup=meus.length?A.abertos.filter(y=>y._id!==id&&y.status==='agendado'&&y.aberto!==false&&pedsY(y).some(p=>meus.includes(p))):[];
+      if(dup.length){ const txt=dup.map(y=>{ const ps=pedsY(y).filter(p=>meus.includes(p)); return 'pedido'+(ps.length>1?'s ':' ')+ps.join(', ')+' já agendado'+(ps.length>1?'s':'')+(y.carga?' na carga '+String(y.carga).replace(/^0+(?=\d)/,''):'')+(y.data?' para '+br(y.data):'')+(y.cliente?' ('+y.cliente+')':''); }).join('\n');
+        if(!confirm('Não dá para agendar o mesmo pedido duas vezes:\n'+txt+'\n\nOK = tirar esse(s) pedido(s) do outro agendamento e agendar aqui.\nCancelar = não salvar.')) return;
+        for(const y of dup){ const fica=pedsY(y).filter(p=>!meus.includes(p)), sai=pedsY(y).filter(p=>meus.includes(p)), alvo='agendamento '+(o.carga?'da carga '+String(o.carga).replace(/^0+(?=\d)/,''):'do pedido '+meus.join(', '));
+          const up=fica.length?{pedidos:fica,pedido:fica.join(', ')}:{status:'cancelado',aberto:false,motivoCanc:'Pedido agendado em outro agendamento'};
+          try{ await grava(y._id,up,(fica.length?'Pedido'+(sai.length>1?'s ':' ')+sai.join(', ')+' saiu deste agendamento: foi para o '+alvo+' (confira os itens)':'Cancelado: o'+(sai.length>1?'s pedidos ':' pedido ')+sai.join(', ')+' foi para o '+alvo)); }catch(e){ P.erro('Não consegui tirar o pedido do outro agendamento',e); return; } } } }
     try{ await grava(id,o,mud.join(' · ')||null);
       /* mesma carga = mesmo caminhão: diário, transportadora, placa, veículo e horário valem para os outros pedidos abertos da carga */
       if(o.carga){ for(const y of A.abertos.filter(y=>y._id!==id&&y.carga===o.carga)){ const up={}, tx=[]; CAMPOS_CARGA.forEach(([k,r])=>{ if(o[k]&&(y[k]||'')!==o[k]){ up[k]=o[k]; tx.push(r+': '+(k==='veiculo'?(veicDe(o[k])||{}).nome||o[k]:o[k])); } }); if(tx.length) await grava(y._id,up,tx.join(' · ')+' (pela carga '+o.carga+')'); } }
@@ -550,7 +560,9 @@
          histórico) e, se os itens do agendamento ainda são os do Focco (iguais à última versão vista), os itens passam a ser os de agora.
          Pedido que saiu do Focco não é tirado: só fica anotado. */
       try{ const fp=[...new Set((fi.peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean))], ap=[...new Set((x.pedidos&&x.pedidos.length?x.pedidos:String(x.pedido||'').split(/[^\d]+/)).map(p=>String(p).replace(/\D/g,'')).filter(Boolean))];
-        const novos=fp.filter(p=>!ap.includes(p)), sairam=ap.filter(p=>fp.length&&!fp.includes(p)), jaAvisou=(x.focSaiu||'')===sairam.join(',');
+        const emOutro=new Set(A.abertos.filter(y=>y._id!==x._id&&y.status==='agendado'&&y.aberto!==false).flatMap(y=>(y.pedidos&&y.pedidos.length?y.pedidos:String(y.pedido||'').split(/[^\d]+/)).map(p=>String(p).replace(/\D/g,''))));
+        /* 04/12: pedido que já está em outro agendamento aberto não entra aqui (não agendar duas vezes o mesmo pedido) */
+        const novos=fp.filter(p=>!ap.includes(p)&&!emOutro.has(p)), sairam=ap.filter(p=>fp.length&&!fp.includes(p)), jaAvisou=(x.focSaiu||'')===sairam.join(',');
         if(novos.length||(sairam.length&&!jaAvisou)){ const em=new Date().toISOString(), lt=fi.lido||em, up={}, tx=[];
           if(novos.length){ const ps=ap.concat(novos); Object.assign(up,{pedidos:ps,pedido:ps.join(', ')},ps.length>1?{ehCarga:true}:{}); tx.push('entrou'+(novos.length>1?'ram':'')+' na carga o'+(novos.length>1?'s':'')+' pedido'+(novos.length>1?'s ':' ')+novos.join(', '));
             const v0=x.focSnap, meu={}; (x.itens||[]).forEach(i=>{ const c=String(i.cod).toUpperCase(); meu[c]=(meu[c]||0)+(qtdDe(i)||0); });

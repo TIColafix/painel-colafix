@@ -851,3 +851,9 @@ Sem `es` no robô (robô antigo) nada disso aparece. Teste: `testes/teste-estoqu
 - Totais do dia (as duas abas, falta/tudo): faixa "Enviar da Colafix para a Fixcol: N materiais · X un. · P paletes · ainda falta produzir Y" (`.bd-transf`, `B.totTransf`)
   e botão "PDF da transferência" (`transfPdf`, jsPDF A4): Fixcol precisa · Estoque Fixcol · Sobra Colafix (estoque − cargas da Colafix) · Enviar (menor dos dois) · Paletes · Falta produzir.
 - Teste: `testes/teste-transf.js` (6; com `JSPDF_REAL=1` gera o PDF de verdade).
+
+## 04/12/2026 (tarde) · v379 · Layout do PDF da transferência e dos Totais
+"melhorar o layout desses dois". PDF (`transfPdf`): duas partes — "Enviar da Colafix para a Fixcol" (env > 0, maior primeiro) e "Falta produzir (a Colafix também não tem)";
+descrição cortada na largura da coluna (`fit`, com …), totais por unidade (`porUn`: "425 sc · 15 fd"), paletes "2 pal. + 93 sc" / "40 sc" (`palTxtR`), sem "0 sc"/"0 pal.".
+Totais: faixa da transferência em blocos (`.bd-trt` título · `.bd-trn` Enviar / Falta produzir, por unidade; classes novas porque `.tt`/`.nb` são globais);
+"N sem estoque suficiente" em etiquetas pequenas (8 maiores faltas + "+N"); coluna Estoque compacta ("Fixcol 675 −285"); célula da empresa sem "0 pal."; material em fonte menor.

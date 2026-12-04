@@ -30,7 +30,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.click('[data-act="bd-tvaba"][data-v="agend"]'); await H.dorme(600); await p.click('[data-act="bd-tot"]'); await H.dorme(600);
  await p.click('[data-act="bd-tot"][data-v="prox"]'); await H.dorme(600);
  const tot=await p.evaluate(()=>{ const x=document.querySelector('.bd-tvit[aria-label="Totais do dia"]'); return x?x.innerText.replace(/\s+/g,' '):''; });
- ok('Totais · "Hoje até … · falta produzir" com o resumo do que falta', /falta produzir/.test(tot)&&/1 material sem estoque suficiente para os próximos dias: AC0001 Fixcol faltam 48/.test(tot), tot.slice(0,400));
+ ok('Totais · "Hoje até … · falta produzir" com o resumo do que falta', /falta produzir/.test(tot)&&/1 sem estoque suficiente nos próximos dias AC0001 Fixcol −48/.test(tot), tot.slice(0,400));
  await p.click('.bd-tvit .bd-tvitc'); await H.dorme(300);
  await p.evaluate(()=>__T.go('meudia')); await H.dorme(2000);
  const md=await p.evaluate(()=>document.querySelector('#view').innerText.replace(/\s+/g,' '));

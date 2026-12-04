@@ -3,11 +3,11 @@
 const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
 const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 (async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T=m=>new Date(Date.now()-m*60000).toISOString();
- const gi=(c,q,es)=>({c,d:'ARGAMASSA '+c,q,ca:0,at:0,um:'SC',es});
+ const gi=(c,q,es,um)=>({c,d:'ARGAMASSA CINZA '+c+' EMB PAPEL 20 KG COM DESCRICAO BEM COMPRIDA',q,ca:0,at:0,um:um||'SC',es});
  D['cargasfocco/gerenciar']={lido:T(2),em:T(2),cargas:{
    '0477777701':{dia:HJ,emp:'Empresa 9 - FIXCOL ARGAMASSAS',sit:'Fechada',fat:'Pendente',peds:[{n:'770001',cli:'FIXCOL TRANSF',it:[gi('AC0005',960,675)]}]},
-   '0477777702':{dia:HJ,emp:'Empresa 9 - FIXCOL ARGAMASSAS',sit:'Fechada',fat:'Pendente',peds:[{n:'770002',cli:'FIXCOL FALTA',it:[gi('AC0001',96,0)]}]},
-   '0477777703':{dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',peds:[{n:'670003',cli:'COLAFIX OK',it:[gi('AC0005',96,2200),gi('AC0001',10,50)]}]}}};
+   '0477777702':{dia:HJ,emp:'Empresa 9 - FIXCOL ARGAMASSAS',sit:'Fechada',fat:'Pendente',peds:[{n:'770002',cli:'FIXCOL FALTA',it:[gi('AC0001',96,0),gi('RS0007',3,0,'FD'),gi('AC0099',48,0)]}]},
+   '0477777703':{dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',peds:[{n:'670003',cli:'COLAFIX OK',it:[gi('AC0005',96,2200),gi('AC0001',10,50),gi('RS0007',1,78,'FD')]}]}}};
  const ent=(id,o,pl,ped,cli)=>D['bordo/'+id]={dia:HJ,ord:o,placa:pl,mot:'MOT '+cli,cli,peds:[ped],cheg:T(30),et:{},agKind:'sem',veic:'carreta',tipo:'carrega'};
  ent('e1',1,'TRA1A11','770001','FIXCOL TRANSF'); ent('e2',2,'TRA2B22','770002','FIXCOL FALTA'); ent('e3',3,'TRA3C33','670003','COLAFIX OK');
  D['config/agendamentos']=Object.assign({},D['config/agendamentos']||{},{pp:{AC0001:48,AC0005:96}});
@@ -21,7 +21,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  c=await cel('TRA2B22'); ok('Falta que nem a Colafix cobre: "sem estoque"', c&&/sem estoque/.test(c.t), JSON.stringify(c));
  await p.click('[data-act="bd-tot"]'); await H.dorme(700);
  const tr=await p.evaluate(()=>{ const x=document.querySelector('.bd-transf'); return x?x.innerText.replace(/\s+/g,' '):''; });
- ok('Totais: "Enviar da Colafix para a Fixcol" com o total e o que falta produzir', /Enviar da Colafix para a Fixcol: 2 materiais · 325 un/.test(tr)&&/falta produzir 56/.test(tr), tr);
+ ok('Totais: "Enviar da Colafix para a Fixcol" com o total e o que falta produzir', /Transferência Colafix → Fixcol 3 materiais para enviar Enviar 325 sc · 3 fd 2 paletes fechados/.test(tr)&&/Falta produzir 104 sc/.test(tr), tr);
  const [dl]=await Promise.all([p.waitForEvent('download',{timeout:8000}).catch(()=>null),p.click('[data-act="bd-transfpdf"]')]);
  ok('Gera o PDF da transferência', dl&&/transferencia-colafix-fixcol-.*\.pdf/.test(dl.suggestedFilename()), dl&&dl.suggestedFilename());
  if(dl){ await dl.saveAs('/tmp/transf.pdf'); }

@@ -16,11 +16,11 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const lin=c=>p.evaluate(c=>[...document.querySelectorAll('.bd-tvit tbody tr')].filter(r=>r.innerText.includes(c)).map(r=>r.innerText.replace(/\s+/g,' ')),c);
  const th=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvit th')].map(x=>x.innerText));
  ok('Janela da carga tem a coluna Estoque', th.includes('Estoque'), th.join('|'));
- let l=await lin('AC0005'); ok('Fixcol AC0005: 960 para carregar, estoque 675 → "faltam 285"; Colafix: 2.200 sem falta', l.some(x=>/Fixcol.*675 faltam 285/.test(x))&&l.some(x=>/Colafix.*2\.200/.test(x)&&!/faltam/.test(x)), JSON.stringify(l));
- l=await lin('AC0003'); ok('AC0003 com estoque suficiente (72 ≥ 48)', l.some(x=>/ 72 /.test(x+' ')&&!/faltam/.test(x)), JSON.stringify(l));
+ let l=await lin('AC0005'); ok('Fixcol AC0005: 960 para carregar, estoque 675 → "faltam 285"; Colafix: 2.200 sem falta', l.some(x=>/Fixcol.*675 −285/.test(x))&&l.some(x=>/Colafix.*2\.200/.test(x)&&!/−/.test(x)), JSON.stringify(l));
+ l=await lin('AC0003'); ok('AC0003 com estoque suficiente (72 ≥ 48)', l.some(x=>/ 72 /.test(x+' ')&&!/−/.test(x)), JSON.stringify(l));
  await p.screenshot({path:'/tmp/estoque-carga.png'});
  await p.click('.bd-tvit .bd-tvitc'); await H.dorme(300); await p.click('[data-act="bd-tot"]'); await H.dorme(600);
- l=await lin('AC0005'); ok('Totais do dia: estoque por empresa com a falta', l.some(x=>/Colafix 2\.200/.test(x)&&/Fixcol 675 faltam 285/.test(x)), JSON.stringify(l));
+ l=await lin('AC0005'); ok('Totais do dia: estoque por empresa com a falta', l.some(x=>/Colafix 2\.200/.test(x)&&/Fixcol 675 −285/.test(x)), JSON.stringify(l));
  await p.screenshot({path:'/tmp/estoque-totais.png'});
  ok('Sem erros', !er.length, er.join('|'));
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

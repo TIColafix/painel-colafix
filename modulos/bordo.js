@@ -562,21 +562,35 @@
       let its=[]; try{ its=cg.it()||[]; }catch(er){} if(!its.length){ semIt++; return; }
       its.forEach(i=>{ const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c,d:i.d,un:i.un,q:0,cs:new Set(),pe:{}}); o.q+=i.q; o.cs.add(String(cg.num||e.mot).replace(/^0+(?=\d)/,'')); const em=i.emp||cg.emp||'Sem empresa'; o.pe[em]=(o.pe[em]||0)+i.q; }); });
     return {nC,semIt,nFoi,nFal,nFic:0,pat:true,ls:Object.values(it).sort((a,b)=>b.q-a.q)}; }
-  /* PDF da transferência Colafix → Fixcol (jsPDF, A4 retrato) */
+  /* soma por unidade: "425 sc · 15 fd · 8 cx" */
+  const porUn=(rows,k)=>{ const m={}; rows.forEach(r=>{ const v=+r[k]||0; if(v>0){ const u=String(r.un||'un').toLowerCase(); m[u]=(m[u]||0)+v; } }); return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([u,v])=>nfE(v)+' '+u).join(' · '); };
+  const palTxtR=(r,u)=>r.pf==null?'—':r.pf>0?r.pf+' pal.'+(r.ps?' + '+nfE(r.ps)+' '+u:''):(r.ps?nfE(r.ps)+' '+u:'—');
+  /* PDF da transferência Colafix → Fixcol (jsPDF, A4 retrato) · 04/12 tarde: duas partes (enviar · falta produzir), descrição cortada na largura, totais por unidade */
   function transfPdf(){ const T=B.totTransf; if(!T||!T.rows.length) return P.toast('Nada para transferir neste filtro.'); if(!window.jspdf) return P.toast('Gerador de PDF indisponível. Recarregue a página.');
     const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}), W=210, ML=10, nf=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:1}), ag=new Date();
     doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text('Transferência da Colafix para a Fixcol',ML,16);
     doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text(String(T.per||'').replace(/·/g,'-')+'  -  '+(T.ver==='tudo'?'tudo (falta + já carregado)':'o que falta carregar'),ML,22);
     doc.setFontSize(8.5); doc.setTextColor(90); doc.text('Estoque do Focco (almox. expedição)'+(T.lido?' lido às '+hm(T.lido)+' de '+br(diaDe(T.lido)):'')+'  -  gerado em '+br(diaDe(ag.toISOString()))+' '+hm(ag.toISOString())+(eu()?' por '+eu():''),ML,27); doc.setTextColor(0);
-    const cols=[['Código',17,'l'],['Material',51,'l'],['Fixcol|precisa',21,'r'],['Estoque|Fixcol',19,'r'],['Sobra|Colafix',19,'r'],['Enviar para|a Fixcol',23,'r'],['Paletes|a enviar',22,'r'],['Falta|produzir',18,'r']];
-    let y=34; const head=()=>{ doc.setFillColor(22,60,82); doc.rect(ML,y-4.5,W-2*ML,10,'F'); doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(7.8); let x=ML+1.5; cols.forEach(([t,w,al])=>{ t.split('|').forEach((l,k)=>doc.text(l,al==='r'?x+w-2:x,y+k*3.6,{align:al==='r'?'right':'left'})); x+=w; }); doc.setTextColor(0); y+=10; };
-    head(); doc.setFontSize(8.5);
-    T.rows.forEach((r,k)=>{ if(y>282){ doc.addPage(); y=16; head(); doc.setFontSize(8.5); } if(k%2){ doc.setFillColor(244,247,249); doc.rect(ML,y-4,W-2*ML,6,'F'); }
-      const u=String(r.un||'').toLowerCase(), v=[r.c,String(r.d||'').slice(0,40),nf(r.nF)+' '+u,nf(r.eF),nf(r.sC),nf(r.env)+' '+u,r.pf==null?'—':r.pf+' pal.'+(r.ps?' + '+nf(r.ps)+' '+u:''),r.prod>0?nf(r.prod):'—'];
-      let x=ML+1.5; cols.forEach(([t,w,al],j)=>{ doc.setFont('helvetica',j===5||j===0?'bold':'normal'); if(j===7&&r.prod>0) doc.setTextColor(160,30,25); doc.text(String(v[j]),al==='r'?x+w-2:x,y,{align:al==='r'?'right':'left'}); doc.setTextColor(0); x+=w; }); y+=6; });
-    y+=2; doc.setDrawColor(180); doc.line(ML,y-4,W-ML,y-4); doc.setFont('helvetica','bold'); doc.setFontSize(10);
-    doc.text('Total a enviar: '+nf(T.tEnv)+' un.'+(T.tPal?'  -  '+T.tPal+' palete'+(T.tPal===1?'':'s')+' fechado'+(T.tPal===1?'':'s'):''),ML,y+1);
-    if(T.tProd>0){ doc.setTextColor(160,30,25); doc.text('Ainda falta produzir: '+nf(T.tProd)+' un.',ML,y+7); doc.setTextColor(0); }
+    const fit=(t,w)=>{ t=String(t||''); if(doc.getTextWidth(t)<=w) return t; while(t.length>3&&doc.getTextWidth(t+'…')>w) t=t.slice(0,-1); return t+'…'; };
+    let y=34;
+    const tabela=(tit,sub,cols,rows,cel)=>{ if(!rows.length) return; if(y>262){ doc.addPage(); y=16; }
+      doc.setFont('helvetica','bold'); doc.setFontSize(11.5); doc.text(tit,ML,y); doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(90); doc.text(sub,ML,y+4.5); doc.setTextColor(0); y+=12;
+      const head=()=>{ doc.setFillColor(22,60,82); doc.rect(ML,y-4,W-2*ML,9.5,'F'); doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(7.8); let x=ML+1.5; cols.forEach(([t,w,al])=>{ t.split('|').forEach((l,k)=>doc.text(l,al==='r'?x+w-2:x,y+k*3.5,{align:al==='r'?'right':'left'})); x+=w; }); doc.setTextColor(0); y+=9.5; };
+      head();
+      rows.forEach((r,k)=>{ if(y>283){ doc.addPage(); y=16; head(); } if(k%2){ doc.setFillColor(244,247,249); doc.rect(ML,y-4.2,W-2*ML,6.2,'F'); }
+        const v=cel(r); let x=ML+1.5; cols.forEach(([t,w,al,st],c)=>{ doc.setFontSize(c===1?7.8:8.5); doc.setFont('helvetica',st==='b'?'bold':'normal'); if(st==='red'&&v[c]!=='—') doc.setTextColor(160,30,25);
+          doc.text(c===1?fit(v[c],w-3):String(v[c]),al==='r'?x+w-2:x,y,{align:al==='r'?'right':'left'}); doc.setTextColor(0); x+=w; }); y+=6.2; });
+      y+=5; };
+    const env=T.rows.filter(r=>r.env>0).sort((a,b)=>b.env-a.env), sem=T.rows.filter(r=>!(r.env>0)).sort((a,b)=>b.prod-a.prod);
+    tabela('Enviar da Colafix para a Fixcol', env.length+' materia'+(env.length===1?'l':'is')+' · total '+porUn(env,'env')+(T.tPal?' · '+T.tPal+' palete'+(T.tPal===1?'':'s')+' fechado'+(T.tPal===1?'':'s'):''),
+      [['Código',17,'l','b'],['Material',59,'l'],['Fixcol|precisa',20,'r'],['Estoque|Fixcol',18,'r'],['Sobra|Colafix',18,'r'],['Enviar',20,'r','b'],['Paletes',21,'r'],['Falta|produzir',17,'r','red']], env,
+      r=>{ const u=String(r.un||'').toLowerCase(); return [r.c,r.d,nf(r.nF)+' '+u,nf(r.eF),nf(r.sC),nf(r.env)+' '+u,palTxtR(r,u),r.prod>0?nf(r.prod):'—']; });
+    tabela('Falta produzir (a Colafix também não tem)', sem.length+' materia'+(sem.length===1?'l':'is')+' · total '+porUn(sem,'prod'),
+      [['Código',17,'l','b'],['Material',77,'l'],['Fixcol|precisa',22,'r'],['Estoque|Fixcol',20,'r'],['Sobra|Colafix',20,'r'],['Falta|produzir',34,'r','red']], sem,
+      r=>{ const u=String(r.un||'').toLowerCase(); return [r.c,r.d,nf(r.nF)+' '+u,nf(r.eF),nf(r.sC),nf(r.prod)+' '+u]; });
+    if(y>270){ doc.addPage(); y=20; } doc.setDrawColor(180); doc.line(ML,y-4,W-ML,y-4); doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
+    doc.text('Total a enviar: '+(porUn(T.rows,'env')||'nada')+(T.tPal?'  ('+T.tPal+' palete'+(T.tPal===1?'':'s')+' fechado'+(T.tPal===1?'':'s')+')':''),ML,y+1);
+    if(T.tProd>0){ doc.setTextColor(160,30,25); doc.text('Ainda falta produzir: '+porUn(T.rows,'prod'),ML,y+7); doc.setTextColor(0); }
     doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(110); doc.text(doc.splitTextToSize('Fixcol precisa = o que falta carregar nas cargas da Fixcol. Sobra Colafix = estoque da Colafix menos o que as cargas da Colafix precisam. Enviar = o menor entre a falta da Fixcol e a sobra da Colafix; o resto é o que falta produzir.',W-2*ML),ML,288); doc.setTextColor(0);
     doc.save('transferencia-colafix-fixcol-'+B.diaLive+'.pdf'); }
   function totHtml(){ if(!B.tot) return ''; const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], pat=B.tot.src==='pat', d=pat?h0:(dias.includes(B.tot.dia)||B.tot.dia==='prox')?B.tot.dia:h0, ver=B.tot.ver||'falta', T=pat?totPatio(ver):totDia(d,ver), ls=T.ls;
@@ -585,7 +599,7 @@
     /* 03/12 noite ("um total por empresas, ex.: o total restante de AC3 na Fixcol é 10 paletes e 9 na Colafix") */
     const emps=[...new Set(ls.flatMap(i=>Object.keys(i.pe||{})))].sort((a,b)=>(a==='Sem empresa')-(b==='Sem empresa')||a.localeCompare(b));
     const zE=(i,q)=>{ const pp=S_&&S_.porCod[String(i.c).toUpperCase()]; return pp>0?palSc(q,i.q/pp,i.un):null; };
-    const celE=(i,em)=>{ const q=(i.pe||{})[em]||0; if(!q) return '<td class="mut">—</td>'; const z=zE(i,q); return `<td class="b">${z?`${z.f} <small>pal.</small>${z.r?` <small>+ ${n(z.r)} ${esc(String(i.un||'').toLowerCase())}</small>`:''}`:`${n(q)} <small>${esc(i.un)}</small>`}</td>`; };
+    const celE=(i,em)=>{ const q=(i.pe||{})[em]||0; if(!q) return '<td class="mut">—</td>'; const z=zE(i,q); return `<td class="b">${z?(z.f?`${z.f} <small>pal.</small>${z.r?` <small>+ ${n(z.r)} ${esc(String(i.un||'').toLowerCase())}</small>`:''}`:`${n(z.r)} <small>${esc(String(i.un||'').toLowerCase())}</small>`):`${n(q)} <small>${esc(i.un)}</small>`}</td>`; };
     const resE=em=>{ let f=0,r=0; ls.forEach(i=>{ const q=(i.pe||{})[em]||0; if(!q) return; const z=zE(i,q); if(z){ f+=z.f; if(String(i.un||'').toUpperCase()==='SC') r+=z.r; } else if(String(i.un||'').toUpperCase()==='SC') r+=q; }); return `<span class="bd-tvemp ${/fixcol/i.test(em)?'fx':/colafix/i.test(em)?'cf':''}">${esc(em)}</span> <b>${f}</b> palete${f===1?'':'s'} fechado${f===1?'':'s'}${r?' + '+n(r,0)+' sc soltos':''}`; };
     const chip=(v,r,c)=>`<div class="bd-tvchip${c?' '+c:''}"><b>${v}</b><span>${r}</span></div>`, nomeD=x=>x==='prox'?'Hoje até '+DSL[new Date(dias[2]+'T12:00:00').getDay()]+' '+br(dias[2])+' · falta produzir':(x===h0?'Hoje · ':'')+DSL[new Date(x+'T12:00:00').getDay()]+' '+br(x);
     return `<div class="bd-tvit" role="dialog" aria-modal="true" aria-label="Totais do dia" data-act="bd-totx"><div class="bd-tvitb" data-act="bd-totin">
@@ -603,9 +617,14 @@
         if(!rows.length) return '';
         const tEnv=rows.reduce((a,r)=>a+r.env,0), tPal=rows.reduce((a,r)=>a+(r.pf||0),0), tProd=rows.reduce((a,r)=>a+r.prod,0);
         B.totTransf={rows,tEnv,tPal,tProd,per:nomeD(d),lido:(B.ger&&B.ger.lido)||'',ver};
-        return `<div class="bd-transf"><span>Enviar da Colafix para a Fixcol: <b>${rows.filter(r=>r.env>0).length} materia${rows.filter(r=>r.env>0).length===1?'l':'is'}</b> · <b>${nfE(tEnv)}</b> un.${tPal?` · <b>${tPal}</b> palete${tPal===1?'':'s'} fechado${tPal===1?'':'s'}`:''}${tProd>0?` · ainda falta produzir ${nfE(tProd)}`:''}</span><button type="button" class="bd-b1 sm" data-act="bd-transfpdf">PDF da transferência</button></div>`; })()}
+        const nE=rows.filter(r=>r.env>0).length;
+        return `<div class="bd-transf"><div class="bd-trt"><b>Transferência Colafix → Fixcol</b><span>${nE} materia${nE===1?'l':'is'} para enviar</span></div>
+          <div class="bd-trn"><small>Enviar</small><b>${esc(porUn(rows,'env')||'nada')}</b>${tPal?`<em>${tPal} palete${tPal===1?'':'s'} fechado${tPal===1?'':'s'}</em>`:''}</div>
+          ${tProd>0?`<div class="bd-trn pr"><small>Falta produzir</small><b>${esc(porUn(rows,'prod'))}</b><em>a Colafix também não tem</em></div>`:''}
+          <button type="button" class="bd-b1 sm" data-act="bd-transfpdf">PDF da transferência</button></div>`; })()}
       ${(()=>{ if(!estMapa()||ver==='foi') return ''; const its=ls.flatMap(i=>Object.entries(i.pe||{}).filter(([em])=>em!=='Sem empresa').map(([em,q])=>({c:i.c,emp:em,q,un:i.un}))), r=estFalta(its); if(!r.conhecidos) return '';
-        return r.falta.length?`<p class="bd-estres falta"><b>${r.falta.length} ${r.falta.length>1?'materiais':'material'} sem estoque suficiente${d==='prox'?' para os próximos dias':''}:</b> ${esc(r.falta.slice(0,6).map(o=>o.c+(o.em?' '+o.em:'')+' faltam '+nfE(o.f)+' '+String(o.un||'').toLowerCase()).join(' · '))}${r.falta.length>6?' · +'+(r.falta.length-6):''}</p>`:`<p class="bd-estres">✓ O estoque do Focco cobre todos os materiais${d==='prox'?' até '+esc(br(dias[2])):''}.</p>`; })()}
+        const fs=r.falta.slice().sort((a,b)=>b.f-a.f);
+        return r.falta.length?`<div class="bd-estres falta"><b>${r.falta.length} sem estoque suficiente${d==='prox'?' nos próximos dias':''}</b>${fs.slice(0,8).map(o=>`<span title="${esc(o.c+' '+(o.em||'')+': precisa '+nfE(o.q)+', estoque '+nfE(o.es))}">${esc(o.c)} <i>${esc(o.em||'')}</i> −${esc(nfE(o.f))}</span>`).join('')}${fs.length>8?`<span>+${fs.length-8}</span>`:''}</div>`:`<p class="bd-estres">✓ O estoque do Focco cobre todos os materiais${d==='prox'?' até '+esc(br(dias[2])):''}.</p>`; })()}
       ${T.nFic&&d===h0?`<p class="bd-tvitw">${T.nFic} agendamento${T.nFic>1?'s':''} de dias anteriores que não veio${T.nFic>1?'ram':''} entra${T.nFic>1?'m':''} aqui até ser${T.nFic>1?'em':''} reagendado${T.nFic>1?'s':''}.</p>`:''}
       ${T.semIt?(pat?`<p class="bd-tvitw">${T.semIt} caminh${T.semIt>1?'ões':'ão'} sem carga ou sem itens (sem carga do Focco, fora do Focco ou sem o PDF): não entra${T.semIt>1?'m':''} na soma.</p>`:`<p class="bd-tvitw">${T.semIt} carga${T.semIt>1?'s':''} sem itens (sem o PDF do pedido e sem a carga do Focco): não entra${T.semIt>1?'m':''} na soma.</p>`):''}
       <table class="bd-tvitt"><thead><tr><th>Código</th><th class="l">Material</th><th>Quantidade</th><th>Paletes fechados</th><th>Soltos</th>${emps.length>1?emps.map(em=>`<th>${esc(em)}</th>`).join(''):''}${estMapa()?`<th title="Estoque no Focco (almoxarifado da expedição), por empresa">${d==='prox'?'Estoque · falta produzir':'Estoque'}</th>`:''}<th>Cargas</th></tr></thead><tbody>${ls.map(i=>{ const pp=S_&&S_.porCod[String(i.c).toUpperCase()], z=pp>0?palSc(i.q,i.q/pp,i.un):null;
@@ -876,7 +895,7 @@
     B._estM={g:G,m:tem?m:null}; return B._estM.m; }
   const estDe=(em,c)=>{ const m=estMapa(); if(!m||!em||!m[em]) return null; const v=m[em][String(c||'').toUpperCase()]; return v==null?null:v; };
   const estCel=(em,c,q,un,comEmp)=>{ const v=estDe(em,c); if(v==null) return comEmp?'':'—'; const f=q-v, nf=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:1});
-    return `<span class="bd-est${f>0?' falta':''}" title="Estoque no Focco (almox. expedição)${em?' · '+esc(em):''}">${comEmp?esc(em)+' ':''}${nf(v)}${f>0?` <em>faltam ${nf(f)}</em>`:''}</span>`; };
+    return `<span class="bd-est${f>0?' falta':''}" title="Estoque no Focco (almox. expedição)${em?' · '+esc(em):''}${f>0?' · faltam '+nf(f):''}">${comEmp?`<i>${esc(em)}</i> `:''}${nf(v)}${f>0?` <em>−${nf(f)}</em>`:''}</span>`; };
   /* 04/12/2026 ("aproveitar essa informação de estoque · pode fazer tudo"): estFalta(itens, empresa padrão) = itens cujo pendente
      (quantidade − atendida) passa do estoque da empresa no Focco. {falta:[{c,em,q,es,f,un}], conhecidos, total}. */
   function estFalta(its,empPad){ const m={}; (its||[]).forEach(i=>{ const em=empCurta(i.emp||empPad||''), c=String(i.c||i.cod||'').toUpperCase(); if(!c) return;
@@ -1498,7 +1517,13 @@
   .bd-tvfo{display:block;font-size:.85em;font-weight:800;color:#33434c;line-height:1.1}.bd-tvfp{display:block;font-size:.68em;color:#6b7a82;line-height:1.15}.bd-tvadd.bd-tvfob{border:0;background:transparent;padding:0}
   .bd-fo{display:block;color:#55656e;font-weight:700}
   body .bd-tvcgb.estok{background:#e3f4e9;border-color:#9fd3b2}.bd-tvtr{color:#8a5a00;font-weight:800}
-  .bd-transf{display:flex;align-items:center;gap:.6em;flex-wrap:wrap;margin:.3em 1.3em .5em;padding:.45em .7em;border-radius:.5em;background:#fff6e5;color:#6b4500;font-size:.95em}.bd-transf b{font-size:1.05em}.bd-transf button{margin-left:auto}
+  .bd-transf{display:flex;align-items:stretch;gap:.4em 1.4em;flex-wrap:wrap;margin:.4em 1.3em .5em;padding:.55em .9em;border:1px solid #f0d9a8;border-radius:.6em;background:#fffaf0;color:#4a3a1a;font-size:.9em}
+  .bd-transf .bd-trt{display:flex;flex-direction:column;justify-content:center;gap:.1em;min-width:11em}.bd-transf .bd-trt b{font-size:1.05em;color:#6b4500}.bd-transf .bd-trt span{font-size:.85em;color:#8a6a2a}
+  .bd-transf .bd-trn{display:flex;flex-direction:column;justify-content:center;padding-left:1.1em;border-left:1px solid #f0d9a8}.bd-transf .bd-trn small{font-size:.75em;color:#8a6a2a;font-weight:700}.bd-transf .bd-trn b{font-size:1.15em;color:#3a2a08}.bd-transf .bd-trn em{font-style:normal;font-size:.8em;color:#6b5a3a}
+  .bd-transf .bd-trn.pr b{color:#8f1d19}.bd-transf button{margin-left:auto;align-self:center}
+  .bd-estres.falta{display:flex;flex-wrap:wrap;align-items:center;gap:.3em .4em}.bd-estres.falta b{margin-right:.3em}.bd-estres.falta span{font-size:.85em;background:#fbe9e8;border-radius:.35em;padding:.05em .45em;color:#7d1d18;white-space:nowrap}.bd-estres.falta span i{font-style:normal;color:#9a5a55;font-size:.9em}
+  .bd-est{font-size:.9em}.bd-est i{font-style:normal;color:#66757d;font-size:.85em}.bd-est.falta i{color:#9a5a55}.bd-est em{font-size:.85em}
+  .bd-tvit .bd-tvitt td.l:not(.ps){font-size:.88em;line-height:1.2}
   .bd-estres{margin:.2em 1.3em .5em;font-size:.95em;color:#1f5c3a}.bd-estres.falta{color:#8f1d19}.bd-tvsem{color:#b3261e;font-weight:800}
   .bd-est{white-space:nowrap;color:#33434c}.bd-est.falta{color:#8f1d19;font-weight:700}.bd-est em{font-style:normal;font-size:.85em;background:#fbe9e8;border-radius:.3em;padding:0 .3em}.bd-estc{line-height:1.35}
   /* 04/12/2026 ("pode melhorar o layout do diário tirando o azul e roxo"): carga, +N clientes, + pedido, agendado antes e descarga em cinza/grafite;

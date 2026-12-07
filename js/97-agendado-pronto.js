@@ -82,3 +82,4 @@ document.head.insertAdjacentHTML('beforeend',`<style id="agp-css">
 </style>`);
 /* para os testes e o console */
 try{ if(window.Painel) window.Painel.agendadoPronto={dias:agpDias,item:c=>{ const r=(S.esw.all||[]).find(x=>String(x.c).toUpperCase()===String(c).toUpperCase()); return r?agpItem(r):null; }}; }catch(e){}
+try{ if(window.Painel&&window.Painel.anl) window.Painel.anl.item=c=>{ const R=anlDados(); return R&&R.por[c]?{cart:R.por[c].cart,cartPerfil:R.por[c].cartPerfil,ag:R.por[c].ag,proj:R.por[c].proj.map(p=>Math.round(p.c)),st:R.por[c].st,dias:R.dias,agOn:R.agOn}:null; }; }catch(e){}

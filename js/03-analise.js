@@ -463,6 +463,13 @@ function anlLote(q,it,c,l){ let mult=it.lmult>=1?it.lmult:0; if(!mult){ const p=
   let x=mult?Math.ceil(q/mult-1e-9)*mult:Math.ceil(q); if(it.lmin>0&&x<it.lmin) x=mult?Math.ceil(it.lmin/mult-1e-9)*mult:it.lmin;
   const n=it.lmax>0?Math.ceil(x/it.lmax-1e-9):1; return {q:x,n,max:it.lmax||0,mult}; }
 function anlDados(){ const A=S.anl; if(A._c) return A._c; A._c=anlCalc(); Promise.resolve().then(()=>{ A._c=null; }); return A._c; } // vale só durante uma renderização
+/* 07/12/2026 ("tratar o agendado como a coluna pedidos DC… estou trabalhando de um dia para o outro"; "8.536 é de amanhã", "não importa a empresa,
+   aponto tudo na Colafix"). Agendado = agendamentos abertos com dia (status agendado), só o PENDENTE do Focco, por código e por dia do horizonte;
+   dia já passado e ainda aberto conta em hoje. Lê window.__agend (o módulo Agendamentos já escuta: nenhuma leitura nova); sem ele, nada muda. */
+function anlAgDem(dias){ const A=window.__agend; if(!(A&&A.lido&&A.lido.a)) return null; const n=dias.length, m={}, fim=dias[n-1];
+  (A.abertos||[]).forEach(x=>{ if(x.status!=='agendado'||x.aberto===false||!x.data||x.data>fim) return; const i=x.data<=dias[0]?0:dias.findIndex(d=>d>=x.data); if(i<0) return;
+    (x.itens||[]).forEach(it=>{ const q=Math.max(0,+it.pend||0), c=String(it.cod||'').toUpperCase().trim(); if(!q||!c) return; const o=m[c]||(m[c]={q:new Array(n).fill(0),tot:0}); o.q[i]+=q; o.tot+=q; }); });
+  return m; }
 function anlCalc(){
   const B=S.anl.base, I=B.itens; if(!I||!I.l) return null;
   const C=anlCfg(), h=hojeStr();
@@ -477,6 +484,7 @@ function anlCalc(){
   const pos={}; S.entregas.forEach(e=>{ if(e.anula||an.has(e._id)||!e.em||e.em<=t0) return; const c=ordCod[e.ordem]; if(c) pos[c]=(pos[c]||0)+(+e.qtd||0); });
   const PV={}; if(C.prev) (S.previsoes||[]).forEach(p=>{ if(p.status==='prevista'&&p.codigo) (PV[p.codigo]=PV[p.codigo]||[]).push(p); });
   const enc=new Set(C.enc), sDia=sAt?sAt.slice(0,10):'', pDia=((B.perfil||{}).atual||'').slice(0,10);
+  const AGD=anlAgDem(dias);
   const itens=[];
   Object.keys(I.l).forEach(c=>{
     const it=I.l[c]||{}; if(!it.sal) return; const ehEnc=enc.has(c)||anlEncAuto(c,it.d); const dd=(V.diario||{})[c]||{};
@@ -491,6 +499,11 @@ function anlCalc(){
       if(x.t==='DC'||x.t==='DD'){ const i=ix(x.f); if(x.f<h) atras+=q; if(i>=0){ dC[i]+=q; cart+=q; } }
       else if(x.t==='DP'){ const ws=[]; for(let k=0;k<7;k++){ const d=addDias(x.f,k); if(anlUtil(d)) ws.push(d); } if(!ws.length) return; const sh=q/ws.length; ws.forEach(d=>{ if(d<h) return; const i=dias.indexOf(d); if(i>=0) dP[i]+=sh; }); } });
     { let rc=fatCons; atras=Math.max(0,atras-fatCons); for(const A of [dC,dP]) for(let i=0;i<n&&rc>0;i++){ const x=Math.min(A[i],rc); A[i]-=x; rc-=x; } cart=dC.reduce((a,v)=>a+v,0); }
+    /* agendado no dia dele: a mesma quantidade sai da carteira do Perfil (os mesmos pedidos; o Perfil não traz o nº do pedido), começando pelas datas
+       mais antigas; o que passar da carteira ("acima do Perfil") também conta. Total = o maior dos dois, nunca a soma. */
+    const cartPerfil=cart, agI=AGD&&AGD[String(c).toUpperCase()]; let ag=null;
+    if(agI&&agI.tot>0){ let rem=agI.tot; for(let i=0;i<n&&rem>0;i++){ const x=Math.min(dC[i],rem); dC[i]-=x; rem-=x; } atras=Math.max(0,atras-agI.tot);
+      for(let i=0;i<n;i++) dC[i]+=agI.q[i]; cart=dC.reduce((a,v)=>a+v,0); ag={tot:agI.tot,q:agI.q.slice(),acima:rem,semAg:Math.max(0,cartPerfil-agI.tot),perfil:cartPerfil}; }
     const temPerfil=pl.length>0;
     if(!ehEnc) for(let i=0;i<n;i++){ if(!perfFim||dias[i]>perfFim) dM[i]=media; }
     const sup=new Array(n).fill(0), supL=dias.map(()=>[]), fila=[], depois=[];
@@ -517,12 +530,12 @@ function anlCalc(){
       for(let g=0;g<40;g++){ const i=sa.findIndex(v=>v<Math.max(seg,0)-0.5); if(i<0) break; const def=Math.max(seg,0)-Math.min(...sa.slice(i)); let q=anlLote(def,it,c,linhas[0]).q; /* lote cobre a necessidade restante do período, limitado ao lote máximo (como as OFP do sistema) */ if(q>mx) q=mx; if(!(q>0)) break; lotes.push({i,d:dias[i],q}); soma(i,q); }
       if(lotes.length){ const tot=lotes.reduce((x,l)=>x+l.q,0); acoes.push({t:'nova',q:tot,lotes,ate:lotes[0].d,q1:lotes[0].q}); }
     }
-    itens.push({c,d:it.d||((itemDe(c)||{}).descricao)||'',it,un:anlUn(c,it),base,pos:ps,fat:fatPos,enc:ehEnc,saldo,seg,media,fonte,atras,cart,proj,sup,supL,fila,depois,iR,iS,iR0,alvo,minS,need,st,acoes,lotes,linhas,temPerfil,firmeAte:perfFim,
+    itens.push({c,d:it.d||((itemDe(c)||{}).descricao)||'',it,un:anlUn(c,it),base,pos:ps,fat:fatPos,enc:ehEnc,saldo,seg,media,fonte,atras,cart,ag,cartPerfil,proj,sup,supL,fila,depois,iR,iS,iR0,alvo,minS,need,st,acoes,lotes,linhas,temPerfil,firmeAte:perfFim,
       prazo:alvo>=0?dias[alvo]:null,cob:media>0?saldo/media:null,ordens:OP[c]||[]});
   });
   const rk={falta:0,seg:1,tend:2,ok:3,sem:4};
   itens.sort((a,b)=>rk[a.st]-rk[b.st]||(a.alvo<0?99:a.alvo)-(b.alvo<0?99:b.alvo)||b.need-a.need||a.c.localeCompare(b.c));
-  const R={dias,ix,itens,por:{},perfFim,ate,jIni,nUt,t0,h,sDia};
+  const R={dias,ix,itens,por:{},perfFim,ate,jIni,nUt,t0,h,sDia,agOn:!!AGD};
   itens.forEach(x=>R.por[x.c]=x);
   R.carga=anlCarga(R);
   return R;
@@ -1084,7 +1097,7 @@ function anlEstRows(R){ const pvM=anlPvMes(), pln=anlPlanejado(), cur=hojeStr().
   const d=x.alvo>=0?x.alvo+1:null; const conf=x.acoes.some(a=>a.t==='antecipar');
   const risco=d===null?'OK':(conf||d<=3)?'CRITICO':d<=7?'URGENTE':d<=14?'MODERADO':'BAIXO';
   const sit=tot<=0?'ZERADO':(x.seg>0&&tot<x.seg)?'ABAIXO':'OK';
-  return {x,c:x.c,d:x.d,a3:it.a3||0,a30:it.a30||0,tot,seg:x.seg,dc:x.cart,md:x.media,cob,giro:tot>0&&x.media>0?x.media*22/tot:null,ofa,atr,nec:x.need,rup:d,rupD:x.prazo,risco,sit,pvm:pvM[x.c]||0,pln:pln[x.c]||0,pvF:Math.max(PR[x.c]?PR[x.c].prod||0:0,AP[x.c]||0),pvT:PR[x.c]?PR[x.c].ei||0:null}; }); }
+  return {x,c:x.c,d:x.d,a3:it.a3||0,a30:it.a30||0,tot,seg:x.seg,dc:x.cart,ag:x.ag,md:x.media,cob,giro:tot>0&&x.media>0?x.media*22/tot:null,ofa,atr,nec:x.need,rup:d,rupD:x.prazo,risco,sit,pvm:pvM[x.c]||0,pln:pln[x.c]||0,pvF:Math.max(PR[x.c]?PR[x.c].prod||0:0,AP[x.c]||0),pvT:PR[x.c]?PR[x.c].ei||0:null}; }); }
 const ANL_RISCO={CRITICO:{t:'Crítico',c:'crit',o:5},URGENTE:{t:'Urgente',c:'crit',o:4},MODERADO:{t:'Moderado',c:'warn',o:3},BAIXO:{t:'Baixo',c:'teal',o:2},OK:{t:'OK',c:'ok',o:1}};
 function anlNecTip(x){ const pr=x.proj||[]; if(!pr.length) return ''; let im=0; pr.forEach((p,i)=>{ if(p.s<pr[im].s) im=i; });
   const ent=pr.slice(0,im+1).reduce((a,p)=>a+p.ent,0), sai=pr.slice(0,im+1).reduce((a,p)=>a+p.sai,0), c=pr.slice(0,im+1).reduce((a,p)=>a+p.c+p.p,0), m=pr.slice(0,im+1).reduce((a,p)=>a+p.m,0);
@@ -1095,6 +1108,11 @@ function anlNecTip(x){ const pr=x.proj||[]; if(!pr.length) return ''; let im=0; 
    +'Menor saldo: '+anlN(minS)+' em '+dm(pr[im].d)+' · Est. seg.: '+anlN(x.seg)+'\n'
    +(x.need>0?'Necessidade: '+anlN(Math.max(x.seg,0))+' − ('+anlN(minS)+') = '+anlN(x.need):'Saldo não fica abaixo do estoque de segurança → nada a produzir'); }
 /* Estoques (06/10): sem intermediários na lista principal, sob encomenda à parte, zerado só com demanda, falta programar em lotes, agrupado por linha */
+/* "amanhã 8.536 · sem agenda 9.115" embaixo do total de pedidos */
+function anlAgDia(i){ const R=anlDados(); const d=R&&R.dias[i]; if(!d) return ''; return i===0?'hoje':i===1?'amanhã':['dom','seg','ter','qua','qui','sex','sáb'][new Date(d+'T12:00:00').getDay()]+' '+d.slice(8,10)+'/'+d.slice(5,7); }
+function anlAgSub(r){ const a=r.ag; const ds=a.q.map((q,i)=>[i,q]).filter(x=>x[1]>0); const pr=ds.slice(0,2).map(([i,q])=>anlAgDia(i)+' '+anlN(Math.round(q))).join(' · ')+(ds.length>2?' · +'+(ds.length-2)+' dia'+(ds.length>3?'s':''):'');
+  return `<small class="anl-agd" style="color:#1F5F99;font-weight:700">${esc(pr)}</small>${a.semAg>0?`<small class="t-mut">sem agenda ${anlN(Math.round(a.semAg))}</small>`:''}${a.acima>0.5?`<small class="t-crit" title="Agendado maior que a carteira do Perfil: o Perfil está desatualizado">⚠ ${anlN(Math.round(a.acima))} acima do Perfil</small>`:''}`; }
+function anlAgTit(r){ const a=r.ag; return 'Carteira do Perfil '+anlN(Math.round(a.perfil))+' · agendado '+anlN(Math.round(a.tot))+' ('+a.q.map((q,i)=>q>0?anlAgDia(i)+' '+anlN(Math.round(q)):'').filter(Boolean).join(', ')+')'+(a.semAg>0?' · sem agendamento '+anlN(Math.round(a.semAg)):'')+(a.acima>0.5?' · '+anlN(Math.round(a.acima))+' acima do Perfil':''); }
 function anlEstX(r){ const x=r.x, it=x.it||{}; r.int=/^M\d/.test(r.c)||/PREMIX|ENSACAD/i.test(r.d||''); r.enc=!!x.enc; r.dem=(r.dc>0)||(r.md>0)||(r.pvm>0);
   r.falta=(x.lotes||[]).reduce((a,l)=>a+(+l.q||0),0); r.mover=x.acoes.filter(a=>a.t!=='nova').length; const LO=linhasOrd(), lf=((it.ln)||[]).filter(l=>LO.includes(l)), pi0=itemDe(r.c), cl=((pi0&&pi0.linhas)||[]).filter(l=>LO.includes(l)); r.lp=cl.length===1?cl:lf.length?lf:(x.linhas||[]); /* 27/10: item com UMA linha em Ajustes › Itens vale antes do Focco */ /* linha do Focco (onde o item é feito); o cadastro diz onde PODE ser feito */ r.lin0=r.lp[0]||''; r.emp=it.emp||null;
   r.sit2=r.int?'INT':r.enc?(r.dc>r.tot?'ENC_FALTA':'ENC'):!r.dem&&r.tot<=0?'SEMGIRO':!r.dem?'SEMGIRO':r.tot<=0?'ZERADO':(r.seg>0&&r.tot<r.seg)?'ABAIXO':'OK';
@@ -1131,7 +1149,7 @@ function vAnlEst(R){ const A=S.anl; if(!A.es||A.es.v!==2) A.es={v:2,q:'',vis:'pr
      <td class="nr num" title="${esc(empT+'Almox 3 '+anlN(r.a3)+' · Almox 30 '+anlN(r.a30))}"><b class="t-teal">${anlN(r.tot)}</b>${(()=>{ const es=r.emp?Object.keys(r.emp).sort().filter(e=>(+r.emp[e].a3||0)+(+r.emp[e].a30||0)!==0):[]; return es.length>1?`<small>${es.map(e=>'E'+e+' '+anlN((+r.emp[e].a3||0)+(+r.emp[e].a30||0))).join(' · ')}</small>`:''; })()}</td>
      ${M?`<td class="nr num t-mut">${anlN(r.a3)}</td><td class="nr num t-mut">${anlN(r.a30)}</td>`:''}
      <td class="nr num t-mut">${r.enc?'—':anlN(r.seg)}</td>
-     <td class="nr num">${r.dc>0?`<b class="${r.dc>r.tot?'t-crit':''}">${anlN(r.dc)}</b>`:'<span class="t-mut">—</span>'}${r.md>0?`<small>${anlN(r.md)}/d</small>`:''}</td>
+     <td class="nr num"${r.ag?` title="${esc(anlAgTit(r))}"`:''}>${r.dc>0?`<b class="${r.dc>r.tot?'t-crit':''}">${anlN(r.dc)}</b>`:'<span class="t-mut">—</span>'}${r.ag?anlAgSub(r):''}${r.md>0?`<small>${anlN(r.md)}/d</small>`:''}</td>
      <td>${r.md>0||r.tot<=0?`<span class="anl-pb w"><i style="width:${Math.min(cb,30)/30*100}%;background:${cc}"></i></span><small class="num" style="color:${cc};font-weight:700">${cb>=999?'∞':cb.toFixed(1).replace('.',',')+'d'}</small>`:'<span class="t-mut">sem venda</span>'}</td>
      <td class="nr num">${r.pvm>0?anlN(r.pvm):'<span class="t-mut">—</span>'}${r.pvm>0||r.pvF>0?`<small class="anl-pvf" title="Feito = produzido neste mês (Focco) · Tinha = estoque no começo do mês">feito ${anlN(r.pvF)} · tinha ${r.pvT==null?'—':anlN(r.pvT)}</small>`:''}${r.pln>0?`<small style="color:var(--teal)">plan. ${anlN(r.pln)}</small>`:''}</td>
      ${typeof eswCel==='function'?eswCel(r):''}
@@ -1158,7 +1176,7 @@ function vAnlEst(R){ const A=S.anl; if(!A.es||A.es.v!==2) A.es={v:2,q:'',vis:'pr
     ${sel('cob',[['','Toda cobertura'],['0','Zerada (com demanda)'],['3','Até 3 dias'],['7','Até 7 dias'],['15','Até 15 dias'],['30','Até 30 dias'],['30+','Mais de 30 dias']])}${sel('dp',[['','Com e sem pedido'],['com','Com pedido (DC)'],['sem','Sem pedido'],['risco','Pedido maior que o saldo']])}
     ${sel('ord',[['risco','Prioridade'],['falta','Maior falta programar'],['cob_asc','Menor cobertura'],['est_desc','Maior estoque'],['dp_desc','Maior pedido'],['codigo','Código A→Z']])}
     <label class="ck" style="font-size:13px"><input type="checkbox" data-anl-esc="agr" ${F.agr?'checked':''}> Agrupar por linha</label><label class="ck" style="font-size:13px"><input type="checkbox" data-anl-esc="mais" ${F.mais?'checked':''}> Mais colunas</label></div></section><!--esw:c-->
-  <section class="card anl-tcard"><div class="anl-tw"><table class="anl-t"><thead><tr>${th('c','Código')}<th>Produto</th>${th('tot','Saldo',1,'E1 + E9 · almox 3 + 30')}${M?th('a3','Almox 3',1)+th('a30','Almox 30',1):''}<th class="nr">Est. seg.</th>${th('dc','Pedidos (DC)',1)}${th('cob','Cobertura')}<th class="nr" title="Previsão do Focco para o mês · embaixo, o já feito no mês, o estoque que já tinha no começo do mês e o planejado no painel">Previsão ${anlPvMesLab()}</th>${typeof eswTh==='function'?eswTh():''}${th('ofa','Em ordem',1,'Saldo das ordens abertas programadas no horizonte')}${th('falta','Falta programar',1,'Lotes novos (respeitando lote mínimo e múltiplo) além do que já está em ordem ou previsão')}${M?'<th class="nr">Giro/mês</th>':''}<th>Ruptura prev.</th><th>Situação</th><th></th></tr></thead>
+  <section class="card anl-tcard"><div class="anl-tw"><table class="anl-t"><thead><tr>${th('c','Código')}<th>Produto</th>${th('tot','Saldo',1,'E1 + E9 · almox 3 + 30')}${M?th('a3','Almox 3',1)+th('a30','Almox 30',1):''}<th class="nr">Est. seg.</th>${th('dc','Pedidos',1,'Carteira do Perfil (DC). Com os Agendamentos: o que está agendado entra no dia dele e sai da carteira (os mesmos pedidos); total = o maior dos dois')}${th('cob','Cobertura')}<th class="nr" title="Previsão do Focco para o mês · embaixo, o já feito no mês, o estoque que já tinha no começo do mês e o planejado no painel">Previsão ${anlPvMesLab()}</th>${typeof eswTh==='function'?eswTh():''}${th('ofa','Em ordem',1,'Saldo das ordens abertas programadas no horizonte')}${th('falta','Falta programar',1,'Lotes novos (respeitando lote mínimo e múltiplo) além do que já está em ordem ou previsão')}${M?'<th class="nr">Giro/mês</th>':''}<th>Ruptura prev.</th><th>Situação</th><th></th></tr></thead>
    <tbody>${corpo}</tbody></table>
    ${xs.length?'':`<div class="empty">Nenhum item${q?' com "'+esc(F.q)+'"':''} nesta visão.${F.vis!=='principal'||F.linha||F.cob||F.dp?' <button class="lnk" data-act="anl-es-limpar">Limpar filtros</button>':''}</div>`}</div></section><!--esw:d-->
   <div class="sub" style="font-size:12px;margin:0 0 8px">Cobertura = saldo ÷ venda média por dia útil (só para itens com venda). Falta programar = lotes novos que a análise sugere para não ficar abaixo do estoque de segurança no horizonte, já descontando ordens abertas e previsões. Premix e ensacado ficam em "Intermediários"; exportação (RE…) e Quero Quero em "Sob encomenda".</div>`; }

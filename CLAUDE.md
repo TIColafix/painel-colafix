@@ -1052,3 +1052,17 @@ a tela mostrava TODOS os cartões por um instante e voltava ao filtro.
 - Teste: `testes/teste-fluido.js` (9): nenhum quadro pisca em 6 atualizações, mesmo elemento antes/depois, rolagem mantida, redesenho sem mudança não toca
   na tela. Os 64 testes das 8 telas passaram, exceto 5 que já falhavam igual na v397 publicada (agcompleta, agendcalc, agendger, agendquadro;
   faltapdf/agendamentos precisam do leitor de PDF no ambiente).
+
+## 07/12/2026 · v399 · Análise PCP: agendado entra como pedido no dia dele (`js/03-analise.js`)
+Conversa: "acho melhor tratar o agendado como a coluna pedidos DC… os pedidos DC não nos dão muita informação… estou trabalhando de um dia para o outro".
+Discutido com o exemplo AC0005 (AC3): carteira DC 17.651 ≈ 2,4 dias de venda (7.421/d), agendado 8.536 = AMANHÃ ("1 é de amanhã"), saldo 1.568 →
+~7.000 a produzir antes da carga (≈ 1 dia da Linha 1). Decisão: NÃO trocar o DC (ficaria cego além de amanhã), e sim dividir. "Não importa a empresa".
+- `anlAgDem(dias)`: agendamentos abertos `status:'agendado'` com dia (de `window.__agend`, nenhuma leitura nova), só `pend`, por código e por dia do
+  horizonte; dia passado ainda aberto conta em hoje. Esperando data não conta. Sem o módulo Agendamentos, nada muda.
+- No `anlCalc`, depois do faturado: a quantidade agendada SAI da carteira do Perfil começando pelas datas mais antigas (o Perfil não tem nº do pedido;
+  são os mesmos pedidos) e ENTRA no dia do agendamento. Agendado > carteira → a sobra conta e vira `ag.acima` ("⚠ N acima do Perfil" = Perfil
+  desatualizado). Total = maior dos dois, nunca a soma. Ruptura, falta programar, "Agir hoje", "Vendeu mais que o previsto" passam a usar isso.
+- Item: `x.ag={tot,q[],acima,semAg,perfil}`, `x.cartPerfil`; linha `r.ag`. Coluna "Pedidos (DC)" → "Pedidos": total + "amanhã 8.536" (azul) +
+  "sem agenda 9.115" (+ aviso acima do Perfil); title com a conta inteira. `Painel.anl.item(c)` para testes.
+- Teste: `testes/teste-anlagend.js` (9) com o exemplo da usuária. `teste-estsemana` ajustado ao novo nome. Falhas antigas iguais à v398:
+  estsemana (Excel), pedidos1811, pedidos2610, ritdados.

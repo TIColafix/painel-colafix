@@ -36,7 +36,7 @@ const H=require('./harness'); const fs=require('fs'); const res=[]; const ok=(n,
  ok('Curva S em semanas com previsto (tracejado), realizado e "hoje"', await p.evaluate(()=>{ const v=document.querySelector('.esw-cv'); return !!v&&/Meta da semana/.test(v.innerText)&&/Deveria ter hoje/.test(v.innerText)&&v.querySelectorAll('svg path').length===2&&/hoje/.test(v.querySelector('svg').textContent); }));
  await p.click('.esw-drh [data-act="esw-resx"]'); await H.dorme(500); ok('Fechar o painel volta para a tabela', !(await p.$('.esw-dr')));
  const th=await p.evaluate(()=>[...document.querySelectorAll('table.anl-t thead th')].map(x=>x.innerText.trim()).join('|'));
- ok('Tabela de sempre: Saldo, Est. seg., Pedidos (DC), Cobertura, Previsão, Em ordem, Falta programar, Ruptura prev., Situação e + planejar', /Saldo/i.test(th)&&/Est\. seg\./i.test(th)&&/Pedidos \(DC\)/i.test(th)&&/Cobertura/i.test(th)&&/Em ordem/i.test(th)&&/Falta programar/i.test(th)&&/Ruptura prev\./i.test(th)&&/Situação/i.test(th)&&await p.$('table.anl-t [data-act="anl-sug"]'), th);
+ ok('Tabela de sempre: Saldo, Est. seg., Pedidos, Cobertura, Previsão, Em ordem, Falta programar, Ruptura prev., Situação e + planejar', /Saldo/i.test(th)&&/Est\. seg\./i.test(th)&&/Pedidos/i.test(th)&&/Cobertura/i.test(th)&&/Em ordem/i.test(th)&&/Falta programar/i.test(th)&&/Ruptura prev\./i.test(th)&&/Situação/i.test(th)&&await p.$('table.anl-t [data-act="anl-sug"]'), th);
  const nPad=await p.evaluate(()=>document.querySelectorAll('table.anl-t tbody tr[data-act="anl-item"]').length);
  await p.selectOption('[data-esw="sit"]','todas'); await H.dorme(600);
  const nTod=await p.evaluate(()=>document.querySelectorAll('table.anl-t tbody tr[data-act="anl-item"]').length);

@@ -29,9 +29,9 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const cel=c=>p.evaluate(c=>{ const r=document.querySelector('table.anl-t tr[data-c="'+c+'"]'); if(!r) return null; const td=[...r.children].find(x=>x.title&&/^Carteira do Perfil/.test(x.title))||[...r.children][5]; const cab=[...document.querySelectorAll('table.anl-t thead th')].map(h=>h.textContent.trim()).find(t=>/^Pedidos/.test(t))||''; return {txt:td.innerText.replace(/\s+/g,' '),tit:td.title||'',cab}; },c);
  await p.evaluate(()=>{ Painel.S.esw.sit='todas'; Painel.render(); }); await H.dorme(600);
  const c5=await cel('AC0005'), c9=await cel('AC0009');
- ok('Coluna "Pedidos": 17.651 com "amanhã 8.536" e "sem agenda 9.115"', c5&&c5.cab.startsWith('Pedidos')&&/17\.651/.test(c5.txt)&&/amanhã 8\.536/.test(c5.txt)&&/sem agenda 9\.115/.test(c5.txt), JSON.stringify(c5));
+ ok('Coluna "Pedidos": 17.651 e uma linha "amanhã 8.536" (o "sem agenda" fica no title e na janela)', c5&&c5.cab.startsWith('Pedidos')&&/^17\.651 amanhã 8\.536$/.test(c5.txt), JSON.stringify(c5));
  ok('Passando o mouse: carteira do Perfil, agendado e sem agendamento', c5&&/Carteira do Perfil 17\.651 · agendado 8\.536 \(amanhã 8\.536\) · sem agendamento 9\.115/.test(c5.tit), c5&&c5.tit);
- ok('AC0009 avisa "⚠ 500 acima do Perfil"', c9&&/⚠ 500 acima do Perfil/.test(c9.txt), JSON.stringify(c9));
+ ok('AC0009: ⚠ na coluna e "500 acima do Perfil" no title', c9&&/⚠/.test(c9.txt)&&/500 acima do Perfil/.test(c9.tit), JSON.stringify(c9));
  ok('Sem erros', !er.length, er.join(' | '));
  await p.screenshot({path:__dirname+'/anlagend.png'});
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

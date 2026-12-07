@@ -30,18 +30,18 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); c
  ok('RJ0001: esperando data e agendamento depois da janela não contam', rj===null, JSON.stringify(rj));
  const lin=await p.evaluate(()=>Object.fromEntries(Painel.estoquesSemana.linhas().map(x=>[x.c,x.g])));
  ok('Grupo: AC0019 (furo amanhã) vai para "Agir hoje"; AC0002 (furo em 3 dias úteis) pelo menos "Esta semana"', lin.AC0019==='hoje'&&['hoje','semana'].includes(lin.AC0002), JSON.stringify(lin));
- const ui=await p.evaluate(()=>{ const c=document.querySelector('.agp'), f=document.querySelector('.esw-fil'), tb=document.querySelector('table.anl-t');
-   return c&&{pos:!!(f.compareDocumentPosition(c)&4)&&(!tb||!!(c.compareDocumentPosition(tb)&4)),rows:[...c.querySelectorAll('tbody tr')].map(r=>r.className+':'+r.querySelector('.agp-it b').textContent),
-     fu:c.querySelectorAll('.agp-fu').length,prog:!!c.querySelector('.agp-sem [data-act="anl-sug"][data-c="AC0002"]'),txt:c.innerText,tip:(c.querySelector('.agp-sem td[title]')||{}).title||''}; });
- ok('Bloco logo abaixo dos filtros e antes da tabela', ui&&ui.pos, JSON.stringify(ui&&ui.rows));
- ok('Ordem: sem ordem, ordem depois, chega a tempo (o que o estoque cobre fica escondido)', ui&&JSON.stringify(ui.rows)===JSON.stringify(['agp-sem:AC0002','agp-tarde:AC0019','agp-ordem:AC0009']), JSON.stringify(ui&&ui.rows));
- ok('Dia do furo marcado, "Programar" no sem ordem, carga e cliente ao passar o mouse', ui&&ui.fu===2&&ui.prog&&/carga 171005 · CLIENTE 171005/.test(ui.tip), JSON.stringify(ui&&{fu:ui.fu,prog:ui.prog,tip:ui.tip}));
+ /* 07/12 (revisto): o bloco virou a aba própria "Agendado × pronto"; em Produzir fica só a faixa */
+ const fx=await p.evaluate(()=>{ const f=document.querySelector('.agp-fx'), fl=document.querySelector('.esw-fil'); return {fx:!!f,pos:!!(f&&fl&&(fl.compareDocumentPosition(f)&4)),tab:!!document.querySelector('.agp-t')}; });
+ ok('Produzir: faixa logo abaixo dos filtros, sem a tabela', fx.fx&&fx.pos&&!fx.tab, JSON.stringify(fx));
+ await p.evaluate(()=>__T.go('anlagp')); await H.dorme(1500);
+ const ui=await p.evaluate(()=>{ const c=document.querySelector('.agp-lst'); return c&&{rows:[...c.querySelectorAll('tr.agp-r')].map(r=>r.className.replace('agp-r ','')+':'+r.dataset.c),fu:c.querySelectorAll('.agp-fu').length,txt:c.innerText,tip:(c.querySelector('.agp-sem td[title]')||{}).title||''}; });
+ ok('Aba: "Precisa agir" mostra sem ordem e ordem depois, o mais urgente primeiro', ui&&JSON.stringify(ui.rows)===JSON.stringify(['agp-sem:AC0002','agp-tarde:AC0019']), JSON.stringify(ui&&ui.rows));
+ ok('Dia do furo marcado e carga e cliente ao passar o mouse', ui&&ui.fu===2&&/carga 171005 · CLIENTE 171005/.test(ui.tip), JSON.stringify(ui&&{fu:ui.fu,tip:ui.tip}));
  ok('Avisa o código agendado que não está na base', ui&&/1 código agendado não está na base/.test(ui.txt));
- await p.evaluate(()=>document.querySelector('.agp').scrollIntoView()); await p.screenshot({path:__dirname+'/agendpronto.png'});
- await p.setViewportSize({width:390,height:844}); await H.dorme(500); await p.evaluate(()=>document.querySelector('.agp').scrollIntoView()); await p.screenshot({path:__dirname+'/agendpronto-cel.png'}); await p.setViewportSize({width:1440,height:1000}); await H.dorme(400);
- await p.click('[data-act="agp-ok"]'); await H.dorme(500);
- ok('"Mostrar também os que o estoque cobre" mostra o AC0005', await p.evaluate(()=>!!document.querySelector('.agp tr.agp-ok')));
- await p.selectOption('[data-esw="fam"]','PIC').catch(()=>{}); await H.dorme(600);
- ok('Segue o filtro de família (PIC → só AC0009)', await p.evaluate(()=>[...document.querySelectorAll('.agp tbody tr .agp-it b')].map(b=>b.textContent).join(','))==='AC0009');
+ await p.click('[data-act="agp-st"][data-v="todas"]'); await H.dorme(500);
+ ok('"Todas" mostra também o que chega a tempo e o que o estoque cobre', JSON.stringify(await p.evaluate(()=>[...document.querySelectorAll('.agp-lst tr.agp-r')].map(r=>r.dataset.c)))===JSON.stringify(['AC0002','AC0019','AC0009','AC0005']));
+ await p.click('.agp-lst tr.agp-r[data-c="AC0002"]'); await H.dorme(800);
+ ok('Entrar no item sem ordem: "Programar" dentro de Cargas × produção', await p.evaluate(()=>!!document.querySelector('.omodal .agp-sec [data-act="anl-sug"][data-c="AC0002"]')));
+ await p.click('.omodal [data-act="anl-fechar"][data-x]'); await H.dorme(300);
  ok('Sem erros', !er.length, er.join(' | '));
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

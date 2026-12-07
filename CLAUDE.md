@@ -1066,3 +1066,20 @@ Discutido com o exemplo AC0005 (AC3): carteira DC 17.651 ≈ 2,4 dias de venda (
   "sem agenda 9.115" (+ aviso acima do Perfil); title com a conta inteira. `Painel.anl.item(c)` para testes.
 - Teste: `testes/teste-anlagend.js` (9) com o exemplo da usuária. `teste-estsemana` ajustado ao novo nome. Falhas antigas iguais à v398:
   estsemana (Excel), pedidos1811, pedidos2610, ritdados.
+
+## 07/12/2026 · v400 · "Agendado × pronto" vira aba própria + layout da coluna Pedidos e da janela do item (`js/97-agendado-pronto.js`, `js/03-analise.js`)
+Pedido: "esse módulo pode melhorar o visual, incluir filtros e possibilidade de entrar no item e ver detalhes, ser uma aba própria… e precisa melhorar o
+layout de fora e dentro do item".
+- Aba `anlagp` "Agendado × pronto" no grupo Produzir (entre "O que precisa produzir" e "Previsão"; `agpReg`). Topo: título, "Sai hoje / Sai amanhã /
+  Falta produzir até amanhã" e 4 cartões (Sem ordem · Ordem depois da carga · Chega a tempo · Estoque cobre) que também filtram (`agp-st`).
+  Filtros: busca (código, produto, cliente, carga — filtra sem redesenhar, `agpFiltra`, o campo não perde o foco), Linha (chips das linhas dos itens),
+  Período (Hoje e amanhã = 1 dia útil | 5 dias úteis, `S.agp.hz`), Situação (Precisa agir = sem ordem + ordem depois | Todas).
+  Tabela: Item (código, produto, linha) · um dia por coluna (furo marcado; title com carga · cliente · qtd) · Estoque · Falta (quanto e até quando) ·
+  Ordens (total, quantas, próxima) · Situação · ›. A linha inteira abre o item (`data-act="anl-item"` → `anlModal`).
+- O "Agir hoje"/"Esta semana" (`eswGrupo`) continua com 5 dias úteis, não depende do filtro de período da aba.
+- Produzir: o bloco grande saiu; fica a faixa `agpFaixa` (contagens + "falta produzir até amanhã" + "Abrir ›").
+- Janela do item (`anlModal`, a mesma em Produzir e na aba): seção "Cargas × produção" (`agpSecItem`) antes do gráfico — situação, cartões por dia
+  (Sai · Ordens que terminam · Fica; o dia do furo diz "faltam N na hora da carga"), cargas agendadas (dia · carga · cliente · qtd) e ordens do item
+  (com "atrasada"/"na fila"). O indicador "Carteira vencida" virou "Pedidos" (total; agendado · sem agenda · ⚠ acima do Perfil).
+- Coluna Pedidos (fora): total + UMA linha azul "hoje N · amanhã N" (⚠ se acima do Perfil); o resto no title.
+- Testes: `teste-agpaba.js` (17, números parecidos com os da tela real do AC0005), `teste-agendpronto` reescrito para a aba (14), `teste-anlagend` (9).

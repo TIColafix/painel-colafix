@@ -90,9 +90,10 @@ function tpoAplica(){ const V=document.getElementById('view'); if(!V||document.b
     const sub=[...hd.querySelectorAll(':scope > div > .sub, :scope > div > p.sub, :scope > .sub')][0];
     if(sub&&!sub.children.length){ const tx=(sub.textContent||'').trim(); if(tx.length>=25&&!/\d/.test(tx)){ sub.classList.add('tp-x'); const b=document.createElement('button'); b.type='button'; b.className='tp-i'; b.textContent='i'; b.title=tx; b.setAttribute('aria-label','Ajuda: '+tx); b.dataset.tpTip=tx; h1.appendChild(b); } }
   }); }
-document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('.tp-i'); document.querySelectorAll('.tp-pop').forEach(p=>{ if(!b||p.dataset.de!==b.dataset.tpTip) p.remove(); }); if(!b) return;
-  ev.preventDefault(); ev.stopPropagation(); if(document.querySelector('.tp-pop')) { document.querySelector('.tp-pop').remove(); return; }
-  const p=document.createElement('div'); p.className='tp-pop'; p.setAttribute('role','tooltip'); p.dataset.de=b.dataset.tpTip; p.textContent=b.dataset.tpTip; document.body.appendChild(p);
+/* 07/12/2026: a dica usa a classe .tp-tip (era .tp-pop, o mesmo nome da caixa da busca/avisos do topo, que era apagada a cada clique) */
+document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('.tp-i'); document.querySelectorAll('.tp-tip').forEach(p=>{ if(!b||p.dataset.de!==b.dataset.tpTip) p.remove(); }); if(!b) return;
+  ev.preventDefault(); ev.stopPropagation(); if(document.querySelector('.tp-tip')) { document.querySelector('.tp-tip').remove(); return; }
+  const p=document.createElement('div'); p.className='tp-tip'; p.setAttribute('role','tooltip'); p.dataset.de=b.dataset.tpTip; p.textContent=b.dataset.tpTip; document.body.appendChild(p);
   const r=b.getBoundingClientRect(); p.style.left=Math.max(8,Math.min(innerWidth-p.offsetWidth-8,r.left-10))+'px'; p.style.top=(r.bottom+8+scrollY)+'px'; },true);
 (function(){ const V=document.getElementById('view'); if(!V) return; let ag=0; new MutationObserver(()=>{ if(ag) return; ag=1; requestAnimationFrame(()=>{ ag=0; try{ tpoAplica(); }catch(e){} }); }).observe(V,{childList:true,subtree:true}); tpoAplica(); })();
 document.head.insertAdjacentHTML('beforeend',`<style id="tp-css">
@@ -108,5 +109,5 @@ body:not(.tv) #view .head.tp-on :is(select.txt,input.txt,.btn,button.ag-bt,.ag-f
 body:not(.tv) #view .head.tp-on :is(.btn,button.ag-bt,.ag-fdb){display:inline-flex;align-items:center;white-space:nowrap}
 .tp-i{font:inherit;font-size:12px!important;font-weight:800;font-style:italic;font-family:Georgia,serif;width:20px;height:20px;border-radius:50%;border:1.5px solid var(--muted);background:none;color:var(--muted);cursor:pointer;display:inline-flex;align-items:center;justify-content:center;padding:0;line-height:1;flex:none}
 .tp-i:hover,.tp-i:focus-visible{border-color:var(--teal-strong,#1f5f99);color:var(--teal-strong,#1f5f99);outline:none}
-.tp-pop{position:absolute;z-index:9999;max-width:min(420px,92vw);background:#16323f;color:#fff;font-size:13.5px;line-height:1.4;padding:9px 12px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
+.tp-tip{position:absolute;z-index:9999;max-width:min(420px,92vw);background:#16323f;color:#fff;font-size:13.5px;line-height:1.4;padding:9px 12px;border-radius:10px;box-shadow:0 8px 24px rgba(0,0,0,.2)}
 </style>`);

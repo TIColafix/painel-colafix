@@ -594,9 +594,11 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
 
   /* ---------- módulos e cargo ---------- */
   P.cvBar=appBar; /* a tela Caminhões (modulos/bordo.js, 27/11) usa a mesma barra no celular da portaria */
+  /* 07/12/2026 · volta da v365: vendedor com login de motorista pede agendamento pelo painel (mesmo formulário do link do representante, em modo login) */
+  function vMotAg(){ return `<section class="card" style="padding:0;overflow:hidden"><iframe class="mot-repag" src="rep.html?login=1" title="Pedir agendamento" style="display:block;width:100%;height:calc(100vh - 150px);min-height:560px;border:0;background:#fff"></iframe></section>`; }
   P.registrarModulo({ id:'portaria', nome:'Portaria · carros', ic:'portaria', telas:{ portaria:{nome:'Portaria',mob:'Portaria',render:vPortaria}, bdport:{nome:'Carregamento da expedição',mob:'Expedição',render:()=>P.bordoPort?P.bordoPort():'<section class="card"><div class="empty">Carregando…</div></section>'}, bdmot:{nome:'TV dos motoristas',mob:'TV',menu:false,render:()=>P.bordoMot?P.bordoMot():'<section class="card"><div class="empty">Carregando…</div></section>'} }, iniciar:carregar });
   P.registrarModulo({ id:'carros', nome:'Carros', ic:'carro', telas:{ carviag:{nome:'Viagens',render:vViagens}, carcad:{nome:'Carros e motoristas',render:vCad} }, iniciar:carregar });
-  P.registrarModulo({ id:'motorista', nome:'Motorista · carros', ic:'carro', telas:{ motorista:{nome:'Minhas viagens',mob:'Viagens',render:vMotorista} }, iniciar:carregarMot });
+  P.registrarModulo({ id:'motorista', nome:'Motorista · carros', ic:'carro', telas:{ motorista:{nome:'Minhas viagens',mob:'Viagens',render:vMotorista}, motag:{nome:'Pedir agendamento',mob:'Agendar',render:vMotAg} }, iniciar:carregarMot });
   P.registrarPerfil('motorista',{ nome:'Motorista (carros)', mods:['motorista'], pos:6, desc:'Para o celular do vendedor/motorista: escaneia o QR do carro e pede a saída (km, foto do painel, estado do carro e termo), devolve o carro na volta (km, foto do painel, abastecimento, avaria, limpeza) e vê o histórico. A portaria só libera e recebe.' });
   P.registrarPerfil('portaria',{ nome:'Portaria (carros e caminhões)', mods:['portaria'], pos:5, desc:'Só as telas da portaria: escaneia o QR do carro e registra a saída e a volta com o motorista e o km; registra a chegada dos caminhões no diário de bordo (pedidos e representante). Não vê nada da fábrica.' });
   /* porteiro entra direto na portaria; ?carro= abre o carro */

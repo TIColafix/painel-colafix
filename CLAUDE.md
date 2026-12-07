@@ -932,3 +932,14 @@ Teste: `testes/teste-agdup.js` (6).
 - `focLivres`: carga com QUALQUER pedido já num agendamento aberto não aparece em "Do Focco, sem agendamento" (um pedido = um agendamento, v387).
 - `bordo.js` `focAtuais(peds)` (mesma regra, por empresa) usado em `focObj`, `cargaDaEnt0` e `cargaDoSol` (solicitação mostra a carga atual do Focco, não a de agendamento antigo).
 - `teste-cargatroca.js`: carga antiga continua no Focco com os mesmos pedidos.
+
+## 07/12/2026 · v391 · Revisão do repositório: 3 consertos
+- **"Pedir agendamento" do vendedor voltou** (tinha sumido do código num upload; o resto da v365 — rep.html em modo login, `bordorepuid`, regras — estava inteiro):
+  `modulos/carros.js`, módulo `motorista` ganhou a tela `motag` "Pedir agendamento" (`vMotAg`, iframe `.mot-repag` com `rep.html?login=1`).
+  `rerenderSeguro` (js/01) não redesenha com o foco dentro de um IFRAME da tela (o vendedor digitando no formulário não perde o que escreveu).
+- **Busca do topo, sino de avisos e ações rápidas voltaram**: a dica "i" do `js/89-menu-lateral.js` usava a classe `.tp-pop`, o mesmo nome da caixa do topo (`#tp-pop`),
+  e o clique em qualquer lugar apagava todas as `.tp-pop` (a caixa do topo sumia do documento). A dica agora é `.tp-tip`. **Nunca reusar `tp-pop`.**
+- `testes/teste-agdup.js` atualizado para a v390 (carga do Focco com pedido já agendado não aparece para agendar; a pergunta "mesmo pedido duas vezes" é testada
+  marcando o dia num agendamento que esperava data). Testes: `teste-repmot` (9), `teste-agdup` (7), `teste-ajustes0212` (6), carros, robo, topotema, menuareas, meumenu.
+- Testes desatualizados que já falhavam antes (não mexidos): `teste-menulateral` (title dos itens), `teste-tablet`, `teste-posto`, `teste-gestor`, `teste-rh` (menus da v369);
+  `teste-agendamentos` precisa de `pdfjs-dist@3.11.174` em `testes/node_modules`.

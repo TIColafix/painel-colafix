@@ -959,3 +959,13 @@ Pedido: "agora que temos o módulo do faturamento que traz agendamento e saldo, 
 - Estoque do robô (`P.estCod` novo no bordo.js, soma das empresas) aparece só como "Focco agora N" com a hora da leitura: NÃO entra na conta (o robô só traz itens que estão em carga).
 - Limites conhecidos: estoque é o total das duas empresas (não separa Colafix/Fixcol); carteira não agendada não entra; unidade do agendamento é tomada como a mesma da base.
 - Teste: `testes/teste-agendpronto.js` (14). `teste-estsemana` continua com a falha antiga do Excel.
+
+## 07/12/2026 · v393 · Diário de bordo: Agenda acompanha o agendamento + janela da carga não fecha sozinha (`modulos/bordo.js`)
+- "o nº 11 tem carga agendada para amanhã e mesmo assim aparece sem agenda": a Agenda do caminhão (`agEf`) usava o que foi gravado NA CHEGADA (`agKind`/`agIds`).
+  Caminhão que chegou "sem agenda" agora procura o agendamento de agora em `agsVivosEnt(e)`: agendamentos ligados (`agIds`), pelos pedidos (`agsLocal`) e pelo nº da carga
+  (`e.carga` e a carga de `cargaDaEnt0`, comparando sem zeros à esquerda); se o Focco sabe a carga atual dos pedidos (`focAtuais`), só valem agendamentos dessa carga (ou sem carga).
+  A agenda gravada na chegada que NÃO é "sem" continua como foi (ex.: "Atrasado · era 03/12"). Vale para a tela, a TV, o celular e o Excel (todos usam `agEf`).
+- "tirar o fecha sozinha em 1 min da carga": a janela dos itens da carga na TV (`B.tv.itens`) só fecha no X. Enquanto aberta a TV não troca de aba (já era assim).
+  A janela de clientes (`B.tv.cli`) continua fechando em 1 min.
+- Teste: `testes/teste-agvivo.js` (9). Passaram também bordo (56), tvcgitens, tvcliente, tvagend2, cargatroca, cargaemp, totdia, totpatio, agitens, cargamudou, solitens,
+  solcarga, repmot e os 25 testes que citam agKind/"Sem agenda".

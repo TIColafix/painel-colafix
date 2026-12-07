@@ -146,7 +146,18 @@
       ||L.find(s=>s.lib&&s.lib.dia===e.dia&&s.cli&&e.cli&&norm(s.cli).trim()===norm(e.cli).trim())||null; };
   const kDe=(dAg,dia)=>dAg===dia?'agendado':dAg>dia?'antecipado':'atrasado';
   const agEf=e=>{ const k=e.agKind||'sem'; if(k!=='sem'&&!e.solEm) return {k,d:e.agData}; const s=solDaEnt(e); if(s&&s.st==='liberado'&&s.lib&&s.lib.dia) return {k:kDe(s.lib.dia,e.dia),d:s.lib.dia,sol:s}; if(k!=='sem'&&!e.agAuto&&!e.solEm) return {k,d:e.agData};
-    const xs=(e.agIds||[]).map(id=>B.ag.find(a=>a._id===id)).filter(a=>a&&a.status==='agendado'&&a.data); if(xs.length){ const d=xs.map(a=>a.data).sort()[0]; return {k:kDe(d,e.dia),d}; } return {k:'sem'}; };
+    const xs=agsVivosEnt(e).filter(a=>a.status==='agendado'&&a.data); if(xs.length){ const d=xs.map(a=>a.data).sort()[0]; return {k:kDe(d,e.dia),d,vivo:true}; } return {k:'sem'}; };
+  /* 07/12/2026 ("o nº 11 tem carga agendada para amanhã e mesmo assim aparece sem agenda"): a Agenda ficava com o que valia NA CHEGADA.
+     Caminhão que chegou sem agenda e depois teve a carga agendada passa a mostrar o agendamento de agora: pelos agendamentos ligados,
+     pelos pedidos do caminhão e pelo nº da carga (o mesmo que aparece na coluna Carga). Só para quem chegou "sem agenda": a agenda da
+     chegada (ex.: "Atrasado · era 03/12") continua como foi gravada. */
+  function agsVivosEnt(e){ if(!e||e.tipo==='desc') return []; const m=new Map(), zN=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,'');
+    (e.agIds||[]).map(id=>(B.ag||[]).find(a=>a._id===id)).filter(Boolean).forEach(a=>m.set(a._id,a));
+    try{ agsLocal(e.peds||[]).forEach(a=>m.set(a._id,a)); }catch(er){}
+    let cs=[e.carga]; try{ const cg=cargaDaEnt0(e); if(cg&&cg.num) cs.push(cg.num); }catch(er){}
+    cs=[...new Set(cs.map(zN).filter(Boolean))]; if(cs.length) (B.ag||[]).forEach(a=>{ if(a.carga&&cs.includes(zN(a.carga))&&a.status!=='cancelado'&&a.status!=='devolvido') m.set(a._id,a); });
+    let xs=[...m.values()]; try{ const fset=new Set(focAtuais(e.peds||[]).map(o=>zN(o.num))); if(fset.size) xs=xs.filter(a=>!a.carga||fset.has(zN(a.carga))); }catch(er){} /* pedido que mudou de carga no Focco: vale a carga de agora */
+    return xs; }
   const solEmDe=e=>{ const s=solDaEnt(e); return (s&&(s.recebido||(s.hist&&s.hist[0]&&s.hist[0].em)))||(e.agAuto?'':e.solEm)||''; };
   const agEmDe=e=>{ if(e.agEm) return e.agEm; const xs=(e.agIds||[]).map(id=>B.ag.find(a=>a._id===id)).filter(Boolean); const v=xs.map(agFeito).filter(Boolean).sort().pop(); if(v) return v; const s=solDaEnt(e); return (s&&s.lib&&s.lib.em)||''; };
   const agTxt=e=>e.tipo==='desc'?'Descarga':e.agKind==='agendado'?'Agendado':e.agKind==='antecipado'?'Agendado para '+br(e.agData)+' (veio antes)':e.agKind==='atrasado'?'Atrasado · era '+br(e.agData):'Sem agenda';
@@ -1505,7 +1516,7 @@
     if(a==='bd-rcsv'){ const R=B.rel.d; if(!R) return; baixar('diario-de-bordo-'+B.rel.mes+'.csv',[['Dia','Ordem','Motorista','Cliente','Representante','Pedidos','Placa','Veículo','Chegada','Agenda','Tipo','Mix','Faturado','Carregado','Finalizado','No pátio (min)','Desistente','Motivo','Observação','Motivo da demora','Obs. da demora']].concat(ordena(R.ent).sort((a,b)=>String(a.dia).localeCompare(String(b.dia))).map(e=>[br(e.dia),e.ord,e.mot,e.cli,e.repNome,(e.peds||[]).join(' ')+(e.fora?' ('+e.fora+')':''),e.placa,veicN(e.veic),hm(e.cheg),agTxt(e),tipoN(e)].concat(ETAPAS.map(([k])=>hm((e.et||{})[k]))).concat([patioMin(e),e.des?hm(e.des.em):'',e.des?e.des.motivo:'',e.obs||'',(e.dem||{}).motivo||'',(e.dem||{}).obs||''])))); return; } });
   /* TV: troca de aba sozinha (tocar numa aba segura ela por 2 min) */
   setInterval(()=>{ if(MTV()) return; if(S.view!=='bordotv'){ if(document.body.classList.contains('bd-tvon')) document.body.classList.remove('bd-tvon'); B.tv.cheia=false; return; }
-    const ag=Date.now(); if(B.tv.itens&&ag-B.tv.itens.em>60000){ B.tv.itens=null; P.render(); } if(B.tv.cli&&ag-B.tv.cli.em>60000){ B.tv.cli=null; P.render(); } if(B.tv.qOn&&ag-(B.tv.qEm||0)>180000){ B.tv.qOn=false; B.tv.q=''; P.render(); } if(B.ib&&ag-B.ib.em>180000){ B.ib=null; P.render(); } if(B.tot&&ag-B.tot.em>180000){ B.tot=null; P.render(); } if(tvMob()||B.ib||B.tot||B.tv.itens||B.tv.cli||B.tv.qOn||(B.ov&&(B.ov.dem||B.ov.f))||B.tv.cong||ag-B.tv.fixo<120000) return; if(ag-B.tv.troca>=segTV()*1000){ B.tv.aba=B.tv.aba==='diario'?'agend':'diario'; B.tv.troca=ag; P.render(); } },1000);
+    const ag=Date.now(); /* 07/12/2026 ("tirar o fecha sozinha em 1 min da carga, tem momentos que precisa deixar aberto"): a janela dos itens da carga só fecha no X; enquanto aberta, a TV não troca de aba */ if(B.tv.cli&&ag-B.tv.cli.em>60000){ B.tv.cli=null; P.render(); } if(B.tv.qOn&&ag-(B.tv.qEm||0)>180000){ B.tv.qOn=false; B.tv.q=''; P.render(); } if(B.ib&&ag-B.ib.em>180000){ B.ib=null; P.render(); } if(B.tot&&ag-B.tot.em>180000){ B.tot=null; P.render(); } if(tvMob()||B.ib||B.tot||B.tv.itens||B.tv.cli||B.tv.qOn||(B.ov&&(B.ov.dem||B.ov.f))||B.tv.cong||ag-B.tv.fixo<120000) return; if(ag-B.tv.troca>=segTV()*1000){ B.tv.aba=B.tv.aba==='diario'?'agend':'diario'; B.tv.troca=ag; P.render(); } },1000);
   /* 27/11/2026: o navegador só deixa ocupar a tela toda depois de um clique: na TV sozinha, o primeiro clique em qualquer lugar já põe em tela cheia */
   document.addEventListener('click',ev=>{ try{ if((S.view!=='bordotv'&&!MTV())||document.fullscreenElement||!document.body.classList.contains('bd-tvon')) return; if(ev.target.closest&&ev.target.closest('[data-act]')) return;
     document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().then(()=>P.render()).catch(()=>{}); }catch(e){} },true);

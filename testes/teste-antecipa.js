@@ -56,7 +56,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  /* Indicadores */
  await p.evaluate(()=>__T.go('agendamentos')); await H.dorme(1500); await p.click('[data-act="ag-aba"][data-v="indic"]'); await H.dorme(1500);
  const ind=await p.evaluate(()=>document.querySelector('.ag-ind').innerText.replace(/\s+/g,' '));
- ok('Indicadores: "Antecipados 4" (cargas), 5 pedidos, e Reagendamentos 0', /Antecipados 4 5 pedidos/.test(ind)&&/Reagendamentos 0/.test(ind), ind.slice(0,400));
+ ok('Indicadores: "Antecipados 4" (cargas), 5 pedidos, e Reagendados 0', /Antecipados 4 5 pedidos/.test(ind)&&/Reagendados 0/.test(ind), ind.slice(0,400));
  ok('Indicadores: lista "Antecipados no mês" com a carga e o "era"', /Antecipados no mês/.test(ind)&&/carga 712202614/.test(ind)&&new RegExp('era '+br(D1)).test(ind), ind.slice(ind.indexOf('Antecipados no mês'),ind.indexOf('Antecipados no mês')+300));
  ok('Sem erros', !er.length, er.join(' | '));
  await p.screenshot({path:__dirname+'/antecipa.png'});

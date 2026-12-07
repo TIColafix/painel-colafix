@@ -1023,3 +1023,13 @@ Pedido: "o que fazer quando vamos antecipar alguém que seria amanhã?" → "eu 
   ligado ao caminhão (`agsVivosEnt`) tem `antDe`, devolve `ant:{de,…}`. Diário (escritório) "⏩ Antecipado para hoje · era ter 08/12"; TV Diário
   "⏩ Antecipado / p/ hoje · era 08/12"; celular "⏩ Antecipado p/ hoje · era 08/12" (classe `ant`, azul). Na TV Agendados já havia o selo na linha;
   as cargas antecipadas que já saíram ficam entre os "finalizados escondidos" e contam em "Antecipados hoje". `teste-antecipa` passou a 17.
+
+## 07/12/2026 · v397 · Métrica dos reagendados (`modulos/agendamentos.js`, `modulos/bordo.js`)
+- "tem que existir uma métrica para os reagendados também": nos Indicadores o cartão "Reagendamentos" (contava mudanças POR PEDIDO e misturava antecipações)
+  virou "Reagendados" = CARGAS que mudaram de dia no mês (1 por nº de carga), com "N mudanças de data · em média X dia(s) depois", + lista "Reagendados no mês"
+  (dia da mudança · carga · cliente · motivo · quem fez · de → para). "Motivos" conta 1 por carga.
+- Toda mudança de data guarda `por` no `reag[]`. Mudar para um dia ANTES (Reagendar, Abrir/mudar dia, calendário, "Mudar dia" da solicitação) é
+  antecipação: `ant:true` + `antecip[]` e histórico "Antecipado de …" — entra em Antecipados, não em Reagendados.
+- Selo "↻ Reagendado · era qui 03/12" (`reagSelo`/`reagUlt`: último reag não antecipação que trouxe a data atual) no quadro e na linha da TV Agendados
+  (laranja); "Reagendados hoje N" no topo da TV (cargas com mudança de dia feita hoje, só aparece se > 0).
+- Teste: `testes/teste-reagenda.js` (9). `teste-antecipa` e `teste-agendamentos` ajustados para o novo nome do cartão.

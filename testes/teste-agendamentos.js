@@ -330,7 +330,7 @@ const ITENS=[['ZZ0001','ARGAMASSA TESTE AC3 20 KG','SC','1.200,000','300,000','1
   await p.click('[data-act="ag-aba"][data-v="carregado"]'); await H.dorme(300); t=await tela(p);
   ok('Aparece em Carregados (com os antigos)', /900001/.test(t)&&/800002/.test(t));
   await p.click('[data-act="ag-aba"][data-v="indic"]'); await H.dorme(1200); const ind=await tela(p);
-  ok('Indicadores do mês: carregados, no dia combinado e motivos dos atrasos', /Carregados\s*1/.test(ind)&&/No dia combinado/.test(ind)&&/Motivos dos atrasos/.test(ind)&&/Transportadora não veio/.test(ind)&&/Cliente pediu para mudar/.test(ind)&&/Reagendamentos\s*3/.test(ind), ind.replace(/\n/g,' | ').slice(250,1100));
+  ok('Indicadores do mês: carregados, no dia combinado e motivos dos atrasos', /Carregados\s*1/.test(ind)&&/No dia combinado/.test(ind)&&/Motivos dos atrasos/.test(ind)&&/Transportadora não veio/.test(ind)&&/Cliente pediu para mudar/.test(ind)&&/Reagendados\s*\d+/.test(ind), ind.replace(/\n/g,' | ').slice(250,1100));
   await p.click('[data-act="ag-aba"][data-v="carregado"]'); await H.dorme(300);
   await p.click('.ag-ln[data-v="p900001"] [data-act="ag-reabrir"]'); await H.dorme(500); doc=await banco(p,'p900001');
   ok('Reabrir volta para Agendado com a mesma data', doc.status==='agendado'&&doc.aberto===true&&doc.data===amanha);

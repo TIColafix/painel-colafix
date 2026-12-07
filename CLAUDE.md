@@ -1083,3 +1083,12 @@ layout de fora e dentro do item".
   (com "atrasada"/"na fila"). O indicador "Carteira vencida" virou "Pedidos" (total; agendado · sem agenda · ⚠ acima do Perfil).
 - Coluna Pedidos (fora): total + UMA linha azul "hoje N · amanhã N" (⚠ se acima do Perfil); o resto no title.
 - Testes: `teste-agpaba.js` (17, números parecidos com os da tela real do AC0005), `teste-agendpronto` reescrito para a aba (14), `teste-anlagend` (9).
+
+## 07/12/2026 · v401 · Programação: marcar a ordem com cor (`js/98-marca-ordem.js`, prefixo `mko`)
+Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra mim poder diferenciar as ordens que eu tenho que verificar" + "botão pequeno e discreto".
+- Na barra da ordem (`ordRow` envolvida, antes do botão da data): um pontinho de 18 px (`.mko-t`, contorno cinza; marcado = a cor). Clicar abre ao lado
+  vermelho · amarelo · "×" sem cor (`S.mko.ab`); escolher fecha; clicar fora fecha. Só para quem edita a Produção (`dbPode().prod`).
+- Grava na ordem `marca:{cor:'verm'|'amar',em,por(uid)}` (todos veem; tirar = `marca:null`) via `ordUpd` + histórico ("Marcada de vermelho" / "Cor tirada").
+- A linha (`.orow.mko-verm` / `.mko-amar`) fica com fundo pastel e barra à esquerda. Na Programação aparece "Marcadas N" (`S.mko.so`) que mostra só as marcadas.
+- Teste: `testes/teste-mko.js` (11). Falhas antigas iguais à v400: teste-organizacao, teste-menulateral, teste-pedidos1811, teste-pedidos2610.
+- (v401) "e verde": terceira cor `verd` (verde pastel, barra #6FBF8E). Filtro "Marcadas" conta as três. `teste-mko` passou a 12.

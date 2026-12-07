@@ -945,6 +945,8 @@
   const estPill=r=>!r||!r.conhecidos?'':r.transf?`<span class="bd-pi warn" title="${esc('Falta na empresa da carga, mas tem na '+r.falta[0].ou+': '+estTxt(r))}">Transferir da ${esc(r.falta[0].ou)}: ${esc(r.falta.slice(0,3).map(o=>o.c).join(', '))}${r.falta.length>3?' +'+(r.falta.length-3):''}</span>`:r.falta.length?`<span class="bd-pi crit" title="${esc('Sem estoque no Focco (almox. expedição): '+estTxt(r))}">Sem estoque: ${esc(r.falta.slice(0,3).map(o=>o.c).join(', '))}${r.falta.length>3?' +'+(r.falta.length-3):''}</span>`:`<span class="bd-pi ok" title="Estoque no Focco (almox. expedição) cobre todos os itens">✓ Estoque ok</span>`;
   P.estFalta=(its,emp)=>{ try{ return estMapa()?estFalta(its,emp):null; }catch(e){ return null; } };
   P.estTxt=r=>estTxt(r); P.estLido=()=>(B.ger&&B.ger.lido)||'';
+  /* 07/12: estoque do Focco de um código, somando as empresas (Análise PCP › Agendado × pronto, só informação) */
+  P.estCod=c=>{ try{ const m=estMapa(); if(!m) return null; let t=null; Object.values(m).forEach(x=>{ const v=x[String(c||'').toUpperCase()]; if(v!=null) t=(t||0)+v; }); return t; }catch(e){ return null; } };
   /* 04/12 tarde ("se já foi faturado não precisa mais contar estoque"): o faturamento já baixou o estoque no Focco; item de carga faturada
      (Focco "Faturada total") ou de caminhão com Faturado no diário leva fatd:true e fica fora de toda conta de estoque/transferência */
   const fatTot=c=>!!c&&/fatur/i.test(c.fat||'')&&!/n[ãa]o|parcial|pendente/i.test(c.fat||'');

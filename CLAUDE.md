@@ -943,3 +943,19 @@ Teste: `testes/teste-agdup.js` (6).
   marcando o dia num agendamento que esperava data). Testes: `teste-repmot` (9), `teste-agdup` (7), `teste-ajustes0212` (6), carros, robo, topotema, menuareas, meumenu.
 - Testes desatualizados que já falhavam antes (não mexidos): `teste-menulateral` (title dos itens), `teste-tablet`, `teste-posto`, `teste-gestor`, `teste-rh` (menus da v369);
   `teste-agendamentos` precisa de `pdfjs-dist@3.11.174` em `testes/node_modules`.
+
+## 07/12/2026 · v392 · Análise PCP › Produzir · "Agendado × pronto" (`js/97-agendado-pronto.js`, prefixo `agp`)
+Pedido: "agora que temos o módulo do faturamento que traz agendamento e saldo, o que podemos incluir na análise PCP?" (escolhido o item 1 de 3; os outros: indicador
+"cargas que ficaram por falta de produto" na aba Mês e estoque robô × base × contagem no Estoque × Focco).
+- Bloco logo abaixo dos filtros de Produzir (`eswFiltros` envolvida), com os mesmos filtros (linha, busca, família, embalagem, tipo; não a Situação).
+- Demanda = agendamentos abertos `status:'agendado'` com dia de hoje até 5 dias úteis (`agpDias`; sábado/feriado conta no dia útil seguinte; dia já passado entra em Hoje),
+  só o PENDENTE do Focco (`i.pend`). Esperando data não entra. Lê `window.__agend.abertos` (o módulo Agendamentos já escuta): nenhuma leitura nova; sem acesso, o bloco não aparece.
+- Oferta = estoque da BASE (`r.tot`, o mesmo saldo da Análise) + ordens do item com linha e dia (`r.x.ordens`, falta = total − entregue). Ordem atrasada conta como se terminasse
+  hoje; ordem de vários dias usa `ate`. Pronta para o dia D = termina ANTES de D. Ordem sem linha/dia = "na fila, sem dia" (não conta).
+- Situação: `ok` estoque cobre · `ordem` chega a tempo · `tarde` ordem termina no dia da carga ou depois · `sem` não há ordem que cubra ("Faltam N para <dia>").
+  O dia do primeiro furo fica marcado na faixa; ao passar o mouse, carga · cliente · quantidade. "Programar" (`anl-sug`) no sem ordem; "Ver item" (`anl-item`) nos outros.
+  Os que o estoque cobre ficam escondidos ("Mostrar também…", `S.agp.ok`); 10 primeiros (`S.agp.todos`); código agendado fora da base é contado no pé.
+- `eswGrupo` envolvida: `sem`/`tarde` com furo em até 2 dias úteis → "Agir hoje"; mais longe → "Esta semana" (só sobe o grupo).
+- Estoque do robô (`P.estCod` novo no bordo.js, soma das empresas) aparece só como "Focco agora N" com a hora da leitura: NÃO entra na conta (o robô só traz itens que estão em carga).
+- Limites conhecidos: estoque é o total das duas empresas (não separa Colafix/Fixcol); carteira não agendada não entra; unidade do agendamento é tomada como a mesma da base.
+- Teste: `testes/teste-agendpronto.js` (14). `teste-estsemana` continua com a falha antiga do Excel.

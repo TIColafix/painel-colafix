@@ -999,3 +999,27 @@ Pedido: "agora que temos o módulo do faturamento que traz agendamento e saldo, 
   tocar a tabela de trás), a caixa fica `position:fixed` presa pelo canto de cima (`B.tvPos[aria-label]={l,t}`, reaplicada em `tvCabe`→`tvPosAplica` depois de cada
   render). A barra do título nunca sai da tela. Dois cliques no título voltam para o meio. Fechou a janela, a posição é esquecida.
   Rodapé da janela da carga trocado: não diz mais "fecha sozinha em 1 minuto" (não fecha desde a v393). Teste: `testes/teste-tvarrasta.js` (9).
+
+## 07/12/2026 · v396 · "Antecipar para hoje" + métrica Antecipados (`modulos/bordo.js`, `modulos/agendamentos.js`)
+Pedido: "o que fazer quando vamos antecipar alguém que seria amanhã?" → "eu gostaria de uma métrica, um botão no agendamento com antecipado para hoje".
+- Quadro dos Agendamentos (agsol), coluna Carga confirmada: botão "⏩ Antecipar para hoje" no cartão "Agendamento" (`bd-agant`) e no da solicitação liberada
+  (`bd-s-ant`), só quando o dia é depois de hoje. `anteciparHoje(ids,sol)` pede confirmação e leva a CARGA INTEIRA (todos os agendamentos abertos com o
+  mesmo nº) para hoje: `data:hoje`, `antecip[{de,em,por}]`, `reag[]` com `ant:true` e histórico "Antecipado para hoje (era dd/mm)". Na solicitação, `lib.dia`
+  vai para hoje e o representante é avisado (ntfy) "Agendamento antecipado".
+- Selo "⏩ Antecipado · era ter 08/12" (`antSelo`/`antDe`: só enquanto a data atual é anterior à de antes) no cartão e na linha da TV Agendados (`.bd-antb`);
+  na lista dos Agendamentos o `reagTxt` vira "antecipado · era 08/12".
+- Métricas: TV Agendados "Antecipados hoje N" (cargas, só aparece se > 0); Indicadores ganham o cartão "Antecipados" (cargas no mês, pedidos e média de
+  dias antecipados) e a lista "Antecipados no mês". Entradas `ant:true` NÃO contam em Reagendamentos nem nos motivos.
+- Caminhão que chegou "veio antes" (`agKind:'antecipado'`) e teve a carga antecipada para o dia dele (`antecipouEnt`): Agenda "✓ Agendado p/ hoje" e sem
+  o "fica para amanhã" automático (`autoPern`), o relógio conta desde a chegada.
+- Teste: `testes/teste-antecipa.js` (12). Passaram agquadro, agvivo, bordo, tvagend2, solfluxo, repmot, solcarga, cargatroca, tvemp, ibag, totdia.
+- (mesma v396) "lembrando que tudo tem que se conectar: uma de amanhã já carregou": CARREGOU ANTES DO DIA = ANTECIPADO, sozinho (`antCarregou`, nos dois
+  módulos): ao virar "carregado" (Finalizado no diário, "Carregou" e mudança de situação nos Agendamentos) com `data` depois de hoje, a data vai para hoje,
+  com `antecip[{auto:true}]` + `reag[ant:true]` e "· antecipado (era dd/mm)" no histórico. As que já carregaram assim antes desta versão são acertadas uma
+  vez por `antVigia` (agendamentos fechados de hoje a 2 dias, `B.agD`): data = dia em que carregou, histórico "(automático)".
+  O Finalizado do diário fecha também o agendamento ligado só pelo nº da carga (`agsVivosEnt`). "Antecipados hoje" na TV conta as carregadas.
+  `teste-antecipa` passou a 15.
+- (mesma v396) "e aparece no diário nas duas abas que foi antecipado?": `agEf` agora embrulha `agEf0` e, quando a agenda é "agendado" e algum agendamento
+  ligado ao caminhão (`agsVivosEnt`) tem `antDe`, devolve `ant:{de,…}`. Diário (escritório) "⏩ Antecipado para hoje · era ter 08/12"; TV Diário
+  "⏩ Antecipado / p/ hoje · era 08/12"; celular "⏩ Antecipado p/ hoje · era 08/12" (classe `ant`, azul). Na TV Agendados já havia o selo na linha;
+  as cargas antecipadas que já saíram ficam entre os "finalizados escondidos" e contam em "Antecipados hoje". `teste-antecipa` passou a 17.

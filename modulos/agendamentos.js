@@ -411,13 +411,16 @@
       if(A.jan) A.jan.fechar(); const r=soma([deId(id)||o]);
       P.toast(o.data&&st==='agendado'?'Agendado para '+br(o.data)+' ('+semana(o.data)+') · '+palTxt(r)+'.':'Salvo.'); if(A.aba!=='quadro'){ if(st==='agendado') A.aba='agendado'; else if(st==='aguardando') A.aba='aguardando'; } P.rerender(); }
     catch(e){ P.erro(e); } }
+  /* 07/12/2026 ("tudo tem que se conectar: uma de amanhã já carregou"): carregou antes do dia agendado = antecipado, sozinho.
+     A data vai para o dia em que carregou, com antecip[{auto:true}] e reag[ant:true] (métrica Antecipados; não conta como reagendamento). */
+  const antCarregou=(x,em)=>{ const h=hoje(); if(!(x&&x.data&&x.data>h)) return null; return {data:h,antecip:(x.antecip||[]).concat([{de:x.data,em,por:eu(),auto:true}]).slice(-10),reag:(x.reag||[]).concat([{de:x.data,para:h,motivo:'',em,ant:true}]).slice(-20)}; };
   async function mudaStatus(id,st,txt){ const x=deId(id); if(!x) return; const agora=new Date();
-    const o={status:st,aberto:st==='aguardando'||st==='agendado'}; if(!o.aberto) o.fechadoEm=agora.toISOString(); if(st==='carregado'){ o.carregadoEm=agora.toISOString(); o.carregadoDia=hoje(); }
-    try{ await grava(id,o,txt+(st==='carregado'?' às '+agora.toTimeString().slice(0,5):'')); if(A.jan) A.jan.fechar(); P.toast('Pedido '+x.pedido+': '+(STN[st]||st).toLowerCase()+'.'); P.rerender(); }catch(e){ P.erro(e); } }
+    const o={status:st,aberto:st==='aguardando'||st==='agendado'}; if(!o.aberto) o.fechadoEm=agora.toISOString(); const ac=st==='carregado'?antCarregou(x,agora.toISOString()):null; if(st==='carregado'){ o.carregadoEm=agora.toISOString(); o.carregadoDia=hoje(); Object.assign(o,ac||{}); }
+    try{ await grava(id,o,txt+(st==='carregado'?' às '+agora.toTimeString().slice(0,5):'')+(ac?' · antecipado (era '+br(x.data)+')':'')); if(A.jan) A.jan.fechar(); P.toast('Pedido '+x.pedido+': '+(STN[st]||st).toLowerCase()+'.'); P.rerender(); }catch(e){ P.erro(e); } }
   /* situação na expedição de um grupo (carga): separado / chegou / carregou, com a hora */
   async function etapa(ids,k){ const xs=ids.map(deId).filter(Boolean); if(!xs.length) return; const agora=new Date(), hhmm=agora.toTimeString().slice(0,5);
     if(k==='carregou'){ if(!confirm('Marcar '+(xs.length>1?'os '+xs.length+' pedidos desta carga':'o pedido '+xs[0].pedido)+' como carregado?')) return;
-      for(const x of xs) await grava(x._id,{status:'carregado',aberto:false,fechadoEm:agora.toISOString(),carregadoEm:agora.toISOString(),carregadoDia:hoje()},'Carregado às '+hhmm);
+      for(const x of xs){ const ac=antCarregou(x,agora.toISOString()); await grava(x._id,Object.assign({status:'carregado',aberto:false,fechadoEm:agora.toISOString(),carregadoEm:agora.toISOString(),carregadoDia:hoje()},ac||{}),'Carregado às '+hhmm+(ac?' · antecipado (era '+br(x.data)+')':'')); }
       P.toast((xs.length>1?xs.length+' pedidos carregados':'Pedido '+xs[0].pedido+' carregado')+' às '+hhmm+'.'); P.rerender(); return; }
     const liga=!xs.every(x=>x[k]); const nome=k==='sep'?'Separado':k==='fat'?'Faturado':'Caminhão chegou';
     for(const x of xs) await grava(x._id,{[k]:liga?agora.toISOString():null},liga?nome+' às '+hhmm:nome+' desmarcado');
@@ -454,6 +457,8 @@
         await grava(x._id,o,(x.data?(x.status==='agendado'?'Reagendado de ':'Data mudou de ')+br(x.data)+' para '+br(d):'Agendado para '+br(d))+' ('+como+')'+(motivo&&motivo!=='-'?' · Motivo: '+motivo:'')); }
       P.toast(xs.length+' pedido'+(xs.length>1?'s':'')+' reagendado'+(xs.length>1?'s':'')+' para '+br(d)+' ('+semana(d)+').'); A.cal=d; A.mes=d.slice(0,7); P.rerender(); };
     if(atr.length&&!(motivoDado&&motivoDado!=='-')) janMotivo('A data já passou: por que vai para '+brC(d)+'?',m=>vai(m)); else await vai(motivoDado||''); }
+  /* 07/12/2026 ("uma métrica, um botão no agendamento com antecipado para hoje"): o botão "Antecipar para hoje" fica no quadro (bordo.js,
+     anteciparHoje). Grava antecip[{de,em,por}] (métrica "Antecipados" dos Indicadores) e reag[] com ant:true, que NÃO conta como reagendamento. */
   /* janela Reagendar: nova data (atalhos dos dias úteis) + motivo (obrigatório se a data já passou) */
   function janReagendar(ids){ const u=U(); if(A.jan) A.jan.fechar(); const xs=ids.map(deId).filter(Boolean); if(!xs.length) return; const h=hoje(), atr=xs.some(x=>x.data&&x.data<h);
     A.ed={reag:ids}; const d0=xs[0].data||'';
@@ -462,7 +467,7 @@
         <div class="ag-atl" role="group" aria-label="Atalhos de data">${atalhos().filter(d=>d!==d0).map(d=>`<button type="button" class="ag-atb" data-act="ag-dt" data-v="${d}"><b>${esc(atl(d))}</b><small>${esc(brC(d))}</small></button>`).join('')}</div></div>
       <label class="pc-campo ag-mt"><span>Motivo${atr?' (a data já passou)':' (opcional)'}</span><select id="ag-motivo" class="txt"><option value="">${atr?'Escolha o motivo':'Sem motivo'}</option>${MOTIVOS.map(m=>`<option>${esc(m)}</option>`).join('')}</select></label>`;
     A.jan=u.janela({tit:'Reagendar',corpo,rodape:`<span style="flex:1"></span>${u.bt('Reagendar','ag-reagok')}`,aoFechar:()=>{ A.jan=null; A.ed=null; }}); A.jan.el.classList.add('ag-jan'); }
-  const reagTxt=x=>{ const r=x.reag||[]; if(!r.length) return ''; return 'reagendado'+(r.length>1?' '+r.length+'x':'')+' · era '+brC(r[0].de); };
+  const reagTxt=x=>{ const r=x.reag||[]; if(!r.length) return ''; const u=r[r.length-1]; if(u.ant) return 'antecipado · era '+brC(u.de); return 'reagendado'+(r.length>1?' '+r.length+'x':'')+' · era '+brC(r[0].de); };
   const reagTit=x=>(x.reag||[]).map(e=>brC(e.de)+' → '+brC(e.para)+(e.motivo?' ('+e.motivo+')':'')).join(' · ');
 
   /* ---------- tela: lista em colunas, um cartão por carga dentro do dia ---------- */
@@ -1069,17 +1074,20 @@
     const [Y,M]=I.mes.split('-').map(Number), nm=new Date(Y,M-1,1,12).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
     const xs=fE(I.xs||[]), dia=x=>x.carregadoDia||String(x.carregadoEm||'').slice(0,10), noPrazo=xs.filter(x=>!x.data||dia(x)<=x.data), atr=xs.filter(x=>x.data&&dia(x)>x.data);
     const dias=atr.map(x=>Math.round((new Date(dia(x)+'T12:00:00')-new Date(x.data+'T12:00:00'))/864e5)), r=soma(xs);
-    const mot={}, vistos=new Set(); let nReag=0; const mp=new Map(); fE(((A.mesDocs&&A.mesDocs[I.mes])||[]).concat(I.xs||[],todos())).forEach(x=>mp.set(x._id,x)); /* o que está na tela (mais novo) por último */
-    [...mp.values()].forEach(x=>{ (x.reag||[]).concat(x.atrasos||[]).forEach(a=>{ if(String(a.em||'').slice(0,7)!==I.mes) return; const k=x._id+a.em; if(vistos.has(k)) return; vistos.add(k); if((x.reag||[]).includes(a)) nReag++; if(a.motivo) mot[a.motivo]=(mot[a.motivo]||0)+1; }); });
+    const mot={}, vistos=new Set(); let nReag=0, nAnt=0; const ant=[]; const mp=new Map(); fE(((A.mesDocs&&A.mesDocs[I.mes])||[]).concat(I.xs||[],todos())).forEach(x=>mp.set(x._id,x)); /* o que está na tela (mais novo) por último */
+    [...mp.values()].forEach(x=>{ (x.reag||[]).concat(x.atrasos||[]).forEach(a=>{ if(String(a.em||'').slice(0,7)!==I.mes) return; const k=x._id+a.em; if(vistos.has(k)) return; vistos.add(k); if(a.ant) return; if((x.reag||[]).includes(a)) nReag++; if(a.motivo) mot[a.motivo]=(mot[a.motivo]||0)+1; });
+      (x.antecip||[]).forEach(a=>{ if(String(a.em||'').slice(0,7)!==I.mes) return; const k='ant'+x._id+a.em; if(vistos.has(k)) return; vistos.add(k); nAnt++; ant.push({x,a}); }); });
+    const antCg=new Set(ant.map(o=>o.x.carga?'c'+o.x.carga:'a'+o.x._id)).size, antDias=ant.length?ant.reduce((t,o)=>t+Math.max(0,Math.round((new Date(o.a.de+'T12:00:00')-new Date(String(o.a.em).slice(0,10)+'T12:00:00'))/864e5)),0)/ant.length:0;
     const grp=f=>{ const m={}; xs.forEach(x=>{ const k=f(x)||'—'; (m[k]=m[k]||[]).push(x); }); return Object.entries(m).map(([k,ys])=>({k,n:ys.length,r:soma(ys)})).sort((a,b)=>b.r.pal-a.r.pal||b.n-a.n); };
     const pdia={}; xs.forEach(x=>{ const d=dia(x); pdia[d]=(pdia[d]||0)+soma([x]).pal; }); const mxd=Math.max(1,...Object.values(pdia));
     const nd=new Date(Y,M,0).getDate(), barras=[...Array(nd)].map((_,k)=>{ const d=I.mes+'-'+String(k+1).padStart(2,'0'), v=pdia[d]||0; return `<span class="ag-ib" title="${esc(br(d))}: ${esc(fP(v))} paletes"><i style="height:${v?Math.max(4,Math.round(v/mxd*100)):0}%"></i><small>${k+1}</small></span>`; }).join('');
     const tab=(tit,ls)=>ls.length?`<div class="ag-it2"><h3 class="ag-h3">${esc(tit)}</h3><table class="ag-pit"><tbody>${ls.map(o=>`<tr><td>${esc(o.k)}</td><td class="dir">${o.n} pedido${o.n>1?'s':''}</td><td class="dir"><b>${esc(totDia(o.r))}</b></td></tr>`).join('')}</tbody></table></div>`:'';
     return `<div class="ag-ind"><div class="ag-ich"><button type="button" class="ag-mv" data-act="ag-imes" data-v="-1" aria-label="Mês anterior">‹</button><b>${esc(nm[0].toUpperCase()+nm.slice(1))}</b><button type="button" class="ag-mv" data-act="ag-imes" data-v="1" aria-label="Próximo mês">›</button></div>
       ${I.erro?`<p class="ag-f">Não foi possível ler o mês (${esc(I.erro)}).</p>`:''}
-      ${u.nums([{r:'Carregados',v:xs.length,s:totDia(r)},{r:'No dia combinado',v:xs.length?Math.round(noPrazo.length/xs.length*100)+'%':'—',tom:xs.length&&noPrazo.length/xs.length<0.9?'warn':'ok',s:noPrazo.length+' pedido'+(noPrazo.length===1?'':'s')},{r:'Atrasados',v:atr.length,tom:atr.length?'crit':'',s:atr.length?'em média '+fN(dias.reduce((a,b)=>a+b,0)/atr.length,1)+' dia(s)':''},{r:'Reagendamentos',v:nReag,tom:nReag?'warn':'',s:'mudanças de data no mês'}])}
+      ${u.nums([{r:'Carregados',v:xs.length,s:totDia(r)},{r:'No dia combinado',v:xs.length?Math.round(noPrazo.length/xs.length*100)+'%':'—',tom:xs.length&&noPrazo.length/xs.length<0.9?'warn':'ok',s:noPrazo.length+' pedido'+(noPrazo.length===1?'':'s')},{r:'Atrasados',v:atr.length,tom:atr.length?'crit':'',s:atr.length?'em média '+fN(dias.reduce((a,b)=>a+b,0)/atr.length,1)+' dia(s)':''},{r:'Reagendamentos',v:nReag,tom:nReag?'warn':'',s:'mudanças de data no mês'},{r:'Antecipados',v:antCg,tom:antCg?'ok':'',s:antCg?nAnt+' pedido'+(nAnt===1?'':'s')+' · em média '+fN(antDias,1)+' dia(s) antes':'cargas trazidas para o dia'}])}
       <div class="ag-ibs" aria-label="Paletes carregados por dia">${barras}</div>
       <div class="ag-ig">${Object.keys(mot).length?`<div class="ag-it2"><h3 class="ag-h3">Motivos dos atrasos e reagendamentos</h3><table class="ag-pit"><tbody>${Object.entries(mot).sort((a,b)=>b[1]-a[1]).map(([k,n])=>`<tr><td>${esc(k)}</td><td class="dir"><b>${n}</b></td></tr>`).join('')}</tbody></table></div>`:''}
+        ${ant.length?`<div class="ag-it2"><h3 class="ag-h3">Antecipados no mês</h3><table class="ag-pit"><tbody>${(()=>{ const m=new Map(); ant.slice().sort((p,q)=>String(q.a.em).localeCompare(String(p.a.em))).forEach(o=>{ const k=o.x.carga?'c'+o.x.carga:'a'+o.x._id; if(!m.has(k)) m.set(k,o); }); return [...m.values()].map(o=>`<tr><td>${esc(brC(String(o.a.em).slice(0,10)))} · ${esc(o.x.carga?'carga '+String(o.x.carga).replace(/^0+(?=\d)/,''):pedCurto(o.x))}<small style="display:block;color:var(--muted)">${esc(o.x.cliente||'')}${o.a.por?' · por '+esc(o.a.por):''}</small></td><td class="dir">era <b>${esc(brC(o.a.de))}</b></td></tr>`).join(''); })()}</tbody></table></div>`:''}
         ${tab('Por empresa',grp(empK))}${tab('Por transportadora',grp(x=>x.transp))}</div>
       ${(()=>{ const fd=I.fd||{}, ds=Object.keys(fd).sort(); if(!ds.length) return '';
         const agd=[...mp.values()].filter(x=>x.data&&x.data.slice(0,7)===I.mes&&x.status!=='cancelado'), lin=ds.map(d=>{ const z=focSaiu(fd[d],agd.filter(x=>x.data===d)); return {d,z}; });

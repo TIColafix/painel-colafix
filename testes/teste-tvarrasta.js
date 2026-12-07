@@ -1,0 +1,35 @@
+/* 07/12/2026 · TV: as janelas (Buscar item, itens da carga) se arrastam pela barra do título; arrastada, dá para ver a tabela de trás. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T0=new Date(Date.now()-60*60000).toISOString();
+ D['agendamentos/h1']={pedido:'146001',carga:'7122601',data:HJ,status:'agendado',aberto:true,hist:[],cliente:'LOJA HOJE',empresa:{cod:'1',nome:'COLAFIX'},itens:[{cod:'AC0005',desc:'ARGAMASSA CINZA AC3 EMB PAPEL 20 KG',un:'SC',qtd:300,pend:300}]};
+ D['bordo/n1']={dia:HJ,ord:1,placa:'PLA1A11',mot:'MOTORISTA 1',cli:'CLI 1',peds:['146001'],carga:'7122601',cheg:T0,et:{},agKind:'agendado',agData:HJ,agIds:['h1'],veic:'truck',tipo:'carrega'};
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1920,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="agend"]'); await H.dorme(700);
+ await p.click('[data-act="bd-ib"]'); await H.dorme(500); await p.fill('#bd-ib-q','AC0005'); await H.dorme(400);
+ const cx=()=>p.evaluate(()=>{ const b=document.querySelector('.bd-ibov .bd-tvitb').getBoundingClientRect(), o=document.querySelector('.bd-ibov'); return {x:Math.round(b.left),y:Math.round(b.top),arr:o.classList.contains('arr'),bg:getComputedStyle(o).backgroundColor}; });
+ const a0=await cx(); const hbx=async()=>(await p.$('.bd-ibov .bd-tvith')).boundingBox(); let hb=await hbx();
+ await p.mouse.move(hb.x+hb.width/3,hb.y+20); await p.mouse.down(); await p.mouse.move(hb.x+hb.width/3+500,hb.y+20+300,{steps:10}); await p.mouse.up(); await H.dorme(300);
+ const a1=await cx();
+ ok('Arrastar pela barra do título move a janela (500 para o lado, 300 para baixo)', Math.abs(a1.x-a0.x-500)<=2&&Math.abs(a1.y-a0.y-300)<=2, JSON.stringify([a0,a1]));
+ ok('Arrastada, o fundo fica transparente (dá para ver atrás)', a1.arr&&/rgba\(0, 0, 0, 0\)|transparent/.test(a1.bg), a1.bg);
+ await p.fill('#bd-ib-q','AC000'); await H.dorme(300); await p.evaluate(()=>Painel.rerender&&Painel.rerender()); await H.dorme(600);
+ const a2=await cx(); ok('Continua no lugar depois de digitar e de a tela atualizar', Math.abs(a2.x-a1.x)<=2&&Math.abs(a2.y-a1.y)<=2, JSON.stringify([a1,a2]));
+ ok('A tabela de trás pode ser clicada (o fundo não fecha a janela)', await p.evaluate(()=>{ const r=document.querySelector('.bd-tvb tbody tr[data-q]').getBoundingClientRect(), el=document.elementFromPoint(r.left+30,r.top+r.height/2); return !!el&&!el.closest('.bd-ibov'); }));
+ hb=await hbx(); await p.mouse.move(hb.x+hb.width/3,hb.y+20); await p.mouse.down(); await p.mouse.move(5000,5000,{steps:6}); await p.mouse.up(); await H.dorme(200);
+ ok('Não deixa a barra do título sair da tela', await p.evaluate(()=>{ const b=document.querySelector('.bd-ibov .bd-tvith').getBoundingClientRect(); return b.top<innerHeight-40&&b.left<innerWidth-60; }));
+ await p.dblclick('.bd-ibov .bd-tvith span.bd-tvitk'); await H.dorme(300); const a3=await cx();
+ ok('Dois cliques no título voltam para o meio', Math.abs(a3.x-a0.x)<=2&&!a3.arr, JSON.stringify([a0,a3]));
+ hb=await hbx(); await p.mouse.move(hb.x+hb.width/3,hb.y+20); await p.mouse.down(); await p.mouse.move(hb.x+hb.width/3-400,hb.y+20,{steps:6}); await p.mouse.up();
+ await p.click('.bd-ibov .bd-tvitc'); await H.dorme(300); await p.click('[data-act="bd-ib"]'); await H.dorme(500);
+ const a4=await cx(); ok('Fechou e abriu de novo: volta no meio', Math.abs(a4.x-a0.x)<=2&&!a4.arr, JSON.stringify([a0,a4]));
+ await p.click('.bd-ibov .bd-tvitc'); await H.dorme(300);
+ await p.click('[data-act="bd-tvit"]'); await H.dorme(600);
+ const w=await p.$('.bd-tvit[aria-label="Itens da carga"] .bd-tvith'); const wb=w&&await w.boundingBox();
+ if(wb){ await p.mouse.move(wb.x+40,wb.y+15); await p.mouse.down(); await p.mouse.move(wb.x+40-300,wb.y+15,{steps:6}); await p.mouse.up(); }
+ ok('A janela dos itens da carga também arrasta', !!wb&&await p.evaluate(()=>document.querySelector('.bd-tvit[aria-label="Itens da carga"]').classList.contains('arr')));
+ ok('Sem erros', !er.length, er.join(' | '));
+ await p.screenshot({path:__dirname+'/tvarrasta.png'});
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

@@ -529,7 +529,7 @@
     return `<div class="bd-tvit" role="dialog" aria-modal="true" aria-label="Clientes" data-act="bd-tvitx"><div class="bd-tvitb bd-tvclb" data-act="bd-tvitin">
       <div class="bd-tvith"><div><span class="bd-tvitk">${cl.length} clientes</span><b>${esc(e.mot)}</b><span>${esc('Nº '+e.ord+' · '+e.placa+(cg&&cg.num?' · carga '+cg.num:''))}</span></div><button type="button" class="bd-tvitc" data-act="bd-tvitx" aria-label="Fechar">✕ Fechar</button></div>
       <ol class="bd-tvcl">${cl.map(c=>`<li>${esc(c)}</li>`).join('')}</ol>${cg?`<p><button type="button" class="bd-tvcgb" data-act="bd-tvit" data-v="${esc(e._id)}">Ver os itens da carga</button></p>`:''}
-      <p class="bd-tvitn">Fecha sozinha em 1 minuto · toque fora para fechar</p></div></div>`; }
+      <p class="bd-tvitn">Fecha sozinha em 1 minuto · toque fora para fechar · arraste pela barra do título para ver atrás</p></div></div>`; }
   function itensCorpo(cg,sub,fora){
     let its=[]; try{ its=typeof cg.it==='function'?cg.it()||[]:[]; }catch(er){ console.warn('[bordo] itens da carga',er); }
     /* 03/12 noite: carga com pedidos nas duas empresas → uma linha por material e empresa, coluna Empresa e o resumo de cada uma */
@@ -549,7 +549,7 @@
       <div class="bd-tvchips">${chip(pal?String(pf):'—','paletes fechados','pal')}${chip(n(solto,0),'sacos soltos','sc')}${chip(n(sc,0),'sacos no total')}${pal?chip(n(pal),'paletes (com os soltos)'):''}${outras.map(([u,q])=>chip(n(q,0),esc(u.toLowerCase()))).join('')}${kg?chip(n(kg/1000,1)+' t','peso'):''}${chip(ls.length,'ite'+(ls.length===1?'m':'ns'))}</div>
       ${semPal?`<p class="bd-tvitw">${semPal} ite${semPal>1?'ns':'m'} sem palete cadastrado: o total de paletes não inclui ${semPal>1?'esses itens':'esse item'}.</p>`:''}
       ${resEmp}${ls.length?`<table class="bd-tvitt"><thead><tr>${multi?'<th class="l">Empresa</th>':''}<th>Código</th><th class="l">Produto</th><th>Quantidade</th><th>Paletes fechados</th><th>Soltos</th>${cg.k==='foc'?'<th>Já atendido</th>':''}${estMapa()?'<th title="Estoque no Focco (almoxarifado da expedição)">Estoque</th>':''}<th class="l">Pedido</th></tr></thead><tbody>${ls.map(i=>{ return `<tr>${multi?`<td class="l"><span class="bd-tvemp ${/fixcol/i.test(i.emp)?'fx':'cf'}">${esc(i.emp||'—')}</span></td>`:''}<td class="b cd">${esc(i.c)}</td><td class="l">${esc(i.d)}</td><td class="b">${n(i.q)} <small>${esc(i.un)}</small></td>${(()=>{ const z=zDe(i); return z?`<td class="b">${z.f||'—'}</td><td>${z.r?n(z.r)+' <small>'+esc(i.un)+'</small>':'—'}</td>`:'<td>—</td><td>—</td>'; })()}${cg.k==='foc'?`<td>${i.at?n(i.at):'—'}</td>`:''}${estMapa()?`<td class="bd-estc">${i.fatd?'<span class="bd-est fat" title="Já faturado: o estoque já foi baixado no Focco">faturado</span>':estCel(i.emp,i.c,i.q,i.un,false)+(()=>{ const v=estDe(i.emp,i.c); return estOutra(i.emp,i.c,v==null?0:Math.max(0,i.q-(i.at||0)-v)); })()}</td>`:''}<td class="l ps">${esc([...i.peds].join(', '))}</td></tr>`; }).join('')}</tbody></table>`:`<p class="bd-tvvz">${cg.k==='ag'?'Sem itens: o agendamento ainda não tem o PDF do pedido e a carga ainda não chegou do Focco.':'Sem itens: a carga ainda não tem os itens do Focco.'}</p>`}
-      <p class="bd-tvitn">Fecha sozinha em 1 minuto · toque fora para fechar</p></div></div>`; }
+      <p class="bd-tvitn">Arraste pela barra do título para ver atrás · dois cliques no título voltam para o meio</p></div></div>`; }
   /* 02/12/2026 ("um botão com totais do dia para ver quanto de cada material"): soma os itens de todas as cargas agendadas do dia
      (itens do agendamento; sem itens, os da carga do Focco), com paletes fechados e sacos soltos por material e em quantas cargas aparece */
   /* 03/12 ("essas buscas tem que separar o que já foi e o que ainda não foi"): carga que já carregou = agendamento "carregado"
@@ -688,6 +688,29 @@
       cg.it().filter(bate).forEach(i=>{ const k=String(i.c||i.d).toUpperCase(); const o=it[k]||(it[k]={c:i.c,d:i.d,un:i.un,q:0,cs:[]}); o.q+=i.q; let l=o.cs.find(x=>x.e===e._id); if(!l){ l={e:e._id,ord:e.ord,mot:e.mot,placa:e.placa,num:cg.num,q:0,st:st.k==='fim'?'Saiu':st.k==='pend'?ETN[st.etapa]:''}; o.cs.push(l); } l.q+=i.q; }); });
     const ls=Object.values(it).sort((a,b)=>b.q-a.q); if(P.agSomaItens) ls.forEach(o=>{ const r=P.agSomaItens([{c:o.c,d:o.d,un:o.un,q:o.q}]); o.pal=r&&r.porCod?r.porCod[String(o.c).toUpperCase()]:null; o.pp=o.pal&&o.q?o.q/o.pal:null; });
     return ls; }
+  /* 07/12/2026 ("o buscar item do agendado está puxando os caminhões daqui"): aberto na aba Agendados, soma os itens das CARGAS AGENDADAS
+     da lista da TV (hoje — inclusive as que ficaram de antes — e os 2 dias úteis seguintes), uma vez por carga (cargaDoAg junta os agendamentos
+     da mesma carga). Mesma regra de "bate" do itemBusca. */
+  function itemBuscaAg(q){ const t=String(q||'').trim(); if(t.length<2) return null; const qn=cdN(t), toks=norm(t).split(/\s+/).filter(Boolean);
+    const bate=i=>{ const c=String(i.c||'').toUpperCase(); if(cdN(c)===qn||c===t.toUpperCase()||cdN(c).startsWith(qn)&&qn.length>=3) return true; const d=norm(i.d||''); return toks.every(w=>d.split(/[^a-z0-9]+/).includes(w)||d.includes(w)&&w.length>=4); };
+    const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], vs=vivos(B.ent);
+    const caminhao=x=>vs.find(e=>!e.des&&((e.agIds||[]).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p))||agsVivosEnt(e).some(a=>a._id===x._id)));
+    const xs=(B.ag||[]).filter(ficouAg).map(x=>[x,h0]).concat(dias.flatMap(d=>(B.ag||[]).filter(x=>x.status==='agendado'&&x.data===d&&!ficouAg(x)).map(x=>[x,d])));
+    const it={}, vistos=new Set();
+    xs.forEach(([x,d])=>{ const cg=cargaDoAg(x); if(!cg) return; const chave=cg.num?'c'+String(cg.num).replace(/\D/g,'').replace(/^0+/,''):'a'+x._id; if(vistos.has(chave)) return; vistos.add(chave);
+      const e=caminhao(x), st=e?estado(e):null; if(st&&(st.k==='fim'||st.k==='des')) return;
+      const sit=e?'Nº '+e.ord+' · no pátio':d===h0?(x.data<h0?'Ficou de '+br(x.data):'Aguardando chegada'):'Agendado';
+      cg.it().filter(bate).forEach(i=>{ if(i.fatd) return; const k=String(i.c||i.d).toUpperCase(); const o=it[k]||(it[k]={c:i.c,d:i.d,un:i.un,q:0,cs:[],dias:{}}); o.q+=i.q; o.dias[d]=(o.dias[d]||0)+i.q;
+        let l=o.cs.find(z=>z.k===chave); if(!l){ l={k:chave,d,num:cg.num||'',emp:cg.emp||'',cli:cg.cli||x.cliente||'',q:0,sit}; o.cs.push(l); } l.q+=i.q; }); });
+    const ls=Object.values(it).sort((a,b)=>b.q-a.q); if(P.agSomaItens) ls.forEach(o=>{ const r=P.agSomaItens([{c:o.c,d:o.d,un:o.un,q:o.q}]); o.pal=r&&r.porCod?r.porCod[String(o.c).toUpperCase()]:null; o.pp=o.pal&&o.q?o.q/o.pal:null; });
+    ls.forEach(o=>o.cs.sort((a,b)=>a.d<b.d?-1:a.d>b.d?1:b.q-a.q)); return {ls,dias}; }
+  function itemBuscaResAg(q){ const R=itemBuscaAg(q), n=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?2:d}), h0=B.diaLive;
+    const dN=d=>d===h0?'Hoje':DSL[new Date(d+'T12:00:00').getDay()]+' '+br(d);
+    if(!R) return '<p class="bd-ibh">Digite o código ou o nome do produto (ex.: AC1, AC0005, rejunte cinza).</p>';
+    if(!R.ls.length) return '<p class="bd-ibh">Nenhum item com "'+esc(q)+'" nas cargas agendadas de hoje até '+esc(dN(R.dias[2]).toLowerCase())+'.</p>';
+    return R.ls.map(o=>{ const u=esc((o.un||'').toLowerCase());
+      return `<section class="bd-ibi"><div class="bd-ibt"><div><b>${esc(o.c)}</b><span>${esc(o.d)}</span></div><div class="bd-ibtot"><b>Agendado ${n(o.q,0)} ${u}</b>${o.pp?`<span>${esc(palSc(o.q,o.pp,o.un).t)}</span>`:''}<span class="bd-ibfoi">${R.dias.filter(d=>o.dias[d]).map(d=>esc(dN(d))+' '+n(o.dias[d],0)).join(' · ')}</span></div></div>
+      <table class="bd-ibtab"><thead><tr><th class="l">Dia</th><th>Carga</th><th>Empresa</th><th class="l">Cliente</th><th>Quantidade</th>${o.pp?'<th>Paletes fechados</th><th>Sacos soltos</th>':''}<th class="l">Situação</th></tr></thead><tbody>${o.cs.map(l=>`<tr><td class="l b">${esc(dN(l.d))}</td><td class="b">${esc(String(l.num||'—').replace(/^0+(?=\d)/,''))}</td><td>${esc(l.emp||'—')}</td><td class="l">${esc(l.cli)}</td><td class="b">${n(l.q,0)} ${u}</td>${o.pp?(()=>{ const z=palSc(l.q,o.pp,o.un); return `<td class="b">${z.f||'—'}</td><td>${z.r?n(z.r)+' '+u:'—'}</td>`; })():''}<td class="l">${esc(l.sit)}</td></tr>`).join('')}</tbody></table></section>`; }).join(''); }
   /* 02/12/2026 ("separar paletes fechados e sacos"): 780 sc com 96 por palete = 8 paletes + 12 sc */
   function palSc(q,pp,un){ const u=String(un||'sc').toLowerCase(); if(!(pp>0)) return null; const f=Math.floor(q/pp+1e-9), r=Math.round((q-f*pp)*100)/100;
     return {f,r,t:(f?f+' palete'+(f>1?'s':''):'')+(f&&r?' + ':'')+(r?Number(r).toLocaleString('pt-BR')+' '+u:'')||'0'}; }
@@ -699,9 +722,9 @@
       <table class="bd-ibtab"><thead><tr><th>Nº</th><th class="l">Motorista</th><th>Placa</th><th>Carga</th><th>Quantidade</th>${o.pp?'<th>Paletes fechados</th><th>Sacos soltos</th>':''}<th class="l">Etapa</th></tr></thead><tbody>${o.cs.map(l=>`<tr><td class="b">${l.ord}</td><td class="l">${esc(l.mot)}</td><td class="b">${esc(l.placa)}</td><td>${esc(l.num||'—')}</td><td class="b">${n(l.q,0)} ${esc((o.un||'').toLowerCase())}</td>${o.pp?(()=>{ const z=palSc(l.q,o.pp,o.un); return `<td class="b">${z.f||'—'}</td><td>${z.r?n(z.r)+' '+esc((o.un||'').toLowerCase()):'—'}</td>`; })():''}<td class="l">${esc(l.st==='Saiu'?'✓ Saiu':!l.st?'':/^carregado$/i.test(l.st)?'Faturado · falta carregar':/^finalizado$/i.test(l.st)?'Carregado · falta finalizar':/^faturado$/i.test(l.st)?'Esperando faturado':'Esperando '+l.st.toLowerCase())}</td></tr>`.replace('<tr>',l.st==='Saiu'?'<tr class="foi">':'<tr>')).join('')}</tbody></table></section>`; }).join(''); }
   function itemBuscaHtml(){ const Q=B.ib; if(!Q) return '';
     return `<div class="bd-tvit bd-ibov" role="dialog" aria-modal="true" aria-label="Itens nas cargas de hoje" data-act="bd-ibx"><div class="bd-tvitb" data-act="bd-ibin">
-      <div class="bd-tvith"><div><span class="bd-tvitk">Cargas dos caminhões de hoje</span><b>Quanto tem de cada item</b></div><button type="button" class="bd-tvitc" data-act="bd-ibx" aria-label="Fechar">✕ Fechar</button></div>
+      <div class="bd-tvith"><div><span class="bd-tvitk">${Q.src==='ag'?'Cargas agendadas de hoje até '+esc((DSL[new Date(proxUtil(B.diaLive,2)+'T12:00:00').getDay()]+' '+br(proxUtil(B.diaLive,2))).toLowerCase()):'Cargas dos caminhões de hoje'}</span><b>Quanto tem de cada item</b></div><button type="button" class="bd-tvitc" data-act="bd-ibx" aria-label="Fechar">✕ Fechar</button></div>
       <div class="bd-ibq"><input id="bd-ib-q" class="bd-in" autocomplete="off" placeholder="Código ou nome do produto: AC1, AC0005, rejunte cinza…" value="${esc(Q.q||'')}"></div>
-      <div id="bd-ib-res" class="bd-ibres">${itemBuscaRes(Q.q)}</div></div></div>`; }
+      <div id="bd-ib-res" class="bd-ibres">${Q.src==='ag'?itemBuscaResAg(Q.q):itemBuscaRes(Q.q)}</div></div></div>`; }
   function vTV(){ iniciar(); Promise.resolve().then(tvCabe); setTimeout(tvCabe,400); const so=tvSolo(); try{ document.body.classList.toggle('bd-tvon',so); }catch(e){}
     const ab=B.tv.aba, ag=new Date(), rel=String(ag.getHours()).padStart(2,'0')+':'+String(ag.getMinutes()).padStart(2,'0');
     B.tv.mobR=tvMob(); const corpo=ab==='agend'?tvAgend():tvDiario();
@@ -767,7 +790,23 @@
     tb.querySelectorAll('tbody tr[data-q], .bd-mc[data-q]').forEach(r=>{ const q=r.dataset.q||'', ok=ws.every(w=>q.includes(w))&&(!em||r.dataset.emp===em); t++; r.classList.toggle('tvq',!ok); if(ok) n++; });
     tb.querySelectorAll('tbody tr.dia').forEach(r=>{ let x=r.nextElementSibling, tem=false; while(x&&!x.classList.contains('dia')){ if(x.dataset.q!=null&&!x.classList.contains('tvq')) tem=true; x=x.nextElementSibling; } r.classList.toggle('tvq',(ws.length>0||!!em)&&!tem); });
     const c=document.getElementById('bd-tvqn'); if(c) c.textContent=ws.length||em?(n?n+' de '+t:'Nada encontrado'):''; }
-  function tvCabe(){ try{ if(S.view!=='bordotv') return; tvCabeTopo(); tvQAplica(); if(B.tv.qOn&&B.tv.qFoco){ const i=document.getElementById('bd-tvq'); if(i&&document.activeElement!==i){ i.focus(); const n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } } const tb=document.querySelector('.bd-tvb .bd-tvtab'); if(!tb) return; const box=document.querySelector('.bd-tv'); const ft=document.querySelector('.bd-tvf');
+  /* 07/12/2026 ("posso arrastar essa aba para o lado para ver atrás?"): as janelas da TV (Buscar item, itens da carga, clientes, Totais do dia)
+     se arrastam pela barra do título; arrastada, o fundo deixa de escurecer e de fechar no clique, para ver a tabela de trás.
+     Dois cliques no título voltam para o meio. A posição vale enquanto a janela está aberta (fechou, a próxima abre no meio). */
+  B.tvPos=B.tvPos||{};
+  const tvJan=ov=>ov&&ov.getAttribute('aria-label')||'';
+  /* arrastada, a janela fica presa pelo canto de cima (left/top), para não pular quando o conteúdo muda de altura */
+  function tvPosAplica(){ const ovs=[...document.querySelectorAll('.bd-tvit[role="dialog"]')], vivas=new Set(ovs.map(tvJan));
+    Object.keys(B.tvPos).forEach(k=>{ if(!vivas.has(k)) delete B.tvPos[k]; });
+    ovs.forEach(ov=>{ const p=B.tvPos[tvJan(ov)], bx=ov.querySelector('.bd-tvitb'); if(!bx) return; ov.classList.toggle('arr',!!p); bx.style.left=p?p.l+'px':''; bx.style.top=p?p.t+'px':''; }); }
+  { let D=null; const prende=(l,t,w)=>({l:Math.max(80-w,Math.min(innerWidth-80,l)),t:Math.max(0,Math.min(innerHeight-60,t))}); /* a barra do título nunca sai da tela */
+    document.addEventListener('pointerdown',ev=>{ const hd=ev.target.closest&&ev.target.closest('.bd-tvit .bd-tvith'); if(!hd||ev.target.closest('button,input,select,a')) return; const ov=hd.closest('.bd-tvit'), bx=hd.closest('.bd-tvitb'); if(!ov||!bx) return;
+      const r=bx.getBoundingClientRect(); D={ov,bx,k:tvJan(ov),x0:ev.clientX,y0:ev.clientY,l0:r.left,t0:r.top,w:r.width,mov:false}; try{ hd.setPointerCapture(ev.pointerId); }catch(e){} });
+    document.addEventListener('pointermove',ev=>{ if(!D) return; const dx=ev.clientX-D.x0, dy=ev.clientY-D.y0; if(!D.mov&&Math.abs(dx)+Math.abs(dy)<6) return; D.mov=true;
+      B.tvPos[D.k]=prende(D.l0+dx,D.t0+dy,D.w); B.tv.fixo=Date.now(); tvPosAplica(); });
+    const fim=()=>{ D=null; }; document.addEventListener('pointerup',fim); document.addEventListener('pointercancel',fim);
+    document.addEventListener('dblclick',ev=>{ const hd=ev.target.closest&&ev.target.closest('.bd-tvit .bd-tvith'); if(!hd||ev.target.closest('button,input')) return; delete B.tvPos[tvJan(hd.closest('.bd-tvit'))]; tvPosAplica(); }); }
+  function tvCabe(){ try{ if(S.view!=='bordotv') return; tvPosAplica(); tvCabeTopo(); tvQAplica(); if(B.tv.qOn&&B.tv.qFoco){ const i=document.getElementById('bd-tvq'); if(i&&document.activeElement!==i){ i.focus(); const n=i.value.length; try{ i.setSelectionRange(n,n); }catch(e){} } } const tb=document.querySelector('.bd-tvb .bd-tvtab'); if(!tb) return; const box=document.querySelector('.bd-tv'); const ft=document.querySelector('.bd-tvf');
       const so=box&&box.classList.contains('so'); const alt=()=>{ const top=tb.getBoundingClientRect().top; const fh=ft?ft.offsetHeight:0; return (so?window.innerHeight:Math.max(window.innerHeight,600))-top-fh-14; };
       tb.querySelectorAll('tbody tr.tvx').forEach(r=>{ r.classList.remove('tvx'); r.hidden=false; }); const note=document.querySelector('.bd-tvf .bd-tvmais'); if(note){ note.hidden=true; note.textContent=''; }
       if(tvMob()){ tb.style.fontSize=''; return; }
@@ -1388,7 +1427,7 @@
     document.querySelectorAll('.bd-pl3 li[data-b]').forEach(li=>{ li.hidden=q.length&&!q.every(w=>li.dataset.b.includes(w)); }); });
   document.addEventListener('focusin',ev=>{ if(ev.target&&ev.target.id==='bd-tvq') B.tv.qFoco=true; }); document.addEventListener('focusout',ev=>{ if(ev.target&&ev.target.id==='bd-tvq'&&ev.relatedTarget) B.tv.qFoco=false; });
   document.addEventListener('input',ev=>{ const t=ev.target; if(t&&t.id==='bd-tvq'){ B.tv.q=t.value; B.tv.qEm=Date.now(); tvQAplica(); clearTimeout(tvQAplica._t); tvQAplica._t=setTimeout(tvCabe,250); } });
-  document.addEventListener('input',ev=>{ const t=ev.target; if(t&&t.id==='bd-ib-q'&&B.ib){ B.ib.q=t.value; B.ib.em=Date.now(); const r=document.getElementById('bd-ib-res'); if(r) r.innerHTML=itemBuscaRes(t.value); } });
+  document.addEventListener('input',ev=>{ const t=ev.target; if(t&&t.id==='bd-ib-q'&&B.ib){ B.ib.q=t.value; B.ib.em=Date.now(); const r=document.getElementById('bd-ib-res'); if(r) r.innerHTML=B.ib.src==='ag'?itemBuscaResAg(t.value):itemBuscaRes(t.value); } });
   document.addEventListener('input',ev=>{ const t=ev.target; if(t&&t.id&&t.id.startsWith('bd-pe-')&&B.edPed){ const E=B.edPed[t.id.slice(6)]; if(E){ E.txt=t.value; E.err=null; } } });
   function cargaDigitada(v){ const F=B.f; if(!F) return; const k=String(v||'').replace(/\D/g,''); if(!k){ F.carga=''; F.cgEsc=null; rr(); return; } if(k===F.carga&&!F.cgEsc) return;
     const cs=cargaCands(k); if(cs.length===1){ poeCargaF(k,cs[0]); olhaAg(); } else if(cs.length>1){ F.carga=k; F.cgEsc={num:k,cs}; } else { F.carga=k; F.info={t:'warn',x:'Carga '+k+' não encontrada no Focco nem nos agendamentos: digite os pedidos.'}; } rr(); }
@@ -1443,7 +1482,7 @@
     if(a==='bd-tot'){ B.tot={dia:v||B.diaLive,em:Date.now(),src:v&&B.tot?B.tot.src:(B.tv.aba==='agend'?'ag':'pat')}; B.tv.fixo=Date.now(); P.render(); return; }
     if(a==='bd-totx'){ B.tot=null; P.render(); return; }
     if(a==='bd-totin') return;
-    if(a==='bd-ib'){ B.ib={q:'',em:Date.now()}; B.tv.fixo=Date.now(); P.render(); setTimeout(()=>{ const i=document.getElementById('bd-ib-q'); if(i) i.focus(); },60); return; }
+    if(a==='bd-ib'){ B.ib={q:'',em:Date.now(),src:S.view==='bordotv'&&B.tv.aba==='agend'?'ag':'pat'}; B.tv.fixo=Date.now(); P.render(); setTimeout(()=>{ const i=document.getElementById('bd-ib-q'); if(i) i.focus(); },60); return; }
     if(a==='bd-ibx'){ B.ib=null; P.render(); return; }
     if(a==='bd-ru-ok'||a==='bd-ru-x'){ const u=(B.repUid||[]).find(x=>x._id===v); if(!u) return; const ref=P.db().collection('bordorepuid').doc(v);
       try{ if(a==='bd-ru-x'){ if(!confirm((u.ok===true?'Desligar':'Recusar')+' o login '+(u.nomeUser||u.login||'')+'? Ele deixa de pedir agendamento pelo painel.')) return; await ref.delete(); P.toast('Login desligado.'); return; }
@@ -1869,7 +1908,9 @@
   .bd-tvtab td.cg{padding:0 .2em}.bd-tvcgb{font:inherit;font-size:.85em;font-weight:800;color:#1f5f99;background:#e8f0f8;border:1px solid #b9cfe4;border-radius:.35em;padding:.1em .35em;cursor:pointer;max-width:100%;overflow:hidden;text-overflow:ellipsis;white-space:nowrap}
   .bd-tvit{position:fixed;inset:0;background:rgba(10,25,35,.55);display:flex;align-items:center;justify-content:center;z-index:50;font-size:1.25vw}
   .bd-tvitb{background:#fff;color:#1d2b33;border-radius:.8em;width:min(92vw,1400px);max-height:88vh;overflow:auto;padding:1em 1.3em;box-shadow:0 1em 3em rgba(0,0,0,.35)}
-  .bd-tvith{display:flex;justify-content:space-between;align-items:flex-start;gap:1em;margin-bottom:.6em}.bd-tvith b{font-size:1.6em;display:block}.bd-tvith span{color:#5d6e77}
+  .bd-tvith{display:flex;justify-content:space-between;align-items:flex-start;gap:1em;margin-bottom:.6em}
+  .bd-tvit .bd-tvith{cursor:grab;touch-action:none;user-select:none}.bd-tvit .bd-tvith:active{cursor:grabbing}
+  .bd-tvit.arr{background:transparent;pointer-events:none}.bd-tvit.arr .bd-tvitb{position:fixed;margin:0;pointer-events:auto;box-shadow:0 .6em 2.4em rgba(0,0,0,.45);outline:3px solid #1f5f99}.bd-tvith b{font-size:1.6em;display:block}.bd-tvith span{color:#5d6e77}
   .bd-tvitc{font:inherit;font-weight:700;border:1px solid #c8d2d8;background:#fff;border-radius:.5em;padding:.3em .8em;cursor:pointer}
   .bd-tvitt{width:100%;border-collapse:collapse}.bd-tvitt th{background:#163c52;color:#fff;font-size:.8em;padding:.45em .6em}.bd-tvitt td{border-bottom:1px solid #dde4e8;padding:.4em .6em;text-align:center}.bd-tvitt .l{text-align:left}.bd-tvitt .b{font-weight:800}
   .bd-tvitn{color:#7a8a93;font-size:.8em;margin:.6em 0 0}

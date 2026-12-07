@@ -987,3 +987,15 @@ Pedido: "agora que temos o módulo do faturamento que traz agendamento e saldo, 
 - Teste: `testes/teste-tvemp.js` (10). Os 27 testes da TV passaram (o `teste-faltapdf` falha igual na v393: falta o leitor de PDF no ambiente de teste).
 - A v393 publicada às 13:45 era o primeiro zip; esta v394 leva junto o resto da v393 (agenda de caminhão já carregado, peso do dia, "no pátio" pelo nº da carga,
   cor da prioridade, coluna Horário escondida).
+
+## 07/12/2026 · v395 · TV › Buscar item na aba Agendados (`modulos/bordo.js`)
+- "o buscar item do agendado está puxando os caminhões daqui": `B.ib.src` guarda a aba em que foi aberto ('ag' na aba Agendados da TV, senão 'pat').
+  'ag' usa `itemBuscaAg`/`itemBuscaResAg`: cargas agendadas da lista da TV (hoje, inclusive as que ficaram de antes, + 2 dias úteis), uma vez por nº de carga
+  (`cargaDoAg`), sem as de caminhão finalizado/desistente e sem item faturado. Mostra "Agendado N", a soma por dia e a tabela Dia · Carga · Empresa · Cliente ·
+  Quantidade · paletes · Situação ("Nº X · no pátio", "Aguardando chegada", "Ficou de dd/mm", "Agendado"). 'pat' continua como antes (caminhões do diário).
+- Teste: `testes/teste-ibag.js` (7). Passaram ibfoi, cargaemp, estoutra, agvivo, tvemp, bordo, totdia.
+- (mesma v395) "posso arrastar essa aba para o lado para ver atrás?": as janelas da TV (`.bd-tvit[role=dialog]`: Buscar item, Itens da carga, Clientes, Totais do dia)
+  se arrastam pela barra do título (`.bd-tvith`, pointer events, funciona no toque). Arrastada: classe `arr` no fundo (transparente e sem pegar clique: dá para ver e
+  tocar a tabela de trás), a caixa fica `position:fixed` presa pelo canto de cima (`B.tvPos[aria-label]={l,t}`, reaplicada em `tvCabe`→`tvPosAplica` depois de cada
+  render). A barra do título nunca sai da tela. Dois cliques no título voltam para o meio. Fechou a janela, a posição é esquecida.
+  Rodapé da janela da carga trocado: não diz mais "fecha sozinha em 1 minuto" (não fecha desde a v393). Teste: `testes/teste-tvarrasta.js` (9).

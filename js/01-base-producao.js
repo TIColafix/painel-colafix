@@ -837,14 +837,39 @@ function vCimento(){
 }
 
 // ---------------- render ----------------
+/* 07/12/2026 ("a tela anda travando, tem que ser o mais fluida possível"): nas telas de Agendamentos e Diário de bordo a tela NÃO é mais
+   jogada fora e redesenhada a cada atualização do banco (~5 mil elementos, ~50 ms parada, piscava a busca e a rolagem voltava).
+   viewMorph compara com o que já está na tela e troca só o que mudou: se nada mudou, não mexe; o que não mudou fica (rolagem, foco, iframe).
+   Os ganchos que mexem na tela depois de desenhar (busca, posição de janelas) rodam antes de o navegador pintar (microtarefa). */
+const MORPH_VIEWS=new Set(['bordo','bordosol','bordotv','bordorel','bordomot','agsol','agcal','agendamentos']);
+function morphNo(a,b){
+  if(a.nodeType!==b.nodeType||(a.nodeType===1&&a.tagName!==b.tagName)){ a.replaceWith(b); return; }
+  if(a.nodeType!==1){ if(a.nodeValue!==b.nodeValue) a.nodeValue=b.nodeValue; return; }
+  if(a.isEqualNode(b)){ morphCampo(a,b); return; }
+  const aa=a.attributes, ba=b.attributes;
+  for(let i=aa.length-1;i>=0;i--){ const n=aa[i].name; if(!b.hasAttribute(n)) a.removeAttribute(n); }
+  for(let i=0;i<ba.length;i++){ const {name,value}=ba[i]; if(a.getAttribute(name)!==value) a.setAttribute(name,value); }
+  if(a.tagName==='IFRAME') return; /* não recarrega o que está dentro */
+  morphFilhos(a,b); morphCampo(a,b);
+}
+function morphCampo(a,b){ const t=a.tagName; if(t!=='INPUT'&&t!=='TEXTAREA'&&t!=='SELECT') return; if(a===document.activeElement) return;
+  if(t==='INPUT'&&(a.type==='checkbox'||a.type==='radio')){ if(a.checked!==b.hasAttribute('checked')) a.checked=b.hasAttribute('checked'); return; }
+  const v=t==='SELECT'?((b.querySelector('option[selected]')||b.querySelector('option')||{}).value||''):t==='TEXTAREA'?b.textContent:(b.getAttribute('value')||'');
+  if(a.value!==v) a.value=v; }
+function morphFilhos(a,b){ const an=a.childNodes, bn=[...b.childNodes];
+  for(let i=0;i<bn.length;i++){ if(i<an.length) morphNo(an[i],bn[i]); else a.appendChild(bn[i]); }
+  while(an.length>bn.length) a.removeChild(a.lastChild); }
+function viewMorph(el,html){ if(el.__html===html&&el.firstChild) return; const t=document.createElement('template'); t.innerHTML=html;
+  if(!el.__html){ el.innerHTML=''; el.appendChild(t.content); } else morphFilhos(el,t.content); el.__html=html; }
 function render(){
-  { const gt=acsGate(); if(gt){ acsNavVazia(); $('#view').innerHTML=gt; try{ tpAtualiza(); }catch(e){} return; } }
+  { const gt=acsGate(); if(gt){ acsNavVazia(); const ev=$('#view'); ev.__html=null; ev.innerHTML=gt; try{ tpAtualiza(); }catch(e){} return; } }
   if(S.view==='ranchos'&&rchGav()){ S.view='programacao'; S.rchGav=true; }
   if(S.view!=='modulos'&&!viewOk(S.view)){ S.view=primeiraView(); const mm=modDe(S.view); if(mm) S.mod=mm; }
   S._div=divergencias();
   renderNav();
   const v=S.view, el=$('#view');
-  el.innerHTML = abas() + (S.extViews&&S.extViews[v]?S.extViews[v]():v==='tvsplit'?vSplit():v==='gestao'?vGestao():v==='silosver'?vSilosVer():v==='modulos'?vModulos():v==='cimento'?vCimento():v==='geral'?vGeral():v==='medicao'?vMedicao():v==='silos'?vSilos():v==='cargas'?vCargas():v==='paradas'?vParadas():v==='programacao'?vProgramacao():v==='aprogramar'?vAProgramar():v==='meudia'?vMeuDia()+anlResDiaModal():v==='indicadores'?anlInjeta(vIndicadores(),adeCard()+anlEficiencia()):v==='tvfab'?vTvFab():v==='calendario'?vCalendario():v==='ranchos'?vRanchos():v==='diario'?vDiario():v==='itens'?vItens():v==='historico'?vHistorico():String(v).startsWith('anl')?anlView(v):String(v).startsWith('alx')?alxView(v):String(v).startsWith('man')?manView(v):String(v).startsWith('pmx')?pmxView(v):v==='linhatv'?vLinhaTv():v==='tvapres'?vApres():v==='painel'?vPainel():v==='paineis'?vPaineis():v==='acessos'?vAcessos():anlInjeta(vAjustes(),anlBackupCard()+corAjustes())) + repModal();
+  const __h = abas() + (S.extViews&&S.extViews[v]?S.extViews[v]():v==='tvsplit'?vSplit():v==='gestao'?vGestao():v==='silosver'?vSilosVer():v==='modulos'?vModulos():v==='cimento'?vCimento():v==='geral'?vGeral():v==='medicao'?vMedicao():v==='silos'?vSilos():v==='cargas'?vCargas():v==='paradas'?vParadas():v==='programacao'?vProgramacao():v==='aprogramar'?vAProgramar():v==='meudia'?vMeuDia()+anlResDiaModal():v==='indicadores'?anlInjeta(vIndicadores(),adeCard()+anlEficiencia()):v==='tvfab'?vTvFab():v==='calendario'?vCalendario():v==='ranchos'?vRanchos():v==='diario'?vDiario():v==='itens'?vItens():v==='historico'?vHistorico():String(v).startsWith('anl')?anlView(v):String(v).startsWith('alx')?alxView(v):String(v).startsWith('man')?manView(v):String(v).startsWith('pmx')?pmxView(v):v==='linhatv'?vLinhaTv():v==='tvapres'?vApres():v==='painel'?vPainel():v==='paineis'?vPaineis():v==='acessos'?vAcessos():anlInjeta(vAjustes(),anlBackupCard()+corAjustes())) + repModal();
+  if(MORPH_VIEWS.has(v)&&S.extViews&&S.extViews[v]) viewMorph(el,__h); else { el.__html=null; el.innerHTML=__h; }
   document.body.classList.toggle('dbmon',S.view==='diario'&&S.dbo&&S.dbo.modo==='monitor');
   if(v==='medicao') medAtualizaResumo();
   { const bx=S.rep&&S.rep.aberto&&document.querySelector('.rep.dbmbox'); if(bx&&S.rep.st) bx.scrollTop=S.rep.st; }

@@ -912,14 +912,16 @@
   /* ---------- tela: Solicitações (faturamento) ---------- */
   function vSol(){ iniciar(); const ab=B.solAba;
     const tabs=`<nav class="bd-tabs" aria-label="Solicitações">${[['quadro','Quadro'],['reps','Representantes'],['ajustes','Ajustes']].filter(([k])=>k==='quadro'||adm()).map(([k,n])=>`<button type="button" data-act="bd-saba" data-v="${k}" aria-pressed="${ab===k}">${n}</button>`).join('')}${ab==='quadro'?`<input type="search" id="bd-sq" class="bd-sq" placeholder="Pesquisar cliente, pedido, carga ou representante" aria-label="Pesquisar solicitações" autocomplete="off" value="${esc(B.sq||'')}">`:''}</nav>`;
-    if(ab==='quadro') setTimeout(sqAplica,0);
+    if(ab==='quadro') Promise.resolve().then(sqAplica); /* 07/12: antes de pintar (com setTimeout a tela mostrava tudo por um instante) */
     if(!B.lido.cfg||!B.lido.sol) return '<section class="card"><div class="empty">Carregando…</div></section>';
     const corpo=ab==='reps'&&adm()?vReps():ab==='ajustes'&&adm()?vAjustes():vQuadro();
     return corpo.replace('<!--tabs-->',tabs)+ovHtml()+(B.tv.itens&&B.tv.itens.sol?tvItensHtml():''); }
   /* 03/12 (noite, "melhorar o layout dessas abas para o mais útil possível · o nome de quem agendou · a data que está no Focco") */
   const pedsCurto=ps=>{ ps=ps||[]; return ps.length>4?ps.slice(0,3).join(' · ')+` <span class="bd-pmais" title="${esc(ps.join(', '))}">+${ps.length-3}</span>`:ps.map(esc).join(' · '); };
   const focDiaDe=peds=>{ const f=focCargas(peds||[]).filter(o=>!o.naoEnc&&o.c.dia); return f.length?f.map(o=>o.c.dia).sort()[0]:''; };
-  const focDiaCarga=num=>{ const C=(B.ger&&B.ger.cargas)||{}, z=String(num||'').replace(/\D/g,'').replace(/^0+/,''); if(!z) return ''; const k=Object.keys(C).find(x=>x.replace(/^0+/,'')===z); return k&&!C[k].naoEnc?C[k].dia||'':''; };
+  /* nº da carga do Focco sem zeros → chave em B.ger.cargas (uma vez por desenho) */
+  const gerIdx=()=>memo('gix','',()=>{ const C=(B.ger&&B.ger.cargas)||{}, m=new Map(); Object.keys(C).forEach(x=>{ const z=x.replace(/^0+/,''); if(!m.has(z)) m.set(z,x); }); return m; });
+  const focDiaCarga=num=>{ const C=(B.ger&&B.ger.cargas)||{}, z=String(num||'').replace(/\D/g,'').replace(/^0+/,''); if(!z) return ''; const k=gerIdx().get(z); return k&&!C[k].naoEnc?C[k].dia||'':''; };
   const focChip=(fd,agd)=>fd?`<span class="bd-pi ${agd&&fd!==agd?'warn':''}" title="Data da carga no Focco${agd&&fd!==agd?': diferente do dia agendado':''}">Focco ${esc(dsem(fd)+' '+br(fd))}${agd&&fd!==agd?' ≠ agendado':''}</span>`:'';
   const quemAg=(por,em)=>por?`<div class="bd-cdq">Agendado por <b>${esc(por)}</b>${em?' · '+esc(br(diaDe(em))+' '+hm(em)):''}</div>`:'';
   function cartaoCarr(s){ const bb=norm([s.cli,s.repNome,(s.peds||[]).join(' '),s.obs,s.diario].join(' '));
@@ -952,7 +954,12 @@
       <div class="bd-cda">${acts}</div></article>`; }
   /* 27/11/2026 (faturamento): a solicitação fica dentro do módulo Agendamentos. Avaliar leva ao Agendamentos para importar o PDF
      do pedido e escolher o dia lá; com o dia escolhido, volta aqui (ou na faixa do Agendamentos) para Confirmar ao representante. */
-  const agsLocal=peds=>{ const ps=(peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean); return (B.ag||[]).filter(x=>x.status!=='cancelado'&&pedsDe(x).some(p=>ps.includes(p))); };
+  /* 07/12/2026 ("a tela anda travando"): resultado guardado só durante UM desenho da tela (zera na microtarefa seguinte).
+     O quadro chamava cargaDoAg/focCargas/agsLocal/fatCarga centenas de vezes por desenho, cada vez varrendo tudo (metade do tempo). */
+  const tick={m:null};
+  const memo=(nome,k,fn)=>{ if(!tick.m){ tick.m=new Map(); Promise.resolve().then(()=>{ tick.m=null; }); } const kk=nome+'\u0001'+k; if(tick.m.has(kk)) return tick.m.get(kk); const v=fn(); tick.m.set(kk,v); return v; };
+  const agsLocal=peds=>memo('agl',(peds||[]).join(','),()=>agsLocal0(peds));
+  const agsLocal0=peds=>{ const ps=(peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean); return (B.ag||[]).filter(x=>x.status!=='cancelado'&&pedsDe(x).some(p=>ps.includes(p))); };
   /* 02/12/2026 ("é possível marcar quem desses é prioridade?"): agendamento.prio={em,por}; marca a carga inteira (todos os agendamentos
      com o mesmo nº de carga). Aparece na TV Agendados (sobe no dia), no diário, na TV do diário e na Expedição (sobe na fila). */
   const agPrio=x=>!!(x&&x.prio&&x.prio.em);
@@ -994,7 +1001,8 @@
     try{ for(const y of xs) await gravaAg(y,{prio:nv?{em:new Date().toISOString(),por:eu()}:null},nv?'Marcado como prioridade':'Prioridade tirada'); for(const e of vivos(B.ent).filter(e=>!e.des&&!(e.et||{}).fim&&!!e.prio!==entPrioAg(e))){ try{ await P.db().collection('bordo').doc(e._id).update({prio:entPrioAg(e)}); e.prio=entPrioAg(e); }catch(er){} } P.toast(nv?'★ '+(x.carga?'Carga '+x.carga:x.cliente||'Agendamento')+' é prioridade.':'Prioridade tirada.'); }catch(er){ P.erro(er); } P.render(); }
   const nPed=p=>String(p).replace(/\D/g,'');
   /* cargas do Focco (robô, tela Gerenciar cargas) com algum pedido da solicitação */
-  function focCargas(peds){ const ps=(peds||[]).map(nPed).filter(Boolean), C=(B.ger&&B.ger.cargas)||{}; if(!ps.length) return [];
+  function focCargas(peds){ return memo('foc',(peds||[]).join(','),()=>focCargas0(peds)); }
+  function focCargas0(peds){ const ps=(peds||[]).map(nPed).filter(Boolean), C=(B.ger&&B.ger.cargas)||{}; if(!ps.length) return [];
     /* 02/12: a mesma carga (nº) nas duas empresas vem em C[nº].outras (robô de 02/12) */
     return Object.keys(C).flatMap(k=>[C[k]].concat(C[k].outras||[]).map(c=>({num:k.replace(/\D/g,''),c}))).filter(o=>(o.c.peds||[]).some(p=>ps.includes(nPed(p.n))))
       .map(o=>({num:o.num,c:o.c,emp:o.c.emp||'',peds:(o.c.peds||[]).map(p=>nPed(p.n)),naoEnc:!!o.c.naoEnc,sit:o.c.sit||'',fat:o.c.fat||'',faturada:/fatur/i.test(o.c.fat||'')&&!/n[ãa]o|parcial/i.test(o.c.fat||'')})); }
@@ -1047,7 +1055,8 @@
   /* 04/12 tarde ("se já foi faturado não precisa mais contar estoque"): o faturamento já baixou o estoque no Focco; item de carga faturada
      (Focco "Faturada total") ou de caminhão com Faturado no diário leva fatd:true e fica fora de toda conta de estoque/transferência */
   const fatTot=c=>!!c&&/fatur/i.test(c.fat||'')&&!/n[ãa]o|parcial|pendente/i.test(c.fat||'');
-  function fatCarga(num,em){ const C=(B.ger&&B.ger.cargas)||{}, z=String(num||'').replace(/\D/g,'').replace(/^0+/,''); if(!z) return false; const k=Object.keys(C).find(x=>x.replace(/^0+/,'')===z); if(!k) return false;
+  function fatCarga(num,em){ return memo('fc',num+'|'+em,()=>fatCarga0(num,em)); }
+  function fatCarga0(num,em){ const C=(B.ger&&B.ger.cargas)||{}, z=String(num||'').replace(/\D/g,'').replace(/^0+/,''); if(!z) return false; const k=Object.keys(C).find(x=>x.replace(/^0+/,'')===z); if(!k) return false;
     const cs=[C[k]].concat(C[k].outras||[]), e=em?cs.find(x=>empCurta(x.emp)===empCurta(em)):cs[0]; return fatTot(e||cs[0]); }
   /* 04/12 tarde ("os da Fixcol podem mostrar o saldo da Colafix também"): segunda linha com o estoque da outra empresa (e se dá para transferir) */
   const estOutra=(em,c,f)=>{ const ou=em==='Fixcol'?'Colafix':em==='Colafix'?'Fixcol':''; if(!ou) return ''; const v=estDe(ou,c); if(v==null) return '';
@@ -1062,7 +1071,10 @@
     return Object.values(por).map(z=>z.o); }
   function focObj(peds){ const at=focAtuais(peds); if(!at.length) return null; return focJunta(at.map(o=>({num:o.num,c:o.c}))); }
   /* 02/12/2026 (TV Agendados, "incluir a possibilidade de ver os itens"): os itens do agendamento (PDF do pedido); sem itens, os da carga do Focco */
-  function cargaDoAg(x){ if(!x) return null; const vz=new Set(), pool=(B.ag||[]).concat(B.agD||[]).filter(y=>!vz.has(y._id)&&vz.add(y._id)); let xs=x.carga?pool.filter(y=>y.carga===x.carga&&y.status!=='cancelado'&&y.status!=='devolvido'):[x]; if(!xs.length) xs=[x];
+  function cargaDoAg(x){ if(!x) return null; if(!x._id) return cargaDoAg0(x); return memo('cda',x._id+'|'+(x.carga||'')+'|'+(x.status||''),()=>cargaDoAg0(x)); }
+  /* agendamentos (abertos + fechados de hoje a 2 dias) por nº de carga, montado uma vez por desenho */
+  const agPorCarga=()=>memo('apc','',()=>{ const vz=new Set(), m=new Map(); (B.ag||[]).concat(B.agD||[]).forEach(y=>{ if(vz.has(y._id)) return; vz.add(y._id); if(!y.carga) return; const l=m.get(y.carga); if(l) l.push(y); else m.set(y.carga,[y]); }); return m; });
+  function cargaDoAg0(x){ let xs=x.carga?(agPorCarga().get(x.carga)||[]).filter(y=>y.status!=='cancelado'&&y.status!=='devolvido'):[x]; if(!xs.length) xs=[x];
     const its=xs.flatMap(y=>(y.itens||[]).map(i=>({ped:pedsDe(y).join(', '),c:i.cod||i.c||'',d:i.desc||i.d||'',q:+(i.qtd!=null?i.qtd:i.q)||0,un:i.un||i.um||'',emp:empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''),fatd:fatCarga(y.carga,empCurta((y.empresa&&(y.empresa.nome||y.empresa.cod&&('Empresa '+y.empresa.cod)))||''))})));
     const emp=empCurta((x.empresa&&(x.empresa.nome||x.empresa.cod&&('Empresa '+x.empresa.cod)))||'');
     if(its.length) return {k:'ag',id:x._id,num:x.carga||'',emp,t:x.carga?'carga '+x.carga:'pedido '+pedsDe(x).join(', '),cli:[...new Set(xs.map(y=>y.cliente).filter(Boolean))].join(' / '),it:()=>its};
@@ -1114,8 +1126,8 @@
   P.bordoSolPronto=()=>{ try{ iniciar(); }catch(e){} return !!B.lido.sol; };
   P.bordoSolInfo=peds=>{ try{ const ps=(peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean); if(!ps.length||!B.sol) return null; const x=B.sol.find(s=>s.aberto!==false&&s.st!=='cancelado'&&(s.peds||[]).some(p=>ps.includes(String(p).replace(/\D/g,'')))); return x?{rep:x.repNome||'',dia:(x.quer&&x.quer.dia)||'',turno:(x.quer&&x.quer.turno)||'',cli:x.cli||'',origem:x.origem||'',st:x.st,recebido:x.recebido||'',carrAte:x.prazoCarr||'',peds:(x.peds||[]).map(p=>String(p).replace(/\D/g,'')).filter(Boolean)}:null; }catch(e){ return null; } };
   /* 30/11/2026 · "incluir poder pesquisar": filtra os cartões das 3 colunas sem redesenhar */
-  function sqAplica(){ const ps=norm(B.sq||'').split(/\s+/).filter(Boolean); document.querySelectorAll('.bd-col').forEach(c=>{ let n=0, t=0; c.querySelectorAll('.bd-cd').forEach(a=>{ t++; const ok=ps.every(p=>(a.dataset.b||'').includes(p)); a.style.display=ok?'':'none'; if(ok) n++; });
-      const sp=c.querySelector('.bd-colh span'); if(sp) sp.textContent=ps.length?n+' de '+t:String(t); let vz=c.querySelector('.bd-sqvz'); if(ps.length&&t&&!n){ if(!vz){ vz=document.createElement('p'); vz.className='bd-colvz bd-sqvz'; c.appendChild(vz); } vz.textContent='Nada com "'+(B.sq||'').trim()+'".'; } else if(vz) vz.remove(); }); }
+  function sqAplica(){ const ps=norm(B.sq||'').split(/\s+/).filter(Boolean); document.querySelectorAll('.bd-col').forEach(c=>{ let n=0, t=0; c.querySelectorAll('.bd-cd').forEach(a=>{ t++; const ok=ps.every(p=>(a.dataset.b||'').includes(p)), dv=ok?'':'none'; if(a.style.display!==dv) a.style.display=dv; if(ok) n++; });
+      const sp=c.querySelector('.bd-colh span'), tx=ps.length?n+' de '+t:String(t); if(sp&&sp.textContent!==tx) sp.textContent=tx; /* 07/12: só mexe se mudou */ let vz=c.querySelector('.bd-sqvz'); if(ps.length&&t&&!n){ if(!vz){ vz=document.createElement('p'); vz.className='bd-colvz bd-sqvz'; c.appendChild(vz); } const vt='Nada com "'+(B.sq||'').trim()+'".'; if(vz.textContent!==vt) vz.textContent=vt; } else if(vz) vz.remove(); }); }
   if(!window.__bdSq){ window.__bdSq=1; document.addEventListener('input',e=>{ if(e.target&&e.target.id==='bd-sq'){ B.sq=e.target.value; sqAplica(); } }); }
   /* 04/12 ("um botão no quadro do Focco para o faturamento pedir agendamento; vai para Solicitações recebidas, ele avalia e confirma"):
      solicitação feita pelo cartão do Focco (focRec) fica em Recebidas até alguém passar para "Carga montada" */

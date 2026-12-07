@@ -1033,3 +1033,22 @@ Pedido: "o que fazer quando vamos antecipar alguém que seria amanhã?" → "eu 
 - Selo "↻ Reagendado · era qui 03/12" (`reagSelo`/`reagUlt`: último reag não antecipação que trouxe a data atual) no quadro e na linha da TV Agendados
   (laranja); "Reagendados hoje N" no topo da TV (cargas com mudança de dia feita hoje, só aparece se > 0).
 - Teste: `testes/teste-reagenda.js` (9). `teste-antecipa` e `teste-agendamentos` ajustados para o novo nome do cartão.
+
+## 07/12/2026 · v398 · Telas fluidas (Agendamentos e Diário de bordo) — `js/01-base-producao.js`, `modulos/bordo.js`, `modulos/agendamentos.js`
+Pedido (com vídeo): "a tela anda travando, tem que ser o mais fluida possível". No vídeo, com a busca "9122602" no quadro, a cada atualização do banco
+a tela mostrava TODOS os cartões por um instante e voltava ao filtro.
+- Causas: (1) `render()` jogava fora o `#view` inteiro (`innerHTML`) a cada atualização: ~5 mil elementos no quadro, ~50 ms de tela parada, rolagem/estado
+  perdidos; (2) a busca do quadro era reaplicada com `setTimeout` — DEPOIS de o navegador pintar a tela sem filtro (o "pisca"); (3) montar o quadro
+  chamava `cargaDoAg`/`focCargas`/`agsLocal`/`fatCarga`/`focDiaCarga` centenas de vezes, cada uma varrendo tudo (metade do tempo).
+- `MORPH_VIEWS` (bordo, bordosol, bordotv, bordorel, bordomot, agsol, agcal, agendamentos): `viewMorph` compara com o que está na tela e troca só o que
+  mudou (`morphNo`/`morphFilhos`, `isEqualNode` para pular o igual; campo com foco não é tocado; iframe não recarrega). HTML igual ao último = não mexe.
+  As demais telas continuam com `innerHTML`. Quem escrever direto no `#view` precisa zerar `#view.__html`.
+- Busca do quadro (`sqAplica`) roda em microtarefa (antes de pintar) e só escreve o que mudou. Ganchos que mexem na tela depois do desenho devem
+  rodar em `Promise.resolve().then(...)`, nunca `setTimeout`, nestas telas.
+- `memo(nome,chave,fn)` no bordo.js: resultado guardado só durante UM desenho (zera na microtarefa seguinte) para cargaDoAg, focCargas, agsLocal,
+  fatCarga, índice das cargas do Focco (`gerIdx`) e agendamentos por carga (`agPorCarga`). `soma()` dos agendamentos idem (`tickA`).
+- Medido no ambiente de teste com 300 agendamentos / 60 cargas / 30 caminhões: quadro 97 → 39 ms por atualização, sem refazer a tela;
+  TV Diário 33 → 27, TV Agendados 47 → 37, Diário 29 → 20.
+- Teste: `testes/teste-fluido.js` (9): nenhum quadro pisca em 6 atualizações, mesmo elemento antes/depois, rolagem mantida, redesenho sem mudança não toca
+  na tela. Os 64 testes das 8 telas passaram, exceto 5 que já falhavam igual na v397 publicada (agcompleta, agendcalc, agendger, agendquadro;
+  faltapdf/agendamentos precisam do leitor de PDF no ambiente).

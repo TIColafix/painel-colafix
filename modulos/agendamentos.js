@@ -176,7 +176,12 @@
   /* soma de vários pedidos, ITEM A ITEM (pedido de 24/11: "a somatória dos paletes por dia tem que ser por item"):
      junta a quantidade de cada código em todos os pedidos e divide pelo palete daquele item; o total = soma dos itens.
      {un:{SC:1000}, it:[{cod,desc,un,q,pp,pal}], pal, semPal:[códigos], n, val} */
-  function soma(xs){ const r={un:{},it:[],pal:0,semPal:[],n:xs.length,val:0,kg:0,semKg:0}, m=new Map();
+  /* 07/12/2026 ("a tela anda travando"): a mesma soma era refeita várias vezes por desenho (dia, grupo, total). Guardada só durante UM desenho
+     (zera na microtarefa seguinte); a chave são os agendamentos e a hora da última gravação de cada um. */
+  const tickA={m:null};
+  function soma(xs){ if(!tickA.m){ tickA.m=new Map(); Promise.resolve().then(()=>{ tickA.m=null; }); } const k=xs.map(x=>(x._id||'?')+':'+(x.atualizado||x.em||'')+':'+(x.itens||[]).map(i=>i.cod+'='+(i.qtd||'')+'/'+(i.pend==null?'':i.pend)+'/'+(i.saldo==null?'':i.saldo)).join(',')).join('|');
+    if(tickA.m.has(k)) return tickA.m.get(k); const r=soma0(xs); tickA.m.set(k,r); return r; }
+  function soma0(xs){ const r={un:{},it:[],pal:0,semPal:[],n:xs.length,val:0,kg:0,semKg:0}, m=new Map();
     xs.forEach(x=>{ r.val+=+x.total||0; (x.itens||[]).forEach(i=>{ const q=qtdDe(i); if(!(q>0)) return; const c=String(i.cod).toUpperCase();
       const u=i.un||'un'; r.un[u]=(r.un[u]||0)+q; const o=m.get(c)||{cod:i.cod,desc:i.desc,un:u,q:0,pp:0,kg:0}; o.q+=q; const ku=kgUn(i.desc); o.kg+=q*ku; r.kg=(r.kg||0)+q*ku; if(!ku) r.semKg=(r.semKg||0)+1; o.v=(o.v||0)+(+i.qtd>0?(+i.valor||0)*q/(+i.qtd):(+i.valor||0)); if(!o.pp) o.pp=ppDe(i);
       /* empresa: quanto o pedido pede e o saldo daquela empresa no PDF mais recente (para saber o que transferir) */

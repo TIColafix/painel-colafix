@@ -969,3 +969,21 @@ Pedido: "agora que temos o módulo do faturamento que traz agendamento e saldo, 
   A janela de clientes (`B.tv.cli`) continua fechando em 1 min.
 - Teste: `testes/teste-agvivo.js` (9). Passaram também bordo (56), tvcgitens, tvcliente, tvagend2, cargatroca, cargaemp, totdia, totpatio, agitens, cargamudou, solitens,
   solcarga, repmot e os 25 testes que citam agKind/"Sem agenda".
+- (mesma v393, revisão da tela "existe algo que ainda esteja falhando?")
+  - `agsVivosEnt` procura também nos agendamentos de hoje a 2 dias úteis já FECHADOS (`agPool` = `B.agD` + `B.ag`) e aceita `status:'carregado'`: o caminhão que chegou
+    sem agenda e já carregou mostra a agenda certa.
+  - TV Agendados: `entDoAg` acha também o caminhão ligado só pelo nº da carga (índice `vivoIdx`, uma vez por tela) → "Nº X · no pátio".
+    Finalizados de hoje ligados assim também contam em "Agendados hoje/Já chegaram".
+  - "Peso do dia" agora soma também o peso dos agendamentos dos caminhões finalizados hoje (antes era só o que ainda estava na lista).
+  - Linha de prioridade (`tr.prio`) sem o fundo creme: era quase igual ao "Faturado" da legenda (`tr.fatr`). Fica só a barra laranja e o selo ★ Prioridade.
+  - `teste-agvivo` passou a 14. Não mexido (processo, não defeito): coluna Entrada vazia (ninguém aperta "Entrou"), coluna Horário vazia.
+  - "Por enquanto não estamos marcando horário": na TV Agendados a coluna Horário só aparece se alguma carga da lista tiver hora ou veículo (`B._tvHr`);
+    sem ela são 6 colunas e Cliente fica mais largo. Volta sozinha quando começarem a marcar. `teste-agvivo` passou a 15.
+
+## 07/12/2026 · v394 · TV do diário › Pesquisar: filtro por empresa (`modulos/bordo.js`)
+- "no pesquisar conseguimos colocar um filtro por empresa?": na barra do Pesquisar, botões Todas / Colafix / Fixcol (`bd-tvemp`, `B.tv.emp`).
+  Cada linha leva `data-emp` (Diário: empresa da carga de `cargaDaEnt`; Agendados: `x.empresa`; celular: idem) e `tvQAplica` filtra texto + empresa juntos.
+  Caminhão sem carga não tem empresa: some quando escolhe Colafix ou Fixcol. Continua ao trocar de aba; fechar a pesquisa (ou 3 min parada) volta para Todas.
+- Teste: `testes/teste-tvemp.js` (10). Os 27 testes da TV passaram (o `teste-faltapdf` falha igual na v393: falta o leitor de PDF no ambiente de teste).
+- A v393 publicada às 13:45 era o primeiro zip; esta v394 leva junto o resto da v393 (agenda de caminhão já carregado, peso do dia, "no pátio" pelo nº da carga,
+  cor da prioridade, coluna Horário escondida).

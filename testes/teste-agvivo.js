@@ -12,6 +12,9 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ag('a3',{pedido:'170999',carga:'0412202699',data:AM});                                        ent('n3',3,{peds:['170999'],agKind:'atrasado',agData:'2026-12-03'});
  ent('n4',4,{peds:['171111']});
  ag('a5',{pedido:'172222',carga:'0111111111',data:AM});                                        ent('n5',5,{peds:['172222']});
+ ag('a6',{pedido:'170600',carga:'0312202600',data:HJ,prio:{em:T0,por:'x'}});                   ent('n6',6,{carga:'312202600'});
+ ag('a7',{pedido:'170700',carga:'0312202700',data:HJ,status:'carregado',aberto:false,itens:[{cod:'AC0001',desc:'ARGAMASSA AC1 20 KG',un:'SC',qtd:2000,pend:2000}]});
+ ent('n7',7,{carga:'312202700',et:{mix:T0,fat:T0,carr:T0,fim:new Date(Date.now()-20*60000).toISOString()}});
  D['cargasfocco/gerenciar']={lido:T0,em:T0,cargas:{'0222222222':{dia:HJ,emp:'Empresa 9 - FIXCOL ARGAMASSAS',peds:[{n:'172222',cli:'CLIENTE 5',it:[{c:'AC0001',d:'ARGAMASSA AC1',q:96,um:'SC'}]}]},
    '0712202614':{dia:AM,emp:'Empresa 9 - FIXCOL ARGAMASSAS',peds:[{n:'170476',cli:'CLIENTE a1',it:[{c:'AC0001',d:'ARGAMASSA AC1',q:100,um:'SC'}]}]}}};
  d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
@@ -25,6 +28,18 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Nº 3: a agenda gravada na chegada continua ("Atrasado · era 03/12")', /Atrasado/.test(A[3]||'')&&/03\/12/.test(A[3]||''), A[3]);
  ok('Nº 4: sem agendamento nenhum → "Sem agenda"', /^Sem agenda/.test(A[4]||''), A[4]);
  ok('Nº 5: pedido mudou de carga no Focco; o agendamento vai junto para a carga nova (v390) e a Agenda acompanha', /^Agendado p\/ /.test(A[5]||'')&&(A[5]||'').includes(br(AM)), A[5]);
+ ok('Nº 7: já carregou (agendamento fechado) e chegou sem agenda → "✓ Agendado p/ hoje"', /✓ Agendado p\/ hoje/.test(A[7]||''), A[7]);
+ await p.click('[data-act="bd-tvaba"][data-v="agend"]'); await H.dorme(900);
+ const T=await p.evaluate(()=>{ const hd=[...document.querySelectorAll('span')].map(x=>x.innerText).join(' | '); const r6=[...document.querySelectorAll('tr')].find(r=>/312202600/.test(r.innerText));
+   const dia=document.querySelector('tr.dia .agdr'); return {hd,r6:r6?r6.innerText.replace(/\s+/g,' '):'',bg:r6?getComputedStyle(r6).backgroundColor:'',dia:dia?dia.innerText:''}; });
+ const num=t=>{ const m=String(t).match(/([\d.,]+)\s*(t|kg)/); if(!m) return 0; const v=+m[1].replace(/\./g,'').replace(',','.'); return m[2]==='t'?v*1000:v; };
+ const pd=(T.hd.match(/Peso do dia ([^|]+)/)||[])[1]||'';
+ ok('TV Agendados: carga ligada só pelo nº mostra "Nº 6 · no pátio"', /Nº 6 · no pátio/.test(T.r6), T.r6);
+ ok('TV Agendados: hoje 3 (2 abertos + o nº 7 finalizado) e já chegaram 3', /Agendados hoje 3/.test(T.hd)&&/Já chegaram 3/.test(T.hd), T.hd.slice(0,300));
+ ok('Peso do dia soma a carga que já saiu (maior que o peso das cargas na lista de hoje)', num(pd)>num(T.dia), pd+' × '+T.dia);
+ ok('Ninguém marcou hora: a coluna Horário some da TV Agendados', await p.evaluate(()=>{ const t=document.querySelector('table.ag2'); return !!t&&![...t.querySelectorAll('th')].some(h=>/Horário/.test(h.innerText))&&!t.querySelector('td.aghr')&&[...t.querySelectorAll('tr.dia td')].every(td=>td.colSpan===6); }));
+ ok('Prioridade sem o fundo creme do Faturado', !/255, 244, 224/.test(T.bg), T.bg);
+ await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(700);
  /* janela dos itens */
  await p.click('[data-act="bd-tvit"][data-v="n1"]'); await H.dorme(700);
  ok('A janela dos itens abre', !!(await p.$('.bd-tvit')));

@@ -10,7 +10,8 @@
 VIEWS.prodanl={nome:'Análise PCP',ic:'analise',mob:'Análise'}; CRUMB.prodanl='Análise PCP';
 VIEWS.prodimp={nome:'Importar dados',ic:'baixar',mob:'Importar'}; CRUMB.prodimp='Importar dados';
 const aj7ImpOk=()=>{ try{ return !!VIEWS.anlbase&&viewOk('anlbase'); }catch(e){ return false; } };
-const AJ7_IMP=['anlbase','anlapt'];
+/* telas do sistema (Base de dados, Painel × sistema, Estoque Focco, Inventário…) = o grupo "Sistema" da Análise: ficam na aba Importar dados */
+const AJ7_IMP={ includes(v){ if(v==='anlbase'||v==='anlapt') return true; try{ const g=(NAV_GRP.analise||[]).find(x=>x.k==='sis'); return !!(g&&g.v.includes(v)); }catch(e){ return false; } } };
 /* administradora: a Análise não tem mais item na lateral → qualquer tela dela abre dentro da Produção */
 const aj7SemLat=()=>{ try{ return sbPerfil()==='adm'&&mTabs(MODS.find(m=>m.id==='producao')).includes('prodanl'); }catch(e){ return false; } };
 const aj7Rel=v=>{ try{ return sbPerfil()==='adm'&&typeof ADM_REL!=='undefined'&&ADM_REL.includes(v); }catch(e){ return false; } }; /* Previsto × Realizado etc. ficam em Relatórios */

@@ -1104,3 +1104,10 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - (08/12) Análise PCP e Importar dados SAÍRAM da lateral da administradora (ADMG/ADMA sem 'analise'/'importar'; ADM_FORA impede cair em Outros).
   Para ela, qualquer tela da Análise (busca, avisos) abre dentro da Produção (aj7SemLat), exceto as de Relatórios (ADM_REL).
   Na Produção, a linha de baixo repete os grupos da Análise (navGrupos, sem o do sistema). Testes atualizados: aj0712 (14), menugrupos, anlorg.
+
+## v403 · 07/12/2026 · Análise PCP › Produzir › "Cargas do dia" (js/99b-cargas-dia.js, prefixo cgd)
+- Versão da Análise dos "Totais do dia" da TV do Diário: Hoje (com os que ficaram) · 2 dias úteis · "Hoje até" (soma). Só o que falta carregar
+  (pend dos agendamentos abertos, window.__agend). Chips: paletes fechados, sacos soltos, sacos no total, paletes com soltos, peso, materiais, cargas;
+  por empresa; "sem saldo suficiente". Saldo = x.base da Análise; Saldo depois = saldo − o que sai de hoje até o dia (sem produção).
+- Tocar no material: janela própria (por dia, cargas com cliente/empresa/paletes, ordens abertas, Focco informativo) + "Abrir o item completo da Análise".
+- Aba Importar dados da Produção agora junta todo o grupo Sistema da Análise (AJ7_IMP). Teste: testes/teste-cgd.js (15).

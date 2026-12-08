@@ -1092,3 +1092,9 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - A linha (`.orow.mko-verm` / `.mko-amar`) fica com fundo pastel e barra à esquerda. Na Programação aparece "Marcadas N" (`S.mko.so`) que mostra só as marcadas.
 - Teste: `testes/teste-mko.js` (11). Falhas antigas iguais à v400: teste-organizacao, teste-menulateral, teste-pedidos1811, teste-pedidos2610.
 - (v401) "e verde": terceira cor `verd` (verde pastel, barra #6FBF8E). Filtro "Marcadas" conta as três. `teste-mko` passou a 12.
+
+## v402 · 07/12/2026 · pedidos de ajuste (js/99-ajustes0712.js)
+- Produção: sai a aba **Painel** (prodpainel); abrir o módulo ou link antigo cai na Programação.
+- Nova aba **Análise PCP** (pseudo-view `prodanl` → `anlest`) logo depois de Programação; só aparece para quem tem acesso à Análise.
+- Programação: saem os cartões Abertas · Para hoje · Pendente · Sem linha (`.prog-k`); a fila das sem linha (`.pfila`) continua.
+- Teste: testes/teste-aj0712.js (7). teste-organizacao atualizado.

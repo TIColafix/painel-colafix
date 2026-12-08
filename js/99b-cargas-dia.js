@@ -160,71 +160,48 @@ document.head.insertAdjacentHTML('beforeend',`<style id="cgd-css">
 </style>`);
 try{ if(window.Painel) window.Painel.cargasDia=()=>{ const L=cgdLista(); return {ds:L.D.ds,n:L.xs.length,cargas:L.nCg,itens:L.xs.map(i=>({c:i.c,q:i.q,saldo:i.saldo,dep:i.dep,pal:i.z,pe:i.pe}))}; }; }catch(e){}
 /* 07/12/2026 ("tenho como tirar um PDF do dia ou do filtro, no padrão do PDF?"): botão "PDF" — o que está na tela (dia, empresa, só sem saldo, busca),
-   no padrão dos PDFs do painel (jsPDF, A4 retrato, cabeçalho azul-petróleo): totais, por empresa, sem saldo, tabela por material e,
-   depois, o detalhe de cada material com as cargas (dia, carga, cliente, empresa, quantidade, paletes). */
-async function cgdPdf(){ try{ await carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js'); }catch(e){}
-  if(!window.jspdf) return toast('Gerador de PDF indisponível. Recarregue a página.');
+   no PADRÃO do painel (Painel.pdf, js/34: faixa azul com as logos, quadros, seções com a marca vermelha, tabelas zebradas, rodapé):
+   Total · Por empresa · Sem saldo suficiente · Materiais · Cargas por material. (08/12: o 1º saiu com jsPDF solto e ela disse "não está no padrão".) */
+async function cgdPdf(){ const PP=window.Painel&&window.Painel.pdf; if(!PP||!PP.novo) return toast('O gerador de PDF ainda não carregou. Tente de novo.');
+  try{ if(!(window.jspdf&&window.jspdf.jsPDF)) await (PP.carregar?PP.carregar():carregarScript('https://cdnjs.cloudflare.com/ajax/libs/jspdf/2.5.1/jspdf.umd.min.js')); }catch(e){}
+  if(!(window.jspdf&&window.jspdf.jsPDF)) return toast('O gerador de PDF não carregou. Confira a internet e tente de novo.');
   const L=cgdLista(), F=S.cgd, ds=L.D.ds, qn=agpNorm(F.q).split(/\s+/).filter(Boolean);
   const qOf=i=>F.emp?(i.pe[F.emp]||0):i.q, csOf=i=>F.emp?i.cs.filter(z=>z.emp===F.emp):i.cs;
   const xs=L.xs.filter(i=>(!F.emp||i.pe[F.emp])&&(!F.so||(i.dep!=null&&i.dep<0))&&qn.every(w=>agpNorm([i.c,i.d,i.cs.map(z=>z.cli+' '+z.carga).join(' ')].join(' ')).includes(w)));
   if(!xs.length) return toast('Nada para listar neste filtro.');
-  const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}), W=210, ML=10, CW=W-2*ML, nf=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?1:d});
-  const fit=(t,w)=>{ t=String(t||''); if(doc.getTextWidth(t)<=w) return t; while(t.length>2&&doc.getTextWidth(t+'…')>w) t=t.slice(0,-1); return t+'…'; };
-  const sc=i=>String(i.un||'').toUpperCase()==='SC', u=i=>String(i.un||'').toLowerCase();
+  const nf=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?1:d}), sc=i=>String(i.un||'').toUpperCase()==='SC', u=i=>String(i.un||'').toLowerCase();
   const palT=(i,q)=>{ const z=cgdPal(q,i.pp); return z?(z.f?z.f+' pal.'+(z.r?' + '+nf(z.r)+' '+u(i):''):nf(z.r)+' '+u(i)):'—'; };
+  const sd=i=>i.dep==null?'—':(i.dep<0?'−'+nf(-i.dep,0):nf(i.dep,0)), curto=t=>String(t||'').replace(/^ARGAMASSA\s+/i,'');
   const emps=[...new Set(xs.flatMap(i=>Object.keys(i.pe)))].filter(e=>!F.emp||e===F.emp).sort((a,b)=>(a==='Sem empresa')-(b==='Sem empresa')||a.localeCompare(b)), multi=emps.length>1;
-  let pf=0, sol=0, tsc=0, palT2=0; const cgSet=new Set(); xs.forEach(i=>{ const q=qOf(i), z=cgdPal(q,i.pp); if(sc(i)) tsc+=q; if(z){ pf+=z.f; if(sc(i)) sol+=z.r; palT2+=q/i.pp; } else if(sc(i)) sol+=q; csOf(i).forEach(c=>cgSet.add(c.carga||c.id)); });
+  const tot=fn=>{ let pf=0, sol=0, tsc=0, pal=0; const cg=new Set(); xs.forEach(i=>{ const q=fn(i); if(!q) return; const z=cgdPal(q,i.pp); if(sc(i)) tsc+=q; if(z){ pf+=z.f; if(sc(i)) sol+=z.r; pal+=q/i.pp; } else if(sc(i)) sol+=q; }); return {pf,sol,tsc,pal}; };
+  const T=tot(qOf), cgSet=new Set(); xs.forEach(i=>csOf(i).forEach(c=>cgSet.add(c.carga||c.id)));
   let kg=0; try{ const r=window.Painel.agSomaItens(xs.map(i=>({c:i.c,d:i.d,un:i.un,q:qOf(i)}))); kg=r&&r.kg||0; }catch(e){}
-  const per=F.d==='ac'?'Hoje até '+cgdNomeD('ac',ds).replace(/^Hoje até /,''):cgdNomeD(F.d,ds).replace(/^Hoje · /,'Hoje, ');
-  const filt=[F.emp?'Empresa '+F.emp:'',F.so?'só sem saldo':'',F.q?'busca "'+F.q+'"':''].filter(Boolean).join(' · ');
-  const ag=new Date(), quem=((S.nomes||{})[S.uid])||'';
-  /* título */
-  doc.setFont('helvetica','bold'); doc.setFontSize(17); doc.setTextColor(22,60,82); doc.text('Cargas do dia',ML,16); doc.setTextColor(0);
-  doc.setFont('helvetica','normal'); doc.setFontSize(10.5); doc.text(per+'  ·  o que falta carregar'+(filt?'  ·  '+filt:''),ML,22.5);
-  doc.setFontSize(8.5); doc.setTextColor(100); doc.text('Gerado em '+ag.toLocaleDateString('pt-BR')+' às '+ag.toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})+(quem?' por '+quem:''),ML,27.5); doc.setFontSize(7.8); doc.text('Saldo = estoque da base da Análise PCP · Saldo depois = saldo − o que sai de hoje até o dia, sem contar a produção.',ML,31.5); doc.setTextColor(0);
-  /* cartões */
-  let y=35; const ks=[[pf,'paletes fechados',1],[nf(sol,0),'sacos soltos'],[nf(tsc,0),'sacos no total'],[palT2?nf(palT2,2):'—','paletes (c/ soltos)'],[kg?nf(kg/1000,1)+' t':'—','peso'],[xs.length,'materiais'],[cgSet.size,'cargas']];
-  const kw=(CW-6*2)/7; ks.forEach(([v,t,pri],k)=>{ const x=ML+k*(kw+2); if(pri) doc.setFillColor(22,60,82); else doc.setFillColor(236,241,244); doc.roundedRect(x,y,kw,15,2,2,'F');
-    doc.setTextColor(pri?255:22,pri?255:60,pri?255:82); doc.setFont('helvetica','bold'); doc.setFontSize(13); doc.text(String(v),x+3,y+7.5); doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(pri?225:90); doc.text(t,x+3,y+12.3); });
-  doc.setTextColor(0); y+=20;
-  /* por empresa */
-  if(emps.length&&!(emps.length===1&&emps[0]==='Sem empresa')){ doc.setFontSize(9.5); let x=ML; emps.forEach(em=>{ let f=0,r=0; xs.forEach(i=>{ const q=i.pe[em]||0; if(!q) return; const z=cgdPal(q,i.pp); if(z){ f+=z.f; if(sc(i)) r+=z.r; } else if(sc(i)) r+=q; });
-      const t1=em+':', t2=' '+f+' palete'+(f===1?'':'s')+' fechado'+(f===1?'':'s')+(r?' + '+nf(r,0)+' sc soltos':''); doc.setFont('helvetica','bold'); doc.text(t1,x,y); const w1=doc.getTextWidth(t1); doc.setFont('helvetica','normal'); doc.text(t2,x+w1,y); x+=w1+doc.getTextWidth(t2)+8; }); y+=6; }
-  /* sem saldo */
+  const per=F.d==='ac'?cgdNomeD('ac',ds):cgdNomeD(F.d,ds).replace(/^Hoje · /,'Hoje, ');
+  const filt=[F.emp?'só '+F.emp:'',F.so?'só sem saldo':'',F.q?'busca "'+F.q+'"':''].filter(Boolean).join(' · ');
   const fal=xs.filter(i=>i.dep!=null&&i.dep<0).sort((a,b)=>a.dep-b.dep);
-  if(fal.length){ doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.setTextColor(160,30,25); const t=fal.length+' sem saldo suficiente:'; doc.text(t,ML,y); const tw=doc.getTextWidth(t)+3; doc.setFont('helvetica','normal');
-    const ls=doc.splitTextToSize(fal.map(i=>i.c+' −'+nf(-i.dep,0)).join('    '),CW-tw); ls.forEach((l,k)=>{ doc.text(l,ML+tw,y+k*4.5); }); y+=ls.length*4.5+2; doc.setTextColor(0); }
-  else { doc.setFontSize(9.5); doc.setTextColor(46,107,79); doc.text('O saldo da base cobre todos os materiais deste filtro.',ML,y); doc.setTextColor(0); y+=6; }
-  /* tabela */
-  const ab=em=>String(em).split(/\s+/)[0];
-  const cols=[['Código',16,'l'],['Material',40,'l'],['Quantidade',20,'r'],['Pal. fech.',14,'r'],['Soltos',15,'r']].concat(multi?emps.map(em=>[ab(em),23,'r',em]):[]).concat([['Saldo',15,'r'],['Saldo depois',19,'r'],['Cargas',11,'r']]);
-  const sw=cols.reduce((a,c)=>a+c[1],0); cols[1][1]+=CW-sw;
-  const head=()=>{ doc.setFillColor(22,60,82); doc.rect(ML,y-4,CW,6.5,'F'); doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(7.8); let x=ML+1.5; cols.forEach(([t,w,al])=>{ doc.text(t,al==='r'?x+w-2:x,y,{align:al==='r'?'right':'left'}); x+=w; }); doc.setTextColor(0); y+=6.5; };
-  y+=3; head();
-  xs.forEach((i,k)=>{ if(y>284){ doc.addPage(); y=16; head(); } const q=qOf(i), z=cgdPal(q,i.pp), neg=i.dep!=null&&i.dep<0;
-    if(k%2){ doc.setFillColor(246,248,249); doc.rect(ML,y-3.6,CW,5.4,'F'); }
-    const v={'Código':i.c,'Material':String(i.d||'').replace(/^ARGAMASSA\s+/i,'').replace(/\s+EMB\s+/i,' '),'Quantidade':nf(q)+' '+u(i),'Pal. fech.':z?String(z.f||'—'):'—','Soltos':z?(z.r?nf(z.r)+' '+u(i):'—'):'s/ palete','Saldo':i.saldo==null?'fora da base':nf(i.saldo,0),'Saldo depois':i.dep==null?'—':(neg?'−'+nf(-i.dep,0):nf(i.dep,0)),'Cargas':String(new Set(csOf(i).map(c=>c.carga||c.id)).size)};
-    let x=ML+1.5; doc.setFontSize(8.2); cols.forEach(([t,w,al,em])=>{ let s=em?((i.pe[em]||0)?palT(i,i.pe[em]):'—'):v[t]; doc.setFontSize(em||t==='Material'?7.6:8.2); doc.setFont('helvetica',t==='Código'||t==='Quantidade'||t==='Saldo depois'?'bold':'normal'); if(t==='Saldo depois'&&neg) doc.setTextColor(179,38,30);
-      doc.text(al==='r'?String(s):fit(s,w-2.5),al==='r'?x+w-2:x,y,{align:al==='r'?'right':'left'}); doc.setTextColor(0); x+=w; });
-    doc.setDrawColor(225); doc.line(ML,y+1.8,W-ML,y+1.8); y+=5.4; });
-  /* detalhe por material */
-  const dc=[['Dia',22,'l'],['Carga',24,'l'],['Cliente',70,'l'],['Empresa',30,'l'],['Quantidade',22,'r'],['Paletes',22,'r']]; const dw=dc.reduce((a,c)=>a+c[1],0); dc[2][1]+=CW-dw;
-  const dhead=()=>{ doc.setFillColor(22,60,82); doc.rect(ML,y-4,CW,6.5,'F'); doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(7.8); let x=ML+1.5; dc.forEach(([t,w,al])=>{ doc.text(t,al==='r'?x+w-2:x,y,{align:al==='r'?'right':'left'}); x+=w; }); doc.setTextColor(0); y+=6.5; };
-  if(y>250){ doc.addPage(); y=16; } else y+=6;
-  doc.setFont('helvetica','bold'); doc.setFontSize(12); doc.setTextColor(22,60,82); doc.text('Detalhe por material',ML,y); doc.setTextColor(0); y+=6; dhead();
-  xs.forEach(i=>{ const q=qOf(i), cs=csOf(i).slice().sort((a,b)=>(a.k-b.k)||b.q-a.q); if(y>272){ doc.addPage(); y=16; dhead(); }
-    doc.setFillColor(232,238,242); doc.rect(ML,y-4,CW,6.8,'F'); doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.text(String(i.c),ML+1.5,y+0.4);
-    doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text(fit(i.d,95),ML+20,y+0.4);
-    doc.setFont('helvetica','bold'); doc.setFontSize(9); const neg=i.dep!=null&&i.dep<0; doc.text(nf(q)+' '+u(i)+'   '+palT(i,q),W-ML-2,y+0.4,{align:'right'}); y+=6;
-    doc.setFont('helvetica','normal'); doc.setFontSize(7.8); doc.setTextColor(90); doc.text('Saldo da base '+(i.saldo==null?'—':nf(i.saldo,0))+'  ·  saldo depois ',ML+1.5,y); const wx=doc.getTextWidth('Saldo da base '+(i.saldo==null?'—':nf(i.saldo,0))+'  ·  saldo depois ');
-    if(neg) doc.setTextColor(179,38,30); doc.setFont('helvetica','bold'); doc.text(i.dep==null?'—':(neg?'−'+nf(-i.dep,0)+' (falta produzir)':nf(i.dep,0)),ML+1.5+wx,y); doc.setTextColor(0); y+=5;
-    cs.forEach(c=>{ if(y>284){ doc.addPage(); y=16; dhead(); doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.text(i.c+' (continuação)',ML+1.5,y); y+=5; }
-      const v={'Dia':(c.k===0?'Hoje ':'')+ds[c.k].slice(8,10)+'/'+ds[c.k].slice(5,7)+(c.atr?' (de '+c.atr.slice(8,10)+'/'+c.atr.slice(5,7)+')':''),'Carga':c.carga||'—','Cliente':c.cli||'—','Empresa':c.emp==='Sem empresa'?'—':c.emp,'Quantidade':nf(c.q)+' '+u(i),'Paletes':palT(i,c.q)};
-      let x=ML+1.5; doc.setFontSize(8.2); dc.forEach(([t,w,al])=>{ doc.setFont('helvetica',t==='Quantidade'?'bold':'normal'); doc.text(al==='r'?String(v[t]):fit(v[t],w-2.5),al==='r'?x+w-2:x,y,{align:al==='r'?'right':'left'}); x+=w; });
-      doc.setDrawColor(225); doc.line(ML,y+1.8,W-ML,y+1.8); y+=5.4; });
-    y+=2.5; });
-  const np=doc.getNumberOfPages(); for(let p=1;p<=np;p++){ doc.setPage(p); doc.setFontSize(7.5); doc.setTextColor(140); doc.text('Painel Colafix · Análise PCP · Cargas do dia',ML,292); doc.text('página '+p+' de '+np,W-ML,292,{align:'right'}); }
-  const nome='cargas-do-dia-'+(F.d==='ac'?'ate-'+ds[2]:ds[F.d])+(F.emp?'-'+F.emp.toLowerCase().replace(/[^a-z0-9]+/g,'-'):'')+(F.so?'-sem-saldo':'')+'.pdf';
-  if(window.__cgdPdfTeste){ window.__cgdPdfTeste({nome,paginas:np}); return; }
-  doc.save(nome); }
+  try{ const img=await PP.imgs(), Q=PP.novo('Cargas do dia · '+per,'O que falta carregar · '+xs.length+' materia'+(xs.length===1?'l':'is')+' · '+cgSet.size+' carga'+(cgSet.size===1?'':'s')+(filt?' · '+filt:''),img); Q.capa();
+    Q.secao('Total','saldo = estoque da base da Análise PCP');
+    Q.kpis([{t:'Paletes fechados',v:String(T.pf),s:T.sol?'+ '+nf(T.sol,0)+' sc soltos':'sem sacos soltos',c:'pet'},{t:'Sacos no total',v:nf(T.tsc,0)},{t:'Paletes (com os soltos)',v:T.pal?nf(T.pal,2):'—'},{t:'Peso',v:kg?nf(kg/1000,1)+' t':'—'},
+      {t:'Materiais',v:String(xs.length)},{t:'Cargas',v:String(cgSet.size)},{t:'Sem saldo suficiente',v:String(fal.length),s:fal.length?fal.slice(0,3).map(i=>i.c).join(', ')+(fal.length>3?'…':''):'o saldo cobre tudo',c:fal.length?'crit':'ok'},{t:'Dia',v:F.d==='ac'?'até '+dm(ds[2]):dm(ds[F.d]),s:F.d==='ac'?'hoje + 2 dias úteis':F.d===0?'hoje (com os que ficaram)':''}],4);
+    if(emps.length&&!(emps.length===1&&emps[0]==='Sem empresa')){ Q.secao('Por empresa');
+      Q.tabela([{t:'Empresa',w:34},{t:'Materiais',w:14,al:'r'},{t:'Cargas',w:12,al:'r'},{t:'Paletes fechados',w:22,al:'r'},{t:'Sacos soltos',w:20,al:'r'},{t:'Sacos no total',w:22,al:'r'}],
+        emps.map(em=>{ const t=tot(i=>i.pe[em]||0), cg=new Set(); xs.forEach(i=>i.cs.filter(c=>c.emp===em).forEach(c=>cg.add(c.carga||c.id))); return [em,String(xs.filter(i=>i.pe[em]).length),String(cg.size),String(t.pf),nf(t.sol,0),nf(t.tsc,0)]; })); }
+    Q.secao('Sem saldo suficiente','saldo depois = saldo − o que sai de hoje até o dia, sem contar a produção');
+    if(fal.length){ const rs=fal.map(i=>{ const r=[i.c,curto(i.d),nf(qOf(i))+' '+u(i),palT(i,qOf(i)),i.saldo==null?'—':nf(i.saldo,0),sd(i)]; r._cor=[null,null,null,null,null,'crit']; return r; });
+      Q.tabela([{t:'Código',w:16},{t:'Material',w:50},{t:'Sai',w:20,al:'r'},{t:'Paletes',w:24,al:'r'},{t:'Saldo',w:16,al:'r'},{t:'Saldo depois',w:20,al:'r'}],rs); }
+    else Q.vazio('O saldo da base cobre todos os materiais deste filtro.');
+    Q.secao('Materiais','quantidade que falta carregar · paletes fechados + soltos');
+    const cols=[{t:'Código',w:14},{t:'Material',w:multi?32:54},{t:'Qtd.',w:17,al:'r'},{t:'Paletes',w:12,al:'r'},{t:'Soltos',w:12,al:'r'}].concat(multi?emps.map(em=>({t:String(em).split(/\s+/)[0],w:25,al:'r'})):[]).concat([{t:'Saldo',w:13,al:'r'},{t:'Saldo dep.',w:15,al:'r'},{t:'Cargas',w:11,al:'r'}]);
+    const rows=xs.map(i=>{ const q=qOf(i), z=cgdPal(q,i.pp), r=[i.c,curto(i.d),nf(q)+' '+u(i),z?String(z.f||'—'):'—',z?(z.r?nf(z.r)+' '+u(i):'—'):'s/ palete'].concat(multi?emps.map(em=>(i.pe[em]||0)?palT(i,i.pe[em]):'—'):[]).concat([i.saldo==null?'fora da base':nf(i.saldo,0),sd(i),String(new Set(csOf(i).map(c=>c.carga||c.id)).size)]);
+      if(i.dep!=null&&i.dep<0){ r._cor=r.map(()=>null); r._cor[r.length-2]='crit'; } return r; });
+    const tr=['Total','',nf(T.tsc,0)+' sc',String(T.pf),nf(T.sol,0)+' sc'].concat(multi?emps.map(em=>{ const t=tot(i=>i.pe[em]||0); return t.pf+' pal.'+(t.sol?' + '+nf(t.sol,0)+' sc':''); }):[]).concat(['','',String(cgSet.size)]); tr._tot=1; rows.push(tr);
+    Q.tabela(cols,rows);
+    Q.secao('Cargas por material','dia, carga, cliente e empresa de cada um');
+    const rc=[]; xs.forEach(i=>{ const q=qOf(i), g=[i.c,'',curto(i.d),i.dep!=null&&i.dep<0?'saldo depois '+sd(i):'',nf(q)+' '+u(i),palT(i,q)]; g._tot=1; if(i.dep!=null&&i.dep<0) g._cor=[null,null,null,'crit',null,null]; rc.push(g);
+      csOf(i).slice().sort((a,b)=>(a.k-b.k)||b.q-a.q).forEach(c=>rc.push([(c.k===0?'Hoje ':'')+dm(ds[c.k])+(c.atr?' (de '+dm(c.atr)+')':''),c.carga||'—',c.cli||'—',c.emp==='Sem empresa'?'—':c.emp,nf(c.q)+' '+u(i),palT(i,c.q)])); });
+    Q.tabela([{t:'Dia',w:20},{t:'Carga',w:20},{t:'Cliente',w:56},{t:'Empresa',w:28},{t:'Quantidade',w:20,al:'r'},{t:'Paletes',w:24,al:'r'}],rc);
+    const nome='cargas-do-dia-'+(F.d==='ac'?'ate-'+ds[2]:ds[F.d])+(F.emp?'-'+agpNorm(F.emp).replace(/[^a-z0-9]+/g,'-'):'')+(F.so?'-sem-saldo':'')+'.pdf';
+    if(window.__cgdPdfTeste) window.__cgdPdfTeste({nome,paginas:Q.doc.getNumberOfPages()});
+    Q.fim(nome); toast('PDF baixado.'); }
+  catch(e){ console.warn('[cargas do dia] pdf',e); toast('Não foi possível gerar o PDF ('+((e&&e.message)||'erro')+').'); } }
 document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="cgdpdf"]'); if(!b) return; ev.preventDefault(); cgdPdf(); });

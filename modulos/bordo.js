@@ -584,63 +584,62 @@
     return {nC,semIt,nFoi,nFal,nFic:0,pat:true,ls:Object.values(it).sort((a,b)=>b.q-a.q)}; }
   /* 04/12 tarde ("um PDF do que falta carregar, com detalhe de que motorista e carga é, por produto"): A4 retrato; um bloco por produto
      (maior quantidade primeiro) com o total e paletes, e embaixo cada carga: nº do diário, motorista, placa, carga, empresa, cliente, pedido, quantidade, paletes */
-  function faltaPdf(){ const T=B.totPdf; if(!T||!T.ls.length) return P.toast('Nada para listar neste filtro.'); if(!window.jspdf) return P.toast('Gerador de PDF indisponível. Recarregue a página.');
-    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}), W=210, ML=10, ag=new Date(), nf=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:1}), h0=B.diaLive;
-    const dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], nomeDia=x=>(x===h0?'Hoje - ':'')+DSL[new Date(x+'T12:00:00').getDay()]+' '+br(x);
-    const per=T.pat?'Caminhões do diário - '+nomeDia(h0):T.dia==='prox'?'Agendados de hoje até '+DSL[new Date(dias[2]+'T12:00:00').getDay()]+' '+br(dias[2]):'Agendados - '+nomeDia(T.dia||h0);
+  /* 07/12 noite ("no Diário de bordo também"): os dois PDFs daqui no PADRÃO do painel (Painel.pdf, js/34: capa com a logo, quadros, seções, tabelas zebradas, rodapé) */
+  async function pdfPadrao(){ const PP=window.Painel&&window.Painel.pdf; if(!PP||!PP.novo){ P.toast('O gerador de PDF ainda não carregou. Tente de novo.'); return null; }
+    try{ if(!(window.jspdf&&window.jspdf.jsPDF)&&PP.carregar) await PP.carregar(); }catch(e){}
+    if(!(window.jspdf&&window.jspdf.jsPDF)){ P.toast('O gerador de PDF não carregou. Confira a internet e tente de novo.'); return null; } return PP; }
+  async function faltaPdf(){ const T=B.totPdf; if(!T||!T.ls.length) return P.toast('Nada para listar neste filtro.'); const PP=await pdfPadrao(); if(!PP) return;
+    const nf=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:1}), h0=B.diaLive;
+    const dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], nomeDia=x=>(x===h0?'Hoje · ':'')+DSL[new Date(x+'T12:00:00').getDay()]+' '+br(x);
+    const per=T.pat?'Caminhões do diário · '+nomeDia(h0):T.dia==='prox'?'Agendados de hoje até '+DSL[new Date(dias[2]+'T12:00:00').getDay()]+' '+br(dias[2]):'Agendados · '+nomeDia(T.dia||h0);
     const tit=T.ver==='falta'?'O que falta carregar':T.ver==='foi'?'O que já carregou':'Tudo do dia (falta + já carregado)';
-    const fit=(t,w)=>{ t=String(t||''); if(doc.getTextWidth(t)<=w) return t; while(t.length>2&&doc.getTextWidth(t+'…')>w) t=t.slice(0,-1); return t+'…'; };
-    const pal=(i,q)=>{ const pp=T.S_&&T.S_.porCod[String(i.c).toUpperCase()]; if(!(pp>0)) return '—'; const z=palSc(q,i.q/pp,i.un); if(!z) return '—'; const u=String(i.un||'').toLowerCase(); return z.f?z.f+' pal.'+(z.r?' + '+nf(z.r)+' '+u:''):(z.r?nf(z.r)+' '+u:'—'); };
-    doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text(tit,ML,16); doc.setFont('helvetica','normal'); doc.setFontSize(10);
-    doc.text(per+'  -  '+T.ls.length+' produto'+(T.ls.length===1?'':'s')+'  -  '+(T.pat?T.nC+' caminh'+(T.nC===1?'ão':'ões'):T.nC+' carga'+(T.nC===1?'':'s')),ML,22);
-    doc.setFontSize(8.5); doc.setTextColor(90); doc.text('Gerado em '+br(diaDe(ag.toISOString()))+' às '+hm(ag.toISOString())+(eu()?' por '+eu():''),ML,27); doc.setTextColor(0);
-    const showDia=T.dia==='prox'&&!T.pat;
-    const cols=[['Nº',9,'l'],['Motorista',showDia?28:32,'l'],['Placa',17,'l'],['Carga',21,'l'],['Empresa',15,'l'],['Cliente',showDia?40:44,'l'],['Pedido',14,'l'],['Quantidade',20,'r'],['Paletes',18,'r']];
-    if(showDia) cols.splice(1,0,['Dia',8,'l']);
-    let y=34; const head=()=>{ doc.setFillColor(22,60,82); doc.rect(ML,y-4,W-2*ML,6.5,'F'); doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(7.8); let x=ML+1.5; cols.forEach(([t,w,al])=>{ doc.text(t,al==='r'?x+w-2:x,y,{align:al==='r'?'right':'left'}); x+=w; }); doc.setTextColor(0); y+=6.5; };
-    head();
-    T.ls.forEach(i=>{ const det=(i.det||[]).slice().sort((a,b)=>String(a.dia).localeCompare(String(b.dia))||(+a.ord||999)-(+b.ord||999)||b.q-a.q), u=String(i.un||'').toLowerCase();
-      if(y>272){ doc.addPage(); y=16; head(); }
-      doc.setFillColor(232,238,242); doc.rect(ML,y-4,W-2*ML,6.8,'F'); doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.text(String(i.c),ML+1.5,y+0.4);
-      doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.text(fit(i.d,100),ML+20,y+0.4);
-      doc.setFont('helvetica','bold'); doc.setFontSize(9.5); doc.text(nf(i.q)+' '+u+'   '+pal(i,i.q),W-ML-2,y+0.4,{align:'right'}); y+=7;
-      det.forEach((r,k)=>{ if(y>284){ doc.addPage(); y=16; head(); doc.setFont('helvetica','italic'); doc.setFontSize(8); doc.text(i.c+' (continuação)',ML+1.5,y); y+=5; }
-        const v={'Nº':r.ord?String(r.ord):'—','Dia':r.dia?br(r.dia).slice(0,5):'','Motorista':r.mot||'—','Placa':r.placa||'—','Carga':r.num||'—','Empresa':r.emp==='Sem empresa'?'—':(r.emp||'—'),'Cliente':r.cli||'—','Pedido':String(r.ped||'—'),'Quantidade':nf(r.q)+' '+u,'Paletes':pal(i,r.q)};
-        let x=ML+1.5; doc.setFontSize(8.2); cols.forEach(([t,w,al])=>{ doc.setFont('helvetica',t==='Quantidade'?'bold':'normal'); doc.text(al==='r'?String(v[t]):fit(v[t],w-2.5),al==='r'?x+w-2:x,y,{align:al==='r'?'right':'left'}); x+=w; });
-        doc.setDrawColor(225); doc.line(ML,y+1.8,W-ML,y+1.8); y+=5.4; });
-      y+=2.5; });
-    doc.save((T.ver==='falta'?'falta-carregar-':T.ver==='foi'?'ja-carregou-':'cargas-por-produto-')+(T.dia==='prox'?'proximos-dias-':'')+h0+'.pdf'); }
+    const ppDe=i=>{ const pp=T.S_&&T.S_.porCod[String(i.c).toUpperCase()]; return pp>0?i.q/pp:null; };
+    const zDe=(i,q)=>{ const pp=ppDe(i); return pp?palSc(q,pp,i.un):null; };
+    const pal=(i,q)=>{ const z=zDe(i,q); if(!z) return '—'; const u=String(i.un||'').toLowerCase(); return z.f?z.f+' pal.'+(z.r?' + '+nf(z.r)+' '+u:''):(z.r?nf(z.r)+' '+u:'—'); };
+    let pf=0, sol=0, sc=0; T.ls.forEach(i=>{ const u=String(i.un||'').toUpperCase(), z=zDe(i,i.q); if(u==='SC') sc+=i.q; if(z){ pf+=z.f; if(u==='SC') sol+=z.r; } else if(u==='SC') sol+=i.q; });
+    const nCg=T.pat?T.nC+' caminh'+(T.nC===1?'ão':'ões'):T.nC+' carga'+(T.nC===1?'':'s');
+    try{ const img=await PP.imgs(), Q=PP.novo(tit,per+' · '+T.ls.length+' produto'+(T.ls.length===1?'':'s')+' · '+nCg,img); Q.capa();
+      Q.secao('Total');
+      Q.kpis([{t:'Paletes fechados',v:T.S_&&T.S_.pal>0?String(pf):'—',s:sol?'+ '+nf(sol)+' sc soltos':'',c:'pet'},{t:'Sacos no total',v:nf(sc)},{t:'Paletes (com os soltos)',v:T.S_&&T.S_.pal>0?nf(T.S_.pal):'—'},{t:'Peso',v:T.S_&&T.S_.kg?nf(T.S_.kg/1000)+' t':'—'},
+        {t:'Produtos',v:String(T.ls.length)},{t:T.pat?'Caminhões':'Cargas',v:String(T.nC),s:T.ver==='tudo'?(T.nFoi||0)+' já carregaram':''}],4);
+      const emps=[...new Set(T.ls.flatMap(i=>Object.keys(i.pe||{})))].sort((a,b)=>(a==='Sem empresa')-(b==='Sem empresa')||a.localeCompare(b)), multi=emps.length>1;
+      Q.secao('Produtos','quantidade, paletes fechados + soltos'+(multi?' e por empresa':''));
+      const rows=T.ls.map(i=>{ const u=String(i.un||'').toLowerCase(), z=zDe(i,i.q); return [i.c,i.d||'',nf(i.q)+' '+u,z?String(z.f||'—'):'—',z?(z.r?nf(z.r)+' '+u:'—'):'s/ palete'].concat(multi?emps.map(em=>(i.pe||{})[em]?pal(i,i.pe[em]):'—'):[]).concat([String(i.cs?i.cs.size:(i.det||[]).length)]); });
+      const tr=['Total','',nf(sc)+' sc',String(pf),nf(sol)+' sc'].concat(multi?emps.map(()=>''):[]).concat([T.pat?String(T.nC):String(T.nC)]); tr._tot=1; rows.push(tr);
+      Q.tabela([{t:'Código',w:15},{t:'Material',w:multi?34:58},{t:'Qtd.',w:17,al:'r'},{t:'Paletes',w:13,al:'r'},{t:'Soltos',w:13,al:'r'}].concat(multi?emps.map(em=>({t:em,w:22,al:'r'})):[]).concat([{t:T.pat?'Caminh.':'Cargas',w:14,al:'r'}]),rows);
+      const showDia=T.dia==='prox'&&!T.pat;
+      Q.secao('Por produto','motorista e carga de cada um');
+      const cols=[{t:'Nº',w:8},{t:'Motorista',w:26},{t:'Placa',w:16},{t:'Carga',w:20},{t:'Empresa',w:16},{t:'Cliente',w:showDia?32:40},{t:'Pedido',w:14},{t:'Qtd.',w:17,al:'r'},{t:'Paletes',w:19,al:'r'}]; if(showDia) cols.splice(1,0,{t:'Dia',w:10});
+      const rc=[]; T.ls.forEach(i=>{ const u=String(i.un||'').toLowerCase(); const g=[i.c,i.d||''].concat(cols.slice(2,-2).map(()=>'')).concat([nf(i.q)+' '+u,pal(i,i.q)]); g._tot=1; rc.push(g);
+        (i.det||[]).slice().sort((a,b)=>String(a.dia).localeCompare(String(b.dia))||(+a.ord||999)-(+b.ord||999)||b.q-a.q).forEach(r=>{ const v=[r.ord?String(r.ord):'—'].concat(showDia?[r.dia?br(r.dia).slice(0,5):'']:[]).concat([r.mot||'—',r.placa||'—',r.num||'—',r.emp==='Sem empresa'?'—':(r.emp||'—'),r.cli||'—',String(r.ped||'—'),nf(r.q)+' '+u,pal(i,r.q)]); rc.push(v); }); });
+      /* a linha do produto (em destaque): código na coluna Motorista, descrição na Cliente, total e paletes no fim */
+      rc.forEach(r=>{ if(r._tot){ const c=r[0], d=r[1]; r.fill('',0,r.length-2); r[showDia?2:1]=c; r[showDia?6:5]=d; } });
+      Q.tabela(cols,rc);
+      Q.fim((T.ver==='falta'?'falta-carregar-':T.ver==='foi'?'ja-carregou-':'cargas-por-produto-')+(T.dia==='prox'?'proximos-dias-':'')+h0+'.pdf'); P.toast('PDF baixado.'); }
+    catch(e){ console.warn('[bordo] pdf',e); P.toast('Não foi possível gerar o PDF ('+((e&&e.message)||'erro')+').'); } }
   /* soma por unidade: "425 sc · 15 fd · 8 cx" */
   const porUn=(rows,k)=>{ const m={}; rows.forEach(r=>{ const v=+r[k]||0; if(v>0){ const u=String(r.un||'un').toLowerCase(); m[u]=(m[u]||0)+v; } }); return Object.entries(m).sort((a,b)=>b[1]-a[1]).map(([u,v])=>nfE(v)+' '+u).join(' · '); };
   const palTxtR=(r,u)=>r.pf==null?'—':r.pf>0?r.pf+' pal.'+(r.ps?' + '+nfE(r.ps)+' '+u:''):(r.ps?nfE(r.ps)+' '+u:'—');
-  /* PDF da transferência Colafix → Fixcol (jsPDF, A4 retrato) · 04/12 tarde: duas partes (enviar · falta produzir), descrição cortada na largura, totais por unidade */
-  function transfPdf(){ const T=B.totTransf; if(!T||!T.rows.length) return P.toast('Nada para transferir neste filtro.'); if(!window.jspdf) return P.toast('Gerador de PDF indisponível. Recarregue a página.');
-    const doc=new window.jspdf.jsPDF({unit:'mm',format:'a4'}), W=210, ML=10, nf=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:1}), ag=new Date();
-    doc.setFont('helvetica','bold'); doc.setFontSize(16); doc.text('Transferência da Colafix para a Fixcol',ML,16);
-    doc.setFont('helvetica','normal'); doc.setFontSize(10); doc.text(String(T.per||'').replace(/·/g,'-')+'  -  '+(T.ver==='tudo'?'tudo (falta + já carregado)':'o que falta carregar'),ML,22);
-    doc.setFontSize(8.5); doc.setTextColor(90); doc.text('Estoque do Focco (almox. expedição)'+(T.lido?' lido às '+hm(T.lido)+' de '+br(diaDe(T.lido)):'')+'  -  gerado em '+br(diaDe(ag.toISOString()))+' '+hm(ag.toISOString())+(eu()?' por '+eu():''),ML,27); doc.setTextColor(0);
-    const fit=(t,w)=>{ t=String(t||''); if(doc.getTextWidth(t)<=w) return t; while(t.length>3&&doc.getTextWidth(t+'…')>w) t=t.slice(0,-1); return t+'…'; };
-    let y=34;
-    const tabela=(tit,sub,cols,rows,cel)=>{ if(!rows.length) return; if(y>262){ doc.addPage(); y=16; }
-      doc.setFont('helvetica','bold'); doc.setFontSize(11.5); doc.text(tit,ML,y); doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(90); doc.text(sub,ML,y+4.5); doc.setTextColor(0); y+=12;
-      const head=()=>{ doc.setFillColor(22,60,82); doc.rect(ML,y-4,W-2*ML,9.5,'F'); doc.setTextColor(255); doc.setFont('helvetica','bold'); doc.setFontSize(7.8); let x=ML+1.5; cols.forEach(([t,w,al])=>{ t.split('|').forEach((l,k)=>doc.text(l,al==='r'?x+w-2:x,y+k*3.5,{align:al==='r'?'right':'left'})); x+=w; }); doc.setTextColor(0); y+=9.5; };
-      head();
-      rows.forEach((r,k)=>{ if(y>283){ doc.addPage(); y=16; head(); } if(k%2){ doc.setFillColor(244,247,249); doc.rect(ML,y-4.2,W-2*ML,6.2,'F'); }
-        const v=cel(r); let x=ML+1.5; cols.forEach(([t,w,al,st],c)=>{ doc.setFontSize(c===1?7.8:8.5); doc.setFont('helvetica',st==='b'?'bold':'normal'); if(st==='red'&&v[c]!=='—') doc.setTextColor(160,30,25);
-          doc.text(c===1?fit(v[c],w-3):String(v[c]),al==='r'?x+w-2:x,y,{align:al==='r'?'right':'left'}); doc.setTextColor(0); x+=w; }); y+=6.2; });
-      y+=5; };
+  /* PDF da transferência Colafix → Fixcol · 04/12 tarde: duas partes (enviar · falta produzir), totais por unidade · 07/12: no padrão do painel */
+  async function transfPdf(){ const T=B.totTransf; if(!T||!T.rows.length) return P.toast('Nada para transferir neste filtro.'); const PP=await pdfPadrao(); if(!PP) return;
+    const nf=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:1});
     const env=T.rows.filter(r=>r.env>0).sort((a,b)=>b.env-a.env), sem=T.rows.filter(r=>!(r.env>0)).sort((a,b)=>b.prod-a.prod);
-    tabela('Enviar da Colafix para a Fixcol', env.length+' materia'+(env.length===1?'l':'is')+' · total '+porUn(env,'env')+(T.tPal?' · '+T.tPal+' palete'+(T.tPal===1?'':'s')+' fechado'+(T.tPal===1?'':'s'):''),
-      [['Código',17,'l','b'],['Material',59,'l'],['Fixcol|precisa',20,'r'],['Estoque|Fixcol',18,'r'],['Sobra|Colafix',18,'r'],['Enviar',20,'r','b'],['Paletes',21,'r'],['Falta|produzir',17,'r','red']], env,
-      r=>{ const u=String(r.un||'').toLowerCase(); return [r.c,r.d,nf(r.nF)+' '+u,nf(r.eF),nf(r.sC),nf(r.env)+' '+u,palTxtR(r,u),r.prod>0?nf(r.prod):'—']; });
-    tabela('Falta produzir (a Colafix também não tem)', sem.length+' materia'+(sem.length===1?'l':'is')+' · total '+porUn(sem,'prod'),
-      [['Código',17,'l','b'],['Material',77,'l'],['Fixcol|precisa',22,'r'],['Estoque|Fixcol',20,'r'],['Sobra|Colafix',20,'r'],['Falta|produzir',34,'r','red']], sem,
-      r=>{ const u=String(r.un||'').toLowerCase(); return [r.c,r.d,nf(r.nF)+' '+u,nf(r.eF),nf(r.sC),nf(r.prod)+' '+u]; });
-    if(y>270){ doc.addPage(); y=20; } doc.setDrawColor(180); doc.line(ML,y-4,W-ML,y-4); doc.setFont('helvetica','bold'); doc.setFontSize(10.5);
-    doc.text('Total a enviar: '+(porUn(T.rows,'env')||'nada')+(T.tPal?'  ('+T.tPal+' palete'+(T.tPal===1?'':'s')+' fechado'+(T.tPal===1?'':'s')+')':''),ML,y+1);
-    if(T.tProd>0){ doc.setTextColor(160,30,25); doc.text('Ainda falta produzir: '+porUn(T.rows,'prod'),ML,y+7); doc.setTextColor(0); }
-    doc.setFont('helvetica','normal'); doc.setFontSize(7.5); doc.setTextColor(110); doc.text(doc.splitTextToSize('Fixcol precisa = o que falta carregar nas cargas da Fixcol. Sobra Colafix = estoque da Colafix menos o que as cargas da Colafix precisam. Enviar = o menor entre a falta da Fixcol e a sobra da Colafix; o resto é o que falta produzir.',W-2*ML),ML,288); doc.setTextColor(0);
-    doc.save('transferencia-colafix-fixcol-'+B.diaLive+'.pdf'); }
+    try{ const img=await PP.imgs(), Q=PP.novo('Transferência Colafix → Fixcol',String(T.per||'')+' · '+(T.ver==='tudo'?'tudo (falta + já carregado)':'o que falta carregar'),img); Q.capa();
+      Q.secao('Resumo','estoque do Focco (almox. expedição)'+(T.lido?' lido às '+hm(T.lido)+' de '+br(diaDe(T.lido)):''));
+      Q.kpis([{t:'Enviar',v:porUn(T.rows,'env')||'nada',s:env.length+' materia'+(env.length===1?'l':'is'),c:'pet'},{t:'Paletes fechados',v:T.tPal?String(T.tPal):'—',s:'a enviar'},{t:'Falta produzir',v:T.tProd>0?porUn(T.rows,'prod'):'nada',s:T.tProd>0?'a Colafix também não tem':'',c:T.tProd>0?'crit':'ok'},{t:'Materiais',v:String(T.rows.length),s:'com falta na Fixcol'}],4);
+      Q.secao('Enviar da Colafix para a Fixcol',env.length?'total '+porUn(env,'env')+(T.tPal?' · '+T.tPal+' palete'+(T.tPal===1?'':'s')+' fechado'+(T.tPal===1?'':'s'):''):'');
+      if(env.length){ const rs=env.map(r=>{ const u=String(r.un||'').toLowerCase(), x=[r.c,r.d,nf(r.nF)+' '+u,nf(r.eF),nf(r.sC),nf(r.env)+' '+u,palTxtR(r,u),r.prod>0?nf(r.prod):'—']; if(r.prod>0) x._cor=[null,null,null,null,null,null,null,'crit']; return x; });
+        Q.tabela([{t:'Código',w:14},{t:'Material',w:44},{t:'Precisa',w:16,al:'r'},{t:'Est. Fixcol',w:17,al:'r'},{t:'Sobra Colafix',w:20,al:'r'},{t:'Enviar',w:15,al:'r'},{t:'Paletes',w:21,al:'r'},{t:'Falta prod.',w:17,al:'r'}],rs); }
+      else Q.vazio('A Colafix não tem sobra para enviar.');
+      Q.secao('Falta produzir','a Colafix também não tem'+(sem.length?' · total '+porUn(sem,'prod'):''));
+      if(sem.length){ const rs=sem.map(r=>{ const u=String(r.un||'').toLowerCase(), x=[r.c,r.d,nf(r.nF)+' '+u,nf(r.eF),nf(r.sC),nf(r.prod)+' '+u]; x._cor=[null,null,null,null,null,'crit']; return x; });
+        Q.tabela([{t:'Código',w:14},{t:'Material',w:62},{t:'Precisa',w:18,al:'r'},{t:'Est. Fixcol',w:19,al:'r'},{t:'Sobra Colafix',w:21,al:'r'},{t:'Falta produzir',w:24,al:'r'}],rs); }
+      else Q.vazio('Nada: a sobra da Colafix cobre o que falta na Fixcol.');
+      Q.secao('Como ler');
+      { const doc=Q.doc, ls=doc.splitTextToSize('Precisa = o que falta carregar nas cargas da Fixcol. Est. Fixcol = estoque da Fixcol no Focco. Sobra Colafix = estoque da Colafix menos o que as cargas da Colafix precisam. Enviar = o menor entre a falta da Fixcol e a sobra da Colafix; o resto é o que falta produzir.',Q.cw); Q.cabe(ls.length*4+4);
+        doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(85,102,111); doc.text(ls,Q.M,Q.y+2); Q.y+=ls.length*4+4; }
+      Q.fim('transferencia-colafix-fixcol-'+B.diaLive+'.pdf'); P.toast('PDF da transferência baixado.'); }
+    catch(e){ console.warn('[bordo] pdf transf',e); P.toast('Não foi possível gerar o PDF ('+((e&&e.message)||'erro')+').'); } }
   function totHtml(){ if(!B.tot) return ''; const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], pat=B.tot.src==='pat', d=pat?h0:(dias.includes(B.tot.dia)||B.tot.dia==='prox')?B.tot.dia:h0, ver=B.tot.ver||'falta', T=pat?totPatio(ver):totDia(d,ver), ls=T.ls;
     const S_=P.agSomaItens&&ls.length?P.agSomaItens(ls.map(i=>({c:i.c,d:i.d,un:i.un,q:i.q}))):null; B.totPdf={ls,S_,ver,pat,dia:d,nC:T.nFal+T.nFoi,nFoi:T.nFoi,nFal:T.nFal}; const n=(x,dd)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:dd==null?2:dd});
     let pf=0, sol=0, sc=0; ls.forEach(i=>{ const u=String(i.un||'').toUpperCase(), pp=S_&&S_.porCod[String(i.c).toUpperCase()]; if(u==='SC') sc+=i.q; if(pp>0){ const z=palSc(i.q,i.q/pp,i.un); pf+=z.f; if(u==='SC') sol+=z.r; } else if(u==='SC') sol+=i.q; });

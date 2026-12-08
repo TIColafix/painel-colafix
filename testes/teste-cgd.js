@@ -49,6 +49,17 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.fill('#cgd-q',''); await p.click('[data-act="cgd-emp"][data-v="FIXCOL"]'); await H.dorme(500); s=await st();
  ok('Filtro por empresa (Fixcol: AC0005 e AC0003)', s.rows.length===2&&s.rows.every(r=>/AC0005|AC0003/.test(r)), JSON.stringify(s.rows.map(r=>r.slice(0,20))));
  await p.click('[data-act="cgd-emp"][data-v=""]'); await H.dorme(400);
+ await p.evaluate(()=>{ window.__pdfs=[]; window.__cgdPdfTeste=x=>window.__pdfs.push(x); });
+ ok('Botão "PDF do dia" ao lado dos dias', /PDF do dia/.test(await p.evaluate(()=>(document.querySelector('.cgd-pdf')||{}).innerText||'')));
+ await p.click('.cgd-pdf'); await H.dorme(2500); let pd=await p.evaluate(()=>window.__pdfs);
+ ok('PDF do dia gerado (nome com o dia)', pd.length===1&&/^cargas-do-dia-\d{4}-\d\d-\d\d\.pdf$/.test(pd[0].nome)&&pd[0].paginas>=1, JSON.stringify(pd));
+ await p.click('[data-act="cgd-emp"][data-v="FIXCOL"]'); await H.dorme(500); await p.click('[data-act="cgd-so"]'); await H.dorme(500);
+ ok('Com filtro o botão vira "PDF deste filtro"', /PDF deste filtro/.test(await p.evaluate(()=>(document.querySelector('.cgd-pdf')||{}).innerText||'')));
+ await p.click('.cgd-pdf'); await H.dorme(1500); pd=await p.evaluate(()=>window.__pdfs);
+ ok('PDF do filtro: nome com empresa e sem saldo', pd.length===2&&/-fixcol-sem-saldo\.pdf$/.test(pd[1].nome), JSON.stringify(pd[1]));
+ await p.evaluate(()=>{ window.__cgdPdfTeste=null; }); await p.click('[data-act="cgd-so"]'); await H.dorme(300); await p.click('[data-act="cgd-emp"][data-v=""]'); await H.dorme(400);
+ const dl=p.waitForEvent('download',{timeout:15000}).catch(()=>null); await p.click('.cgd-pdf'); const dw=await dl; if(dw) await dw.saveAs('/home/claude/shots/cgd-pdf.png'); /* jsPDF falso dos testes: a página sai como imagem */
+ ok('Baixa o PDF', !!dw);
  await p.screenshot({path:'/home/claude/shots/cgd.png'});
  ok('Sem erros', !er.length, er.join(' | '));
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

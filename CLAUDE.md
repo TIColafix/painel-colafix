@@ -1112,3 +1112,4 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Tocar no material: janela própria (por dia, cargas com cliente/empresa/paletes, ordens abertas, Focco informativo) + "Abrir o item completo da Análise".
 - Aba Importar dados da Produção agora junta todo o grupo Sistema da Análise (AJ7_IMP). Teste: testes/teste-cgd.js (15).
 - (08/12) v404: na Análise dentro da Produção saiu a linha dos grupos (Produzir · Mês); todas as telas numa linha só (navsub).
+- (08/12) v405: Cargas do dia ganhou o botão "PDF do dia / deste filtro" (cgdPdf, A4 retrato no padrão dos PDFs do painel: cartões, por empresa, sem saldo, tabela, detalhe por material com as cargas). jspdf-falso dos testes agora respeita align:right.

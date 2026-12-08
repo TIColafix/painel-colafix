@@ -8,7 +8,9 @@
    Busca na lateral (a mesma caixa do js/55, `#gxs`): cada perfil com o que é dele — vazia mostra os avisos; digitando acha
      ações, telas, ordens/ranchos/fichas/itens (busca do topo, tpBusca), chamados abertos e pessoas do RH (window.RHBusca). */
 "use strict";
-const ADMG=[{id:'inicio'},{g:'Produção',ms:['producao','analise','importar','relatorios','ordfocco','tabprod']},{g:'Almoxarifado',ms:['premix','almox','monitor']},{g:'Silos',ms:['silos','silosver','silocel']},
+/* 08/12/2026: Análise PCP e Importar dados saíram da lateral; viraram abas da Produção (js/99-ajustes0712.js) */
+const ADM_FORA=['analise'];
+const ADMG=[{id:'inicio'},{g:'Produção',ms:['producao','relatorios','ordfocco','tabprod']},{g:'Almoxarifado',ms:['premix','almox','monitor']},{g:'Silos',ms:['silos','silosver','silocel']},
   {id:'manut'},{id:'rh'},{id:'frota'},{id:'gestor'},{id:'telas'},{g:'Sistema',ic:'ajuste',ms:['meumenu','backup']}];
 /* 04/12/2026 ("pensando na lei de Hick os menus precisam ser enxugados mas mantendo as informações"; escolha: por área da empresa):
    a lateral da administradora tem 7 escolhas no primeiro nível: Meu dia · Fábrica ▸ · Expedição ▸ · Comercial · RH · Gestão ▸ · Sistema ▸ (no pé).
@@ -16,7 +18,7 @@ const ADMG=[{id:'inicio'},{g:'Produção',ms:['producao','analise','importar','r
    Dentro da área, um grupo (Produção, Silos, Almoxarifado) mostra as telas dele só quando é o grupo aberto. Área com um módulo só vira botão direto.
    Nada some: todo módulo continua na lateral (o que não está em área vai em "Outros") e a busca da lateral acha todas as telas. */
 const ADMA=[{id:'inicio'},
-  {a:'fab',n:'Fábrica',ic:'fabrica',it:[{g:'Produção',ms:['producao','analise','importar','relatorios','ordfocco','tabprod']},{g:'Silos',ms:['silos','silosver','silocel']},{g:'Almoxarifado',ms:['premix','almox','monitor']},{id:'manut'}]},
+  {a:'fab',n:'Fábrica',ic:'fabrica',it:[{g:'Produção',ms:['producao','relatorios','ordfocco','tabprod']},{g:'Silos',ms:['silos','silosver','silocel']},{g:'Almoxarifado',ms:['premix','almox','monitor']},{id:'manut'}]},
   {a:'exp',n:'Expedição',ic:'caminhao',it:[{id:'bordo'},{id:'agend'},{id:'portaria'},{id:'carros'},{id:'motorista'},{id:'frota'}]},
   {a:'com',n:'Comercial',ic:'grafico',it:[{id:'comercial'}]},
   {a:'pes',n:'RH',ic:'equipe',it:[{id:'rh'}]},
@@ -66,7 +68,7 @@ function admNav(){ const nl=$('#navlist'); if(!nl) return; const ms=modsVis(), p
   if(S._sbaCur!==undefined&&S._sbaCur!==areaCur&&abertas.size){ abertas.clear(); sbaGrava(abertas); } S._sbaCur=areaCur;
   const noArea=new Set(); ADMA.forEach(A=>{ (A.it||[]).forEach(g=>(g.ms||[g.id]).forEach(id=>noArea.add(id))); });
   ADMA.forEach(A=>{ if(!A.a){ h+=itH(A,false); return; }
-    let its=(A.it||[]).slice(); if(A.a==='out') its=ms.filter(m=>!noArea.has(m.id)&&!usados.has(m.id)).map(m=>({id:m.id}));
+    let its=(A.it||[]).slice(); if(A.a==='out') its=ms.filter(m=>!noArea.has(m.id)&&!usados.has(m.id)&&!ADM_FORA.includes(m.id)).map(m=>({id:m.id}));
     const corpo=its.map(g=>itH(g,true)).filter(Boolean); if(!corpo.length) return;
     let html;
     if(corpo.length===1&&!its.some(g=>g.ms&&g.ms.filter(id=>por[id]).length>1)) html=corpo[0];

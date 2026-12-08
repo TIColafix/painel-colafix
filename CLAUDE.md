@@ -1098,3 +1098,9 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Nova aba **Análise PCP** (pseudo-view `prodanl` → `anlest`) logo depois de Programação; só aparece para quem tem acesso à Análise.
 - Programação: saem os cartões Abertas · Para hoje · Pendente · Sem linha (`.prog-k`); a fila das sem linha (`.pfila`) continua.
 - Teste: testes/teste-aj0712.js (7). teste-organizacao atualizado.
+- (08/12) Análise PCP e Importar dados (pseudo-views `prodanl`→anlest, `prodimp`→anlbase) abrem DENTRO da Produção: `S.aj7p` mantém S.mod='producao'
+  (abas da Produção em cima, aba marcada, telas da Análise numa `.navsub`, lateral marcando Produção). Entrar pela lateral abre o módulo Análise normal.
+  Pedido de abrir como gaveta (igual Ranchos) NÃO feito: a gaveta tapa a Programação e a Análise é tabela larga com modal; ficou como aba no lugar.
+- (08/12) Análise PCP e Importar dados SAÍRAM da lateral da administradora (ADMG/ADMA sem 'analise'/'importar'; ADM_FORA impede cair em Outros).
+  Para ela, qualquer tela da Análise (busca, avisos) abre dentro da Produção (aj7SemLat), exceto as de Relatórios (ADM_REL).
+  Na Produção, a linha de baixo repete os grupos da Análise (navGrupos, sem o do sistema). Testes atualizados: aj0712 (14), menugrupos, anlorg.

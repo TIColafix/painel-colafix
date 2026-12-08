@@ -11,11 +11,25 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.click('[data-mod="producao"]').catch(async()=>{ await p.evaluate(()=>{ const b=document.querySelector('[data-mod="producao"]'); b&&b.click(); }); }); await H.dorme(1200);
  const tabs=()=>p.evaluate(()=>[...document.querySelectorAll('nav.tabs .tab')].map(b=>b.textContent.trim()));
  ok('Abrir a Produção cai na Programação (não no Painel)', await p.evaluate(()=>Painel.S.view)==='programacao', await p.evaluate(()=>Painel.S.view));
- let tb=await tabs(); ok('Abas: sem "Painel" e com "Análise PCP" logo depois de Programação', !tb.includes('Painel')&&tb[tb.indexOf('Programação')+1]==='Análise PCP', JSON.stringify(tb));
+ let tb=await tabs(); ok('Abas: sem "Painel", "Análise PCP" logo depois de Programação e "Importar dados" no fim', !tb.includes('Painel')&&tb[tb.indexOf('Programação')+1]==='Análise PCP'&&tb[tb.length-1]==='Importar dados', JSON.stringify(tb));
  const top=await p.evaluate(()=>({k:!!document.querySelector('.prog-k'),fila:!!document.querySelector('.pfila'),filtros:!!document.querySelector('.ofil')}));
  ok('Programação sem os cartões Abertas/Para hoje/Pendente/Sem linha; a fila das sem linha e os filtros continuam', !top.k&&top.fila&&top.filtros, JSON.stringify(top));
  await p.click('nav.tabs .tab[data-go="prodanl"]'); await H.dorme(1200);
  ok('A aba "Análise PCP" abre O que precisa produzir', await p.evaluate(()=>Painel.S.view)==='anlest', await p.evaluate(()=>Painel.S.view));
+ const st=async()=>p.evaluate(()=>({v:Painel.S.view,mod:Painel.S.mod,tabs:[...document.querySelectorAll('nav.tabs .tab')].map(b=>b.textContent.trim()),cur:(document.querySelector('nav.tabs .tab[aria-current="page"]')||{}).textContent,sub:[...document.querySelectorAll('.navsub button')].map(b=>b.textContent.trim()),crumb:document.querySelector('#crumb').textContent,side:[...document.querySelectorAll('#navlist [aria-current="page"]')].map(b=>b.textContent.trim())}));
+ let s1=await st(); ok('Continua na Produção: mesmas abas, "Análise PCP" marcada, menu em Produção (igual ao Calendário)', s1.mod==='producao'&&s1.tabs.includes('Calendário')&&s1.tabs.includes('Programação')&&s1.cur.trim()==='Análise PCP'&&/^Produção/.test(s1.crumb)&&s1.side.some(x=>/Produção/.test(x)), JSON.stringify(s1));
+ ok('As telas da Análise ficam numa linha abaixo das abas (sem o Importar)', s1.sub.length>1&&!s1.sub.some(x=>/Base de dados|Importar/.test(x)), JSON.stringify(s1.sub));
+ if(s1.sub.length>1){ await p.click('.navsub button:nth-child(2)'); await H.dorme(900); const s2=await st(); ok('Trocar de tela da Análise continua dentro da Produção', s2.mod==='producao'&&s2.v!=='anlest'&&s2.cur.trim()==='Análise PCP', JSON.stringify(s2)); }
+ await p.click('nav.tabs .tab[data-go="calendario"]'); await H.dorme(800);
+ ok('Volta para o Calendário pela mesma barra', await p.evaluate(()=>Painel.S.view)==='calendario');
+ await p.click('nav.tabs .tab[data-go="prodimp"]'); await H.dorme(1200);
+ const s3=await st(); ok('"Importar dados" abre o upload do sistema dentro da Produção', s3.v==='anlbase'&&s3.mod==='producao'&&s3.cur.trim()==='Importar dados'&&s3.side.some(x=>/Produção/.test(x))&&!s3.side.some(x=>/Importar dados/.test(x)), JSON.stringify(s3));
+ await p.screenshot({path:'/home/claude/shots/aj0812-imp.png'});
+ const lat=await p.evaluate(()=>[...document.querySelectorAll('#navlist button')].map(b=>b.textContent.trim()));
+ ok('Menu lateral sem "Análise PCP" e sem "Importar dados" (nem em Outros)', !lat.some(x=>/^Análise PCP$|^Importar dados$/.test(x)), JSON.stringify(lat));
+ await p.evaluate(()=>__T.go('programacao')); await H.dorme(400); await p.evaluate(()=>{ Painel.S.mod='comercial'; __T.go('anlmes'); }); await H.dorme(900);
+ const s4=await st(); ok('Ir para uma tela da Análise por outro caminho (busca, aviso) também abre dentro da Produção', s4.mod==='producao'&&s4.cur&&s4.cur.trim()==='Análise PCP', JSON.stringify(s4));
+ await p.click('nav.tabs .tab[data-go="prodanl"]').catch(()=>{}); await p.evaluate(()=>__T.go('programacao')); await H.dorme(500); await p.click('nav.tabs .tab[data-go="prodanl"]'); await H.dorme(1000);
  await p.evaluate(()=>__T.go('prodpainel')); await H.dorme(800);
  ok('Link antigo do Painel da produção vai para a Programação', await p.evaluate(()=>Painel.S.view)==='programacao');
  await p.screenshot({path:'/home/claude/shots/aj0712.png'});

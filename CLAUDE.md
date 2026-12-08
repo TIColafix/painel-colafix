@@ -1115,3 +1115,7 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - (08/12) v405: Cargas do dia ganhou o botão "PDF do dia / deste filtro" (cgdPdf, A4 retrato no padrão dos PDFs do painel: cartões, por empresa, sem saldo, tabela, detalhe por material com as cargas). jspdf-falso dos testes agora respeita align:right.
 - (08/12) v406: PDF das Cargas do dia refeito no PADRÃO do painel (Painel.pdf / js/34: capa com logo, kpis, secao, tabela, fim). Ela reclamou do jsPDF solto da v405.
 - (08/12) v407: Diário de bordo — "PDF do que falta carregar" (faltaPdf) e "PDF da transferência" (transfPdf) refeitos no padrão Painel.pdf (pdfPadrao carrega o jsPDF). teste-faltapdf continua precisando do jsPDF real (pdftotext) para os 2 itens de texto.
+
+## v408 · 08/12/2026
+- TV Comercial refeita no layout aprovado no canvas "TV Comercial · novo layout" (modulos/comercial-tv.js): # · Representante · Meta · Pedidos (Dia · Projeção mês) · Faturamento (Dia · Mês · Projeção) · % da meta; cabeçalho com Meta, Pedidos hoje, Faturado hoje, Faturado no mês, Projeção. Saíram termômetro, faixa de pedidos e minigráfico. ComTV.dados agora recebe {rep,reg,meta,pedHoje,pedMes,fatHoje,fatMes} (fat antigo = fatMes). Classe do total é ctv-tt (a global .tt do totem esticava a linha).
+- Diário de bordo: caminhão com carga do Focco E pedidos do Nop Cimento juntos (e.foraJ={orig,peds}); campo "Pedidos do Nop Cimento nesta mesma carga" quando a origem é Focco; TV mostra "+ Nop Cimento nº" embaixo da carga; busca e CSV incluem. Teste: testes/teste-bordofj.js (8).

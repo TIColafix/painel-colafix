@@ -1,4 +1,5 @@
-/* TV Comercial · 03/12/2026 · LAYOUT DE TESTE
+/* TV Comercial · 03/12/2026 · LAYOUT DE TESTE · 08/12/2026: refeita no layout aprovado no canvas "TV Comercial · novo layout"
+   (Representante · Meta · Pedidos dia/projeção · Faturamento dia/mês/projeção · % da meta); saíram o termômetro, a faixa de pedidos e o minigráfico.
    Pedido da Iasmyn: "tela de TV para o gestor e a analista comercial, com o layout do diário de carga; listagem com os representantes,
    a meta em R$, o valor em pedido do dia, o valor faturado e a projeção. Ainda não temos os dados do Focco: montar como teste."
    - Números INVENTADOS (gerados aqui, iguais o dia todo) e representantes fictícios: a tela avisa isso em cima.
@@ -23,108 +24,90 @@
     /* 03/12 ("pode usar os representantes que já estão cadastrados"): nomes do cadastro e meta de verdade; só as vendas são inventadas */
     const MD=(MT.docs[hojeM()]||{}).reps||{}, cad=(MT.reps||[]).map(r=>[r.nome,r.reg||'',r.id]).concat(Object.entries(MD).filter(([id,x])=>!(MT.reps||[]).some(r=>r.id===id)&&+x.meta>0).map(([id,x])=>[x.nome,x.reg||'',id]));
     const base=cad.length?cad:[['Representante A','Região 1'],['Representante B','Região 2'],['Representante C','Região 3'],['Representante D','Região 1'],['Representante E','Região 4'],['Representante F','Região 2'],['Representante G','Região 5'],['Representante H','Região 3'],['Representante I','Região 4'],['Representante J','Região 5']];
-    const CLI=['Cliente Alfa','Cliente Beta','Cliente Gama','Cliente Delta','Cliente Épsilon','Cliente Zeta','Cliente Eta','Cliente Teta','Cliente Iota','Cliente Kapa','Cliente Lambda','Cliente Mi'];
-    return base.map(([rep,reg,id],i)=>{ const mc=id&&MD[id]?+MD[id].meta||0:0, meta=mc||Math.round((150+rnd()*450))*1000, ritmo=.6+rnd()*.7, fat=Math.round(meta*fr*ritmo/100)*100, parado=i===7||i===9&&rnd()<.6;
-      const ped7=Array.from({length:7},(_,k)=>parado&&k>=4?0:rnd()<.12?0:Math.round(meta/du.tot*(.4+rnd()*1.4)/1000)*1000); const pedHoje=ped7[6];
-      const n=pedHoje?1+Math.floor(rnd()*3):0, peds=[]; let rest=pedHoje; for(let k=0;k<n;k++){ const v=k===n-1?rest:Math.round(rest*(.3+rnd()*.4)/100)*100; rest-=v; const hh=8+Math.floor(rnd()*Math.max(1,new Date().getHours()-7)), mm=Math.floor(rnd()*60); peds.push({h:pad(Math.min(hh,new Date().getHours()))+':'+pad(mm),cli:CLI[Math.floor(rnd()*CLI.length)],v}); }
-      let semPed=0; for(let k=6;k>=0&&!ped7[k];k--) semPed++;
-      return {rep,reg,meta,pedHoje,fat,ped7,semPed,peds,metaReal:!!mc}; }); }
+    const CLI=['Cliente Alfa','Cliente Beta','Cliente Gama','Cliente Delta','Cliente Épsilon','Cliente Zeta','Cliente Eta','Cliente Teta','Cliente Iota','Cliente Kapa'];
+    return base.map(([rep,reg,id],i)=>{ const mc=id&&MD[id]?+MD[id].meta||0:0, meta=mc||Math.round((150+rnd()*450))*1000, ritmo=.6+rnd()*.7;
+      const fatMes=Math.round(meta*fr*ritmo/100)*100, pedMes=Math.round(fatMes*(1+rnd()*.3)/100)*100, pedHoje=rnd()<.2?0:Math.round(meta/du.tot*(.4+rnd()*1.4)/100)*100, fatHoje=rnd()<.25?0:Math.round(meta/du.tot*(.3+rnd()*1.2)/100)*100;
+      const n=pedHoje?1+Math.floor(rnd()*3):0, peds=[]; let rest=pedHoje; for(let k=0;k<n;k++){ const v=k===n-1?rest:Math.round(rest*(.3+rnd()*.4)/100)*100; rest-=v; peds.push({h:pad(8+Math.floor(rnd()*Math.max(1,new Date().getHours()-7)))+':'+pad(Math.floor(rnd()*60)),cli:CLI[Math.floor(rnd()*CLI.length)],v}); }
+      return {rep,reg,meta,pedHoje,pedMes,fatHoje,fatMes,peds,metaReal:!!mc}; }); }
+  /* 08/12/2026 (TV nova, aprovada no canvas): Representante · Meta · Pedidos (dia · projeção do mês) · Faturamento (dia · mês · projeção) · % da meta.
+     Dados reais: window.ComTV.dados([{rep,reg,meta,pedHoje,pedMes,fatHoje,fatMes}]) (R$). Compatível com o formato antigo: fat = faturado no mês.
+     Projeção = valor do mês ÷ dias úteis passados × dias úteis do mês. % da meta = projeção do faturamento ÷ meta. */
   function linhas(){ const du=diasUteis(), rest=Math.max(0,du.tot-du.pas), MD=(MT.docs[hojeM()]||{}).reps||{}, mPor=nm=>{ const x=Object.values(MD).find(v=>String(v.nome).trim().toLowerCase()===String(nm).trim().toLowerCase()); return x?+x.meta||0:0; };
-    return (T.real?T.real.map(r=>Object.assign({},r,{meta:r.meta||mPor(r.rep)})):demo()).map(r=>{ const proj=r.fat/du.pas*du.tot, pm=r.meta?proj/r.meta:0, fm=r.meta?r.fat/r.meta:0, falta=Math.max(0,r.meta-r.fat), fdia=rest?falta/rest:falta, rdia=r.fat/du.pas;
-    return Object.assign({},r,{proj,pm,fm,falta,fdia,rdia,bateu:r.fat>=r.meta}); }).sort((a,b)=>b.pm-a.pm); }
-  /* minigráfico dos últimos 7 dias úteis (o último é hoje) */
-  function spark(v,cl){ if(!v||!v.length) return '<span class="mut">—</span>'; const m=Math.max(...v,1), w=96, h=26, bw=w/v.length;
-    return `<svg class="ctv-sp" viewBox="0 0 ${w} ${h}" width="${w}" height="${h}" aria-hidden="true">${v.map((x,i)=>{ const bh=x?Math.max(2,x/m*(h-2)):1; return `<rect x="${i*bw+1}" y="${h-bh}" width="${bw-2}" height="${bh}" rx="1.5" class="${i===v.length-1?'hj':x?cl:'z'}"/>`; }).join('')}</svg>`; }
-  function grande(v){ if(!v||!v.length) return ''; const m=Math.max(...v,1), w=320, h=110, bw=w/v.length, hj=new Date(); const lb=[]; let d=new Date(hj); while(lb.length<v.length){ const w2=d.getDay(); if(w2!==0&&w2!==6) lb.unshift(pad(d.getDate())+'/'+pad(d.getMonth()+1)); d.setDate(d.getDate()-1); }
-    return `<svg class="ctv-gr" viewBox="0 0 ${w} ${h+30}" width="100%" role="img" aria-label="Pedidos dos últimos 7 dias úteis">${v.map((x,i)=>{ const bh=x?Math.max(3,x/m*(h-18)):2; return `<rect x="${i*bw+6}" y="${h-bh}" width="${bw-12}" height="${bh}" rx="4" class="${i===v.length-1?'hj':x?'ok':'z'}"/><text x="${i*bw+bw/2}" y="${h-bh-5}" text-anchor="middle" class="v">${x?Math.round(x/1000)+'k':'0'}</text><text x="${i*bw+bw/2}" y="${h+18}" text-anchor="middle" class="d">${lb[i]}</text>`; }).join('')}</svg>`; }
+    return (T.real?T.real.map(r=>Object.assign({},r,{meta:r.meta||mPor(r.rep),fatMes:r.fatMes!=null?+r.fatMes:+r.fat||0,pedMes:+r.pedMes||0,pedHoje:+r.pedHoje||0,fatHoje:+r.fatHoje||0})):demo()).map(r=>{
+      const proj=r.fatMes/du.pas*du.tot, projPed=r.pedMes/du.pas*du.tot, pm=r.meta?proj/r.meta:0, falta=Math.max(0,r.meta-r.fatMes), fdia=rest?falta/rest:falta, rdia=r.fatMes/du.pas;
+      return Object.assign({},r,{proj,projPed,pm,falta,fdia,rdia,bateu:r.fatMes>=r.meta}); }).sort((a,b)=>b.pm-a.pm); }
   const tom=pm=>pm>=1?'ok':pm>=.85?'at':'ba', tomT=pm=>pm>=1?'Vai bater':pm>=.85?'Perto':'Abaixo';
   const mob=()=>innerWidth<760;
   const solo=()=>/[?&]tv=comercial\b/.test(location.search);
-  function render(){ try{ document.body.classList.toggle('ctv-on',solo()); }catch(e){} carregaReps(); carregaMes(hojeM()); const L=linhas(), du=diasUteis(), h=new Date(), tot=L.reduce((a,r)=>({meta:a.meta+r.meta,ped:a.ped+r.pedHoje,fat:a.fat+r.fat,proj:a.proj+r.proj}),{meta:0,ped:0,fat:0,proj:0}), pmT=tot.meta?tot.proj/tot.meta:0, esp=du.pas/du.tot;
-    const kpi=`<span>Meta <b>${mil(tot.meta)}</b></span><span>Pedidos hoje <b>${mil(tot.ped)}</b></span><span>Faturado <b>${mil(tot.fat)}</b></span><span>Projeção <b class="${tom(pmT)}">${mil(tot.proj)} · ${Math.round(pmT*100)}%</b></span>`;
-    const barra=r=>`<div class="ctv-bar" title="Faturado ${Math.round(r.fm*100)}% da meta · esperado hoje ${Math.round(esp*100)}%"><i class="${tom(r.pm)}" style="width:${Math.min(100,r.fm*100)}%"></i><u style="left:${Math.min(100,esp*100)}%"></u></div>`;
-    const alerta=r=>r.semPed>=3?`<span class="ctv-al" title="Sem pedido nos últimos ${r.semPed} dias úteis">⚠ ${r.semPed} dias sem pedido</span>`:r.bateu?'<span class="ctv-ok">✓ bateu a meta</span>':'';
-    const fdT=r=>r.bateu?'<span class="ctv-ok">meta batida</span>':`${mil(r.fdia)}<small>${r.rdia?(r.fdia>r.rdia*1.15?'▲ precisa acelerar':r.fdia<r.rdia*.85?'folga no ritmo atual':'mantendo o ritmo'):'precisa começar'}</small>`;
-    const corpo=mob()?`<div class="ctv-cards">${L.map((r,i)=>`<article class="ctv-cd ${tom(r.pm)}" data-act="ctv-sel" data-v="${esc(r.rep)}" role="button" tabindex="0"><header><span class="n">${i+1}</span><div><b>${esc(r.rep)}</b><small>${esc(r.reg||'')}</small></div><span class="ctv-st ${tom(r.pm)}">${tomT(r.pm)} · ${Math.round(r.pm*100)}%</span></header>${alerta(r)?`<div>${alerta(r)}</div>`:''}
-        <div class="ctv-g"><div><small>Meta</small><b>${mil(r.meta)}</b></div><div><small>Pedidos hoje</small><b>${r.pedHoje?mil(r.pedHoje):'—'}</b></div><div><small>Faturado</small><b>${mil(r.fat)}</b></div><div><small>Projeção</small><b>${mil(r.proj)}</b></div><div><small>Falta por dia útil</small><b>${r.bateu?'meta batida':mil(r.fdia)}</b></div><div><small>Últimos 7 dias</small>${spark(r.ped7,tom(r.pm))}</div></div>${barra(r)}</article>`).join('')}</div>`
-      :`<table class="ctv-tab"><colgroup><col style="width:3.5%"><col style="width:17%"><col style="width:10%"><col style="width:9%"><col style="width:9.5%"><col style="width:17%"><col style="width:10.5%"><col style="width:12.5%"><col style="width:11%"></colgroup>
-        <thead><tr><th>Nº</th><th class="l">Representante</th><th>Meta do mês</th><th>Pedidos hoje</th><th class="c">Últimos 7 dias</th><th class="l">Faturado no mês</th><th>Projeção</th><th>Falta por dia útil</th><th>Situação</th></tr></thead>
-        <tbody>${L.map((r,i)=>`<tr class="${tom(r.pm)}${T.sel===r.rep?' sel':''}" data-act="ctv-sel" data-v="${esc(r.rep)}" tabindex="0" title="Ver os detalhes de ${esc(r.rep)}"><td class="b">${i+1}</td><td class="l"><b>${esc(r.rep)}</b><small>${esc(r.reg||'')}${alerta(r)?' · '+alerta(r):''}</small></td><td>${brl(r.meta)}${T.real||r.metaReal?'':'<small class="ctv-inv">meta inventada</small>'}</td><td class="${r.pedHoje?'':'mut'}">${r.pedHoje?brl(r.pedHoje):'—'}</td><td class="c">${spark(r.ped7,tom(r.pm))}</td>
-          <td class="l"><div class="ctv-fv"><b>${brl(r.fat)}</b><span>${Math.round(r.fm*100)}%</span></div>${barra(r)}</td><td class="b">${brl(r.proj)}</td><td class="fd">${fdT(r)}</td><td><span class="ctv-st ${tom(r.pm)}">${tomT(r.pm)} · ${Math.round(r.pm*100)}%</span></td></tr>`).join('')}</tbody>
-        <tfoot><tr><td></td><td class="l"><b>Total</b></td><td>${brl(tot.meta)}</td><td>${brl(tot.ped)}</td><td></td><td class="l"><div class="ctv-fv"><b>${brl(tot.fat)}</b><span>${tot.meta?Math.round(tot.fat/tot.meta*100):0}%</span></div>${barra({fm:tot.meta?tot.fat/tot.meta:0,pm:pmT})}</td><td class="b">${brl(tot.proj)}</td><td class="fd">${mil(Math.max(0,tot.meta-tot.fat)/Math.max(1,du.tot-du.pas))}</td><td><span class="ctv-st ${tom(pmT)}">${Math.round(pmT*100)}%</span></td></tr></tfoot></table>`;
-    /* termômetro do mês: faturado (cheio), projeção (listrado), meta (fim da escala) e onde deveria estar hoje */
-    const esc100=Math.max(tot.meta,tot.proj)*1.04||1, rest=Math.max(0,du.tot-du.pas), fdiaT=rest?Math.max(0,tot.meta-tot.fat)/rest:0, rdiaT=tot.fat/du.pas;
-    const hero=`<section class="ctv-hero" aria-label="Termômetro do mês"><div class="ctv-hv"><small>Faturado no mês</small><b>${mil(tot.fat)}</b><span>${Math.round(tot.meta?tot.fat/tot.meta*100:0)}% da meta de ${mil(tot.meta)}</span></div>
-      <div class="ctv-ht"><div class="ctv-term"><i class="pj ${tom(pmT)}" style="width:${tot.proj/esc100*100}%"></i><i class="ft" style="width:${tot.fat/esc100*100}%"></i><u class="mt" style="left:${tot.meta/esc100*100}%"><em>Meta</em></u><u class="hj" style="left:${tot.meta*esp/esc100*100}%"><em>Hoje deveria</em></u></div>
-        <div class="ctv-tl"><span><i class="ft"></i>Faturado</span><span><i class="pj ${tom(pmT)}"></i>Projeção ${mil(tot.proj)} (${Math.round(pmT*100)}%)</span></div></div>
-      <div class="ctv-hv r"><small>Para bater a meta</small><b>${fdiaT?mil(fdiaT):'✓ batida'}</b><span>${fdiaT?'por dia útil · faltam '+rest+' dias úteis'+(rdiaT?' · hoje o ritmo é '+mil(rdiaT):''):''}</span></div></section>`;
-    const pedsHoje=L.flatMap(r=>(r.peds||[]).map(x=>Object.assign({rep:r.rep},x))).sort((a,b)=>String(b.h).localeCompare(String(a.h)));
-    const tick=pedsHoje.length?`<div class="ctv-tk" aria-label="Pedidos de hoje"><span class="ctv-tkt">Pedidos de hoje</span><div class="ctv-tkw"><div class="ctv-tkm">${[0,1].map(k=>`<span${k?' aria-hidden="true"':''}>${pedsHoje.map(x=>`<b>${esc(x.h)}</b> ${esc(x.rep)} · ${esc(x.cli)} · <b>${brl(x.v)}</b>`).join('<i>•</i>')}<i>•</i></span>`).join('')}</div></div></div>`:'';
+  function render(){ try{ document.body.classList.toggle('ctv-on',solo()); }catch(e){} carregaReps(); carregaMes(hojeM()); const L=linhas(), du=diasUteis(), h=new Date();
+    const tot=L.reduce((a,r)=>({meta:a.meta+r.meta,ped:a.ped+r.pedHoje,pedM:a.pedM+r.pedMes,fatD:a.fatD+r.fatHoje,fat:a.fat+r.fatMes}),{meta:0,ped:0,pedM:0,fatD:0,fat:0});
+    tot.proj=tot.fat/du.pas*du.tot; tot.projPed=tot.pedM/du.pas*du.tot; const pmT=tot.meta?tot.proj/tot.meta:0;
+    const v0=v=>v?brl(v):'<span class="mut">—</span>', pct=pm=>Math.round(pm*100)+'%';
+    const pc=(pm,barra)=>`<div class="ctv-pc"><i class="ctv-dot ${tom(pm)}"></i><b class="${tom(pm)}">${pct(pm)}</b>${barra?`<span class="ctv-br"><i class="${tom(pm)}" style="width:${Math.min(100,pm*100)}%"></i></span>`:''}</div>`;
+    const kp=(t,v,x)=>`<div class="ctv-kp"><span>${t}</span><b>${v}${x||''}</b></div>`;
+    const kpi=kp('Meta do mês',mil(tot.meta))+kp('Pedidos hoje',mil(tot.ped))+kp('Faturado hoje',mil(tot.fatD))+kp('Faturado no mês',mil(tot.fat))+kp('Projeção do mês',mil(tot.proj),` <em class="${tom(pmT)}">· ${pct(pmT)}</em>`);
+    const corpo=mob()?`<div class="ctv-cards">${L.map((r,i)=>`<article class="ctv-cd" data-act="ctv-sel" data-v="${esc(r.rep)}" role="button" tabindex="0"><header><span class="n">${pad(i+1)}</span><div><b>${esc(r.rep)}</b><small>${esc(r.reg||'')}</small></div>${pc(r.pm,false)}</header>
+        <div class="ctv-g"><div><small>Meta</small><b>${brl(r.meta)}</b></div><div><small>Pedidos hoje</small><b>${v0(r.pedHoje)}</b></div><div><small>Projeção pedidos</small><b>${brl(r.projPed)}</b></div><div><small>Faturado hoje</small><b>${v0(r.fatHoje)}</b></div><div><small>Faturado no mês</small><b>${brl(r.fatMes)}</b></div><div><small>Projeção</small><b>${brl(r.proj)}</b></div></div></article>`).join('')}</div>`
+      :`<table class="ctv-tab"><colgroup><col style="width:2.8%"><col style="width:17.5%"><col><col><col><col><col><col><col style="width:15.5%"></colgroup>
+        <thead><tr class="gr"><th colspan="3"></th><th colspan="2" class="g">Pedidos</th><th colspan="3" class="g">Faturamento</th><th></th></tr>
+        <tr><th class="l nn">#</th><th class="l">Representante</th><th>Meta</th><th>Dia</th><th>Projeção mês</th><th>Dia</th><th>Mês</th><th>Projeção</th><th class="l pcx">% da meta</th></tr></thead>
+        <tbody>${L.map((r,i)=>`<tr class="${T.sel===r.rep?'sel':''}" data-act="ctv-sel" data-v="${esc(r.rep)}" tabindex="0" title="Ver os detalhes de ${esc(r.rep)}"><td class="l nn">${pad(i+1)}</td><td class="l"><b class="rp">${esc(r.rep)}</b><small>${esc(r.reg||'')}${T.real||r.metaReal?'':' · <span class="ctv-inv">meta inventada</span>'}</small></td>
+          <td class="mt">${brl(r.meta)}</td><td>${v0(r.pedHoje)}</td><td>${brl(r.projPed)}</td><td>${v0(r.fatHoje)}</td><td class="b6">${brl(r.fatMes)}</td><td class="b7">${brl(r.proj)}</td><td class="l pcx">${pc(r.pm,true)}</td></tr>`).join('')}</tbody>
+        <tfoot><tr><td></td><td class="l ctv-tt">Total</td><td>${brl(tot.meta)}</td><td>${brl(tot.ped)}</td><td>${brl(tot.projPed)}</td><td>${brl(tot.fatD)}</td><td>${brl(tot.fat)}</td><td class="b8">${brl(tot.proj)}</td><td class="l pcx">${pc(pmT,false)}</td></tr></tfoot></table>`;
     const S0=T.sel&&L.find(r=>r.rep===T.sel);
     const sheet=S0?`<div class="ctv-shw" data-act="ctv-sel" data-v=""><aside class="ctv-sh" role="dialog" aria-modal="true" aria-label="${esc(S0.rep)}" data-act="ctv-in"><div class="ctv-shh"><div><b>${esc(S0.rep)}</b><small>${esc(S0.reg||'')} · ${L.indexOf(S0)+1}º na projeção</small></div><button type="button" data-act="ctv-sel" data-v="" aria-label="Fechar">✕</button></div>
-      <span class="ctv-st ${tom(S0.pm)}">${tomT(S0.pm)} · projeção ${Math.round(S0.pm*100)}% da meta</span>${alerta(S0)?`<p>${alerta(S0)}</p>`:''}
-      <div class="ctv-shg"><div><small>Meta do mês</small><b>${brl(S0.meta)}</b></div><div><small>Faturado</small><b>${brl(S0.fat)}</b><span>${Math.round(S0.fm*100)}%</span></div><div><small>Projeção</small><b>${brl(S0.proj)}</b></div><div><small>Falta</small><b>${brl(S0.falta)}</b></div>
+      <span class="ctv-st ${tom(S0.pm)}">${tomT(S0.pm)} · projeção ${pct(S0.pm)} da meta</span>
+      <h3>Pedidos</h3><div class="ctv-shg"><div><small>Hoje</small><b>${brl(S0.pedHoje)}</b></div><div><small>No mês</small><b>${brl(S0.pedMes)}</b></div><div><small>Projeção do mês</small><b>${brl(S0.projPed)}</b></div><div><small>Meta</small><b>${brl(S0.meta)}</b></div></div>
+      <h3>Faturamento</h3><div class="ctv-shg"><div><small>Hoje</small><b>${brl(S0.fatHoje)}</b></div><div><small>No mês</small><b>${brl(S0.fatMes)}</b><span>${S0.meta?Math.round(S0.fatMes/S0.meta*100):0}% da meta</span></div><div><small>Projeção</small><b>${brl(S0.proj)}</b></div><div><small>Falta para a meta</small><b>${S0.bateu?'meta batida':brl(S0.falta)}</b></div>
         <div><small>Precisa por dia útil</small><b>${S0.bateu?'—':brl(S0.fdia)}</b></div><div><small>Ritmo até hoje</small><b>${brl(S0.rdia)}</b><span>por dia útil</span></div></div>
-      ${barra(S0)}<h3>Pedidos nos últimos 7 dias úteis</h3>${grande(S0.ped7)}
       <h3>Pedidos de hoje</h3>${(S0.peds||[]).length?`<ul class="ctv-shp">${S0.peds.map(x=>`<li><b>${esc(x.h)}</b><span>${esc(x.cli)}</span><b>${brl(x.v)}</b></li>`).join('')}</ul>`:'<p class="mut">Nenhum pedido hoje.</p>'}</aside></div>`:'';
+    const aviso=T.real?'':(()=>{ const D=MT.docs[hojeM()], n=D&&D.reps?Object.values(D.reps).filter(x=>+x.meta>0).length:0, cad=(MT.reps||[]).length;
+      return `<div class="ctv-teste" role="note">Layout de teste: ${cad?'representantes do cadastro, mas pedidos e faturamento <b>inventados</b>':'representantes e valores <b>inventados</b>'} até ligar os dados do Focco.${n?` Metas de verdade: ${n} representante${n>1?'s':''}; quem não tem meta cadastrada aparece com meta inventada.`:' As metas também são inventadas: cadastre em Comercial › Metas.'}</div>`; })();
     return `<div class="ctv${T.cheia||solo()?' cheia':''}" id="ctv">
-      <div class="ctv-h"><img src="icons/logo-colafix-escuro.png" alt="Colafix"><div class="ctv-ti"><b>Comercial</b><small>${esc(MES[h.getMonth()])} · dia útil ${du.pas} de ${du.tot}</small></div>
-        <div class="ctv-k">${kpi}</div><div class="ctv-c">${pad(h.getHours())}:${pad(h.getMinutes())}</div><button type="button" class="ctv-fs" data-act="ctv-fs">${document.fullscreenElement?'Sair da tela cheia':'⛶ Tela cheia'}</button></div>
-      ${T.real?'':(()=>{ carregaMes(hojeM()); const D=MT.docs[hojeM()], n=D&&D.reps?Object.values(D.reps).filter(x=>+x.meta>0).length:0; const cad=(MT.reps||[]).length; return `<div class="ctv-teste" role="note"><b>Layout de teste.</b> ${cad?'Representantes do cadastro, mas pedidos, faturado e projeção <b>inventados</b>':'Representantes e valores <b>inventados</b>'}: ainda falta o acesso aos dados do Focco.${n?` Metas de verdade: ${n} representante${n>1?'s':''} (${brl(Object.values(D.reps).reduce((a,x)=>a+(+x.meta||0),0))}); quem não tem meta cadastrada aparece com meta inventada.`:' As metas também são inventadas: cadastre em Comercial › Metas.'}</div>`; })()}
-      ${hero}<div class="ctv-b">${corpo}</div>${tick}${sheet}
-      <div class="ctv-f"><span><i class="ok"></i>Vai bater a meta (projeção ≥ 100%)</span><span><i class="at"></i>Perto (85% a 99%)</span><span><i class="ba"></i>Abaixo de 85%</span><span><u></u>onde o faturado deveria estar hoje</span><span>toque no representante para ver os detalhes</span><span class="r">Projeção = faturado ÷ dias úteis passados × dias úteis do mês</span></div></div>
+      <div class="ctv-h"><div class="ctv-id"><img src="icons/logo-colafix-escuro.png" alt="Colafix"><div class="ctv-ti"><b>Comercial</b><small>${esc(MES[h.getMonth()].replace(/^./,c=>c.toUpperCase()))} · dia útil ${du.pas} de ${du.tot}</small></div></div>
+        <div class="ctv-k">${kpi}<div class="ctv-c">${pad(h.getHours())}:${pad(h.getMinutes())}</div></div><button type="button" class="ctv-fs" data-act="ctv-fs">${document.fullscreenElement?'Sair da tela cheia':'⛶ Tela cheia'}</button></div>
+      ${aviso}<div class="ctv-b">${corpo}</div>${sheet}
+      <div class="ctv-f"><span><i class="ctv-dot ok"></i>Vai bater (100% ou mais)</span><span><i class="ctv-dot at"></i>Perto (85% a 99%)</span><span><i class="ctv-dot ba"></i>Abaixo de 85%</span><span>toque no representante para ver os detalhes</span><span class="r">Projeção = valor do mês ÷ ${du.pas} dia${du.pas>1?'s':''} út${du.pas>1?'eis':'il'} passado${du.pas>1?'s':''} × ${du.tot} dias úteis · % da meta = projeção do faturamento ÷ meta</span></div></div>
     <style>
-    .ctv{background:#f3f6f8;border:1px solid #d5dfe5;border-radius:16px;overflow:hidden;font-size:16px;color:#16323f;display:flex;flex-direction:column;min-height:calc(100vh - 140px)}
+    .ctv{background:#f2f4f6;border:1px solid #d6dee4;border-radius:16px;overflow:hidden;font-size:16px;color:#1b2b34;display:flex;flex-direction:column;min-height:calc(100vh - 140px);font-variant-numeric:tabular-nums}
     body.ctv-on .side,body.ctv-on header.top,body.ctv-on .bottomnav,body.ctv-on nav.tabs,body.ctv-on .mob-top,body.ctv-on .crumbs,body.ctv-on .head{display:none!important}body.ctv-on .content{padding:0!important;max-width:none!important}body.ctv-on .main{margin:0!important}
-    .ctv.cheia,.ctv:fullscreen{border-radius:0;min-height:100vh;font-size:clamp(12px,.86vw,20px)}.ctv.cheia .ctv-tab td,.ctv:fullscreen .ctv-tab td{padding:.55em .5em}.ctv.cheia .ctv-hero,.ctv:fullscreen .ctv-hero{padding:.7em 1.4em}.ctv.cheia .ctv-b,.ctv:fullscreen .ctv-b{padding:.7em 1.4em}
-    .ctv-h{display:flex;align-items:center;gap:20px;background:#163c52;color:#fff;padding:14px 22px}.ctv-h img{height:40px}.ctv-logo{font-size:30px;font-weight:900;color:#fff}
-    .ctv-ti{display:flex;flex-direction:column}.ctv-ti b{font-size:1.5em}.ctv-ti small{opacity:.8}
-    .ctv-k{display:flex;gap:22px;margin-left:auto;font-size:1.05em;flex-wrap:wrap}.ctv-k b{font-weight:800}.ctv-k b.ok{color:#8ef0b7}.ctv-k b.at{color:#ffd27a}.ctv-k b.ba{color:#ff9b93}
-    .ctv-c{font-size:2.2em;font-weight:800;font-variant-numeric:tabular-nums}.ctv-fs{font:inherit;font-size:.85em;color:#fff;background:transparent;border:1px solid rgba(255,255,255,.5);border-radius:8px;padding:6px 12px;cursor:pointer}
-    .ctv-teste{background:#fff4dc;color:#7a4b00;border-bottom:1px solid #f0d9a6;padding:8px 22px;font-size:.9em}
-    .ctv-b{flex:1;padding:14px 22px}
-    .ctv-tab{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;border:1px solid #d5dfe5}
-    .ctv-tab th{font-size:.72em;color:#5d6e77;font-weight:700;padding:10px 8px;border-bottom:1px solid #d5dfe5;background:#f8fafb;text-align:right}.ctv-tab th.l,.ctv-tab td.l{text-align:left}
-    .ctv-tab td{padding:10px 8px;border-bottom:1px solid #e5ecf0;text-align:right;font-variant-numeric:tabular-nums;font-weight:600}.ctv-tab td.b{font-weight:800}.ctv-tab td:first-child,.ctv-tab th:first-child{text-align:center}
-    .ctv-tab td.l b{display:block;font-size:1em}.ctv-tab td.l small{display:block;font-size:.72em;color:#6b7780;font-weight:600}.ctv-tab td.mut{color:#9aa9b1}.ctv-inv{display:block;font-size:.62em;color:#a86400;font-weight:700}
-    .ctv-tab tbody tr.ba td:first-child{box-shadow:inset 6px 0 0 #b0322a}.ctv-tab tbody tr.at td:first-child{box-shadow:inset 6px 0 0 #e0a21f}.ctv-tab tbody tr.ok td:first-child{box-shadow:inset 6px 0 0 #17694a}
-    .ctv-tab tfoot td{background:#eef3f6;font-weight:800;border-top:2px solid #c9d4da}
-    .ctv-pc{display:flex;align-items:center;gap:8px}.ctv-pc span{width:3.2em;text-align:right;flex:none}.ctv-pc .ctv-bar{flex:1}
-    .ctv-bar{position:relative;height:12px;border-radius:6px;background:#e3e9ed}.ctv-bar i{position:absolute;left:0;top:0;bottom:0;border-radius:6px}.ctv-bar i.ok{background:#17694a}.ctv-bar i.at{background:#e0a21f}.ctv-bar i.ba{background:#b0322a}
-    .ctv-bar u{position:absolute;top:-4px;bottom:-4px;width:3px;background:#163c52;border-radius:2px}
-    .ctv-st{display:inline-block;font-size:.8em;font-weight:800;border-radius:999px;padding:4px 10px;white-space:nowrap}.ctv-st.ok{background:#17694a;color:#fff}.ctv-st.at{background:#ffe6a8;color:#6b4300}.ctv-st.ba{background:#b0322a;color:#fff}
-    .ctv-f{display:flex;flex-wrap:wrap;gap:8px 22px;align-items:center;padding:10px 22px 16px;font-size:.8em;color:#41535d}.ctv-f i{display:inline-block;width:14px;height:14px;border-radius:4px;margin-right:6px;vertical-align:-2px}.ctv-f i.ok{background:#17694a}.ctv-f i.at{background:#e0a21f}.ctv-f i.ba{background:#b0322a}
-    .ctv-f u{display:inline-block;width:3px;height:14px;background:#163c52;margin-right:6px;vertical-align:-2px}.ctv-f .r{margin-left:auto}
-    .ctv-cards{display:flex;flex-direction:column;gap:10px}.ctv-cd{background:#fff;border:1px solid #d5dfe5;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px}
-    .ctv-cd.ba{border-left:6px solid #b0322a}.ctv-cd.at{border-left:6px solid #e0a21f}.ctv-cd.ok{border-left:6px solid #17694a}
-    .ctv-cd header{display:flex;align-items:center;gap:10px}.ctv-cd .n{width:30px;height:30px;border-radius:50%;background:#163c52;color:#fff;display:grid;place-items:center;font-weight:800;flex:none}
-    .ctv-cd header div{flex:1;min-width:0;display:flex;flex-direction:column}.ctv-cd header small{color:#6b7780;font-size:12px}
-    .ctv-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ctv-g div{display:flex;flex-direction:column}.ctv-g small{font-size:11.5px;color:#6b7780}.ctv-g b{font-size:15px;font-variant-numeric:tabular-nums}
-    .ctv-tab tbody tr{cursor:pointer}.ctv-tab tbody tr:hover td,.ctv-tab tbody tr.sel td{background:#f2f7fb}.ctv-tab th.c,.ctv-tab td.c{text-align:center}
-    .ctv-fv{display:flex;justify-content:space-between;gap:8px;margin-bottom:5px}.ctv-fv span{color:#5d6e77}
-    .ctv-tab td.fd{line-height:1.15}.ctv-tab td.fd small{display:block;font-size:.66em;color:#6b7780;font-weight:600}
-    .ctv-al{color:#b0322a;font-weight:800;white-space:nowrap}.ctv-ok{color:#17694a;font-weight:800;white-space:nowrap}
-    .ctv-sp{display:inline-block;vertical-align:middle}.ctv-sp rect.ok{fill:#7fb79b}.ctv-sp rect.at{fill:#e9c46a}.ctv-sp rect.ba{fill:#e09790}.ctv-sp rect.z{fill:#d5dde2}.ctv-sp rect.hj{fill:#163c52}
-    .ctv-hero{display:grid;grid-template-columns:auto 1fr auto;gap:28px;align-items:center;background:#fff;border-bottom:1px solid #d5dfe5;padding:16px 22px}
-    .ctv-hv{display:flex;flex-direction:column}.ctv-hv.r{text-align:right}.ctv-hv small{font-size:.75em;color:#5d6e77;font-weight:700}.ctv-hv b{font-size:2em;font-weight:900;line-height:1.1;font-variant-numeric:tabular-nums}.ctv-hv span{font-size:.8em;color:#41535d}
-    .ctv-term{position:relative;height:30px;border-radius:15px;background:#e7edf1;margin-top:18px}.ctv-term i{position:absolute;left:0;top:0;bottom:0;border-radius:15px}
-    .ctv-term i.ft{background:#163c52}.ctv-term i.pj{background:repeating-linear-gradient(-45deg,#9fd1b5 0 8px,#c6e6d3 8px 16px)}.ctv-term i.pj.at{background:repeating-linear-gradient(-45deg,#f0cf7f 0 8px,#f7e2ad 8px 16px)}.ctv-term i.pj.ba{background:repeating-linear-gradient(-45deg,#e8a29b 0 8px,#f3c9c4 8px 16px)}
-    .ctv-term u{position:absolute;top:-6px;bottom:-6px;width:3px;border-radius:2px}.ctv-term u em{position:absolute;bottom:100%;left:50%;transform:translateX(-50%);font-style:normal;font-size:.62em;font-weight:800;white-space:nowrap;padding-bottom:2px}
-    .ctv-term u.mt{background:#16323f}.ctv-term u.hj{background:#f2a33a}.ctv-term u.hj em{color:#a86400}
-    .ctv-tl{display:flex;gap:18px;font-size:.75em;color:#41535d;margin-top:8px}.ctv-tl i{display:inline-block;width:14px;height:10px;border-radius:3px;margin-right:5px;vertical-align:0}.ctv-tl i.ft{background:#163c52}.ctv-tl i.pj{background:#9fd1b5}.ctv-tl i.pj.at{background:#f0cf7f}.ctv-tl i.pj.ba{background:#e8a29b}
-    .ctv-tk{display:flex;align-items:center;background:#163c52;color:#fff;font-size:.85em;overflow:hidden}.ctv-tkt{flex:none;background:#f2a33a;color:#2b1a00;font-weight:800;padding:8px 14px}
-    .ctv-tkw{overflow:hidden;flex:1}.ctv-tkm{display:flex;width:max-content;animation:ctvtk 60s linear infinite}.ctv-tkm span{white-space:nowrap;padding:8px 0}.ctv-tkm i{font-style:normal;opacity:.5;margin:0 16px}
-    @keyframes ctvtk{from{transform:translateX(0)}to{transform:translateX(-50%)}} @media (prefers-reduced-motion:reduce){.ctv-tkm{animation:none}}
+    .ctv.cheia,.ctv:fullscreen{border-radius:0;border:0;min-height:100vh;font-size:clamp(12px,1.15vw,26px)}
+    .ctv-h{display:flex;align-items:center;background:#14344a;color:#fff;padding:0 2.3em;min-height:4.7em;gap:0 1em}
+    .ctv-id{display:flex;align-items:center;gap:1.3em;padding-right:1.8em;border-right:1px solid #2e5168;min-height:2.6em}.ctv-id img{height:1.9em}
+    .ctv-ti{display:flex;flex-direction:column}.ctv-ti b{font-size:1.27em;font-weight:700;line-height:1.1}.ctv-ti small{font-size:.73em;color:#a9c0cd;font-weight:500}
+    .ctv-k{display:flex;margin-left:auto;align-items:stretch;min-height:2.6em;flex-wrap:wrap}
+    .ctv-kp{display:flex;flex-direction:column;justify-content:center;padding:0 1.35em;border-right:1px solid #2e5168}.ctv-kp span{font-size:.6em;color:#a9c0cd;font-weight:600;text-transform:uppercase;letter-spacing:.6px}.ctv-kp b{font-size:1.14em;font-weight:700;white-space:nowrap}
+    .ctv-kp em{font-style:normal;font-weight:600}.ctv-kp em.ok{color:#8fd9b3}.ctv-kp em.at{color:#f2cf84}.ctv-kp em.ba{color:#f2a39b}
+    .ctv-c{display:flex;align-items:center;padding-left:1.35em;font-size:1.8em;font-weight:600;letter-spacing:-.5px}
+    .ctv-fs{font:inherit;font-size:.7em;color:#fff;background:transparent;border:1px solid rgba(255,255,255,.45);border-radius:8px;padding:6px 12px;cursor:pointer;margin-left:1em}.ctv.cheia .ctv-fs{opacity:.35}
+    .ctv-teste{background:#e7ecf0;color:#4f616b;padding:.4em 2.3em;font-size:.7em;border-bottom:1px solid #d6dee4}
+    .ctv-b{flex:1;padding:.9em 2.3em 0}
+    .ctv-tab{width:100%;border-collapse:collapse;table-layout:fixed;background:#fff;border:1px solid #d6dee4}
+    .ctv-tab th{font-size:.64em;color:#4f616b;font-weight:700;padding:.85em .85em;border-bottom:1px solid #b9c6ce;text-align:right;text-transform:uppercase;letter-spacing:.5px}
+    .ctv-tab tr.gr th{border-bottom:0;padding:.75em .85em 0}.ctv-tab tr.gr th.g{text-align:center;font-size:.6em;color:#6b7c85;letter-spacing:.8px;border-bottom:1px solid #c3ced5;padding-bottom:.45em}
+    .ctv-tab th.l,.ctv-tab td.l{text-align:left}.ctv-tab .nn{padding-left:1em;padding-right:.3em}.ctv-tab .pcx{padding-left:1.3em;padding-right:1.1em}
+    .ctv-tab td{padding:0 .55em;height:2.9em;border-bottom:1px solid #e6ebef;text-align:right;font-weight:500;white-space:nowrap}
+    .ctv-tab td.nn{font-size:.78em;font-weight:600;color:#7b8c95}.ctv-tab td.mt{color:#4f616b}.ctv-tab td.b6{font-weight:600}.ctv-tab td.b7{font-weight:700}.ctv-tab td.b8{font-weight:800}
+    .ctv-tab td .rp{display:block;font-weight:600;overflow:hidden;text-overflow:ellipsis}.ctv-tab td small{display:block;font-size:.64em;color:#6b7c85;font-weight:500;overflow:hidden;text-overflow:ellipsis}
+    .ctv-tab tbody tr{cursor:pointer}.ctv-tab tbody tr:hover td,.ctv-tab tbody tr.sel td{background:#f4f8fb}
+    .ctv-tab tfoot td{background:#edf1f4;border-top:1px solid #b9c6ce;font-weight:700}.ctv-tab tfoot td.ctv-tt{font-size:.9em;text-transform:uppercase;letter-spacing:.6px}
+    .ctv-pc{display:flex;align-items:center;gap:.64em}.ctv-pc b{min-width:2.9em;text-align:right;font-weight:700}.ctv-pc b.ok{color:#1f6b4b}.ctv-pc b.at{color:#80560a}.ctv-pc b.ba{color:#9e3a31}
+    .ctv-dot{flex:none;display:inline-block;width:.46em;height:.46em;border-radius:50%}.ctv-dot.ok,.ctv-br i.ok{background:#2f7a5a}.ctv-dot.at,.ctv-br i.at{background:#c99a3a}.ctv-dot.ba,.ctv-br i.ba{background:#a8483f}
+    .ctv-br{position:relative;flex:1;height:6px;border-radius:1px;background:#e3e9ed}.ctv-br i{position:absolute;left:0;top:0;bottom:0;border-radius:1px}
+    .ctv-st{display:inline-block;font-size:.8em;font-weight:800;border-radius:999px;padding:4px 10px;white-space:nowrap}.ctv-st.ok{background:#2f7a5a;color:#fff}.ctv-st.at{background:#f6e3b5;color:#6b4300}.ctv-st.ba{background:#a8483f;color:#fff}
+    .ctv-f{display:flex;flex-wrap:wrap;gap:8px 28px;align-items:center;padding:.65em 2.3em .8em;font-size:.68em;color:#4f616b}.ctv-f span{display:flex;align-items:center;gap:8px}.ctv-f .r{margin-left:auto}
+    .mut{color:#9aa9b1}.ctv-inv{color:#a86400;font-weight:700}
+    .ctv-cards{display:flex;flex-direction:column;gap:10px}.ctv-cd{background:#fff;border:1px solid #d6dee4;border-radius:14px;padding:12px;display:flex;flex-direction:column;gap:10px;cursor:pointer}
+    .ctv-cd header{display:flex;align-items:center;gap:10px}.ctv-cd .n{font-weight:700;color:#7b8c95;flex:none}.ctv-cd header div{flex:1;min-width:0;display:flex;flex-direction:column}.ctv-cd header small{color:#6b7c85;font-size:12px}
+    .ctv-g{display:grid;grid-template-columns:1fr 1fr;gap:8px}.ctv-g div{display:flex;flex-direction:column}.ctv-g small{font-size:11.5px;color:#6b7c85}.ctv-g b{font-size:15px}
     .ctv-shw{position:fixed;inset:0;background:rgba(14,32,43,.35);z-index:60;display:flex;justify-content:flex-end}
     .ctv-sh{width:min(440px,100%);height:100%;overflow:auto;background:#fff;padding:18px 20px;display:flex;flex-direction:column;gap:12px;font-size:15px;box-shadow:-8px 0 24px rgba(14,32,43,.18)}
-    .ctv-shh{display:flex;justify-content:space-between;gap:10px}.ctv-shh b{font-size:20px}.ctv-shh small{display:block;color:#6b7780}.ctv-shh button{font:inherit;width:40px;height:40px;border-radius:10px;border:1px solid #d5dfe5;background:#fff;cursor:pointer}
-    .ctv-sh .ctv-st{align-self:flex-start}.ctv-sh h3{margin:8px 0 0;font-size:14px;color:#41535d}.ctv-sh p{margin:0}
-    .ctv-shg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ctv-shg div{background:#f5f8fa;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}.ctv-shg small{font-size:11.5px;color:#6b7780;font-weight:700}.ctv-shg b{font-size:17px;font-variant-numeric:tabular-nums}.ctv-shg span{font-size:12px;color:#6b7780}
-    .ctv-gr rect.ok{fill:#7fb79b}.ctv-gr rect.z{fill:#d5dde2}.ctv-gr rect.hj{fill:#163c52}.ctv-gr text{font-size:11px;fill:#41535d}.ctv-gr text.v{font-weight:700}
-    .ctv-shp{list-style:none;margin:0;padding:0}.ctv-shp li{display:grid;grid-template-columns:52px 1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid #e5ecf0}
-    .mut{color:#9aa9b1}.ctv-inv{display:block;font-size:.62em;color:#a86400;font-weight:700}
-    @media (max-width:759px){ .ctv-hero{grid-template-columns:1fr 1fr;gap:12px;padding:12px}.ctv-ht{grid-column:1/-1;order:3}.ctv-hv b{font-size:1.5em}.ctv-tk{font-size:12.5px}.ctv-g{grid-template-columns:1fr 1fr} }
-    @media (max-width:759px){ .ctv{font-size:14px;border-radius:0;border:0;min-height:0}.ctv-h{flex-wrap:wrap;gap:8px 12px;padding:10px 12px}.ctv-h img{height:26px}.ctv-k{order:5;width:100%;margin:0;gap:6px 14px;font-size:12.5px}.ctv-c{margin-left:auto;font-size:22px}.ctv-fs{display:none}.ctv-b{padding:10px}.ctv-teste{padding:8px 12px}.ctv-f{padding:8px 12px 12px}.ctv-f .r{margin-left:0} }
+    .ctv-shh{display:flex;justify-content:space-between;gap:10px}.ctv-shh b{font-size:20px}.ctv-shh small{display:block;color:#6b7c85}.ctv-shh button{font:inherit;width:40px;height:40px;border-radius:10px;border:1px solid #d6dee4;background:#fff;cursor:pointer}
+    .ctv-sh .ctv-st{align-self:flex-start}.ctv-sh h3{margin:8px 0 0;font-size:13px;color:#4f616b;text-transform:uppercase;letter-spacing:.6px}.ctv-sh p{margin:0}
+    .ctv-shg{display:grid;grid-template-columns:1fr 1fr;gap:10px}.ctv-shg div{background:#f4f7f9;border-radius:10px;padding:8px 10px;display:flex;flex-direction:column}.ctv-shg small{font-size:11.5px;color:#6b7c85;font-weight:700}.ctv-shg b{font-size:17px}.ctv-shg span{font-size:12px;color:#6b7c85}
+    .ctv-shp{list-style:none;margin:0;padding:0}.ctv-shp li{display:grid;grid-template-columns:52px 1fr auto;gap:8px;padding:8px 0;border-bottom:1px solid #e6ebef}
+    @media (max-width:1300px){ .ctv:not(.cheia) .ctv-kp{padding:0 .8em} .ctv:not(.cheia) .ctv-kp b{font-size:1em} }
+    @media (max-width:759px){ .ctv{font-size:14px;border-radius:0;border:0;min-height:0}.ctv-h{flex-wrap:wrap;gap:8px 12px;padding:10px 12px}.ctv-id{border:0;padding:0}.ctv-k{width:100%;margin:0;gap:6px 0}.ctv-kp{padding:0 10px 0 0;border:0}.ctv-kp b{font-size:14px}.ctv-c{display:none}.ctv-fs{display:none}.ctv-b{padding:10px}.ctv-teste{padding:8px 12px}.ctv-f{padding:8px 12px 12px}.ctv-f .r{margin-left:0} }
     </style>`; }
   document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="ctv-fs"]'); if(!b) return; const el=document.getElementById('ctv'); if(!el) return;
     if(document.fullscreenElement) document.exitFullscreen().catch(()=>{}); else if(el.requestFullscreen) el.requestFullscreen().catch(()=>{ T.cheia=!T.cheia; P.render(); }); });

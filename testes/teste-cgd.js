@@ -19,7 +19,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const B=await H.abrir({viewport:{width:1600,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2500);
  await p.evaluate(()=>__T.go('programacao')); await H.dorme(600); await p.click('nav.tabs .tab[data-go="prodanl"]'); await H.dorme(1500);
- const sub=await p.evaluate(()=>[...document.querySelectorAll('.navsub button')].map(b=>b.innerText.trim()));
+ const sub=await p.evaluate(()=>[...document.querySelectorAll('.navsub button')].map(b=>b.innerText.trim())); const nrow=await p.evaluate(()=>document.querySelectorAll('.navsub').length); ok('Sem a linha Produzir · Mês: uma linha só com as telas', nrow===1&&!sub.includes('Produzir')&&!sub.includes('Mês'), JSON.stringify(sub));
  ok('"Cargas do dia" aparece junto com O que precisa produzir e Agendado × pronto (dentro da Produção)', sub.includes('Cargas do dia')&&sub.includes('Agendado × pronto'), JSON.stringify(sub));
  await p.click('.navsub button[data-go="anlcgd"]'); await H.dorme(1500);
  const st=()=>p.evaluate(()=>({v:Painel.S.view,mod:Painel.S.mod,dias:[...document.querySelectorAll('.cgd-dia')].map(b=>b.innerText.replace(/\s+/g,' ')),ks:[...document.querySelectorAll('.cgd-k')].map(b=>b.innerText.replace(/\s+/g,' ')),emp:(document.querySelector('.cgd-emps')||{}).innerText||'',fal:(document.querySelector('.cgd-fal')||{}).innerText||'',rows:[...document.querySelectorAll('tr.cgd-r')].filter(r=>!r.hidden).map(r=>[...r.children].map(c=>c.innerText.replace(/\s+/g,' ').trim()).join('|')),data:Painel.cargasDia()}));

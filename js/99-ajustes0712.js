@@ -45,11 +45,8 @@ const aj7Sub=(vs,n)=>`<div class="navsub" role="tablist" aria-label="${esc(n)}">
       if(imp){ const vs=mViews(A).filter(v=>AJ7_IMP.includes(v)); if(vs.length>1) r+=aj7Sub(vs,'Importar dados'); }
       else { /* mesmos grupos da Análise (Produzir · Mês · …), sem o do sistema, que é a aba Importar dados */
         const gs=(navGrupos(A)||[]).map(g=>Object.assign({},g,{v:g.v.filter(v=>!AJ7_IMP.includes(v))})).filter(g=>g.v.length);
-        if(gs.length>1){ const g0=gs.find(g=>g.v.includes(S.view));
-          r+=`<div class="navsub" role="tablist" aria-label="Análise PCP">${gs.map(g=>{ const al=S.navUlt&&S.navUlt[g.k]&&g.v.includes(S.navUlt[g.k])?S.navUlt[g.k]:g.v[0]; return `<button data-go="${al}" role="tab" aria-selected="${g0===g}">${ic(g.ic,15)}${esc(g.n)}</button>`; }).join('')}</div>`;
-          if(g0&&g0.v.length>1) r+=aj7Sub(g0.v,g0.n);
-          try{ if(g0) S.navUlt[g0.k]=S.view; }catch(e){} }
-        else { const vs=gs.length?gs[0].v:[]; if(vs.length>1) r+=aj7Sub(vs,'Análise PCP'); } } }catch(e){}
+        /* 08/12 ("esse filtro [Produzir · Mês] não tem necessidade"): sem a linha dos grupos; todas as telas numa linha só */
+        const vs=[...new Set(gs.flatMap(g=>g.v))]; if(vs.length>1) r+=aj7Sub(vs,'Análise PCP'); } }catch(e){}
     return r; }; }
 { const _v=vProgramacao; vProgramacao=function(){ const h=_v.apply(this,arguments); return h.replace(/<div class="rsm num prog-k">[\s\S]*?<\/div>/,''); }; }
 /* lateral: com a Análise/Importar abertos pela Produção, o item marcado é a Produção (não "Importar dados"/"Análise PCP") */

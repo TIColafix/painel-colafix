@@ -1111,3 +1111,4 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
   por empresa; "sem saldo suficiente". Saldo = x.base da Análise; Saldo depois = saldo − o que sai de hoje até o dia (sem produção).
 - Tocar no material: janela própria (por dia, cargas com cliente/empresa/paletes, ordens abertas, Focco informativo) + "Abrir o item completo da Análise".
 - Aba Importar dados da Produção agora junta todo o grupo Sistema da Análise (AJ7_IMP). Teste: testes/teste-cgd.js (15).
+- (08/12) v404: na Análise dentro da Produção saiu a linha dos grupos (Produzir · Mês); todas as telas numa linha só (navsub).

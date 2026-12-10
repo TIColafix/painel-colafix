@@ -62,8 +62,9 @@
     try{ await P.db().collection('bordosep').doc(e._id).set(up,{merge:true}); }catch(er){ P.erro(er); } }
   const msg=(de,txt,sis)=>({de,txt:String(txt).slice(0,300),em:new Date().toISOString(),por:nomeEu(),sis:!!sis});
   const achar=id=>{ const L=lista(), o=L.fila.concat(L.prontas).find(o=>o.e._id===id); if(o) return o;
+    /* 10/12 ("se já está finalizado por que aparece na fila?"): carregado ou finalizado não está mais na fila */
     /* coluna do diário: caminhão ainda não faturado (ou já carregado) também abre, para conferir o que vai para a separação */
-    const b=BS(), e=b&&(b.B.ent||[]).find(x=>x._id===id); if(!e) return null; const pk=picados(e); if(!pk) return null; return {e,pk:Object.assign({pic:[]},pk),d:docDe(e),st:(e.et||{}).fat?stDe(e):'antes'}; };
+    const b=BS(), e=b&&(b.B.ent||[]).find(x=>x._id===id); if(!e) return null; const pk=picados(e); if(!pk) return null; const et=e.et||{}, d=docDe(e); return {e,pk:Object.assign({pic:[]},pk),d,st:et.carr||et.fim?(d&&d.st==='pronta'?'pronta':'saiu'):et.fat?stDe(e):'antes'}; };
 
   /* ---------- som no tablet quando chega carga ou mensagem ---------- */
   let ac=null; const bip=()=>{ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=880; g.gain.value=.15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+.25); }catch(e){} };
@@ -133,21 +134,21 @@
     if(!el){ el=document.createElement('div'); el.id='sp-aviso'; el.setAttribute('role','status'); document.body.appendChild(el); }
     const h=`<b class="psep-avt">Separação de picados</b>${xs.map(o=>{ const ms=o.d.msgs||[], m=ms[ms.length-1]||{}; return `<button type="button" data-act="sp-fabre" data-v="${esc(o.e._id)}" class="psep-avi ${o.st}"><span><b>Carga ${esc(numDe(o))}</b> · ${esc(o.e.mot||'')}<em>${naoLidas(o.d,'fat')}</em></span><span class="t">${esc(m.txt||'')}</span></button>`; }).join('')}`; if(el._h!==h){ el._h=h; el.innerHTML=h; } }
   function janCorpo(o){ const d=o.d||{}, ok=d.ok||{}, st=o.st, its=o.pk.pic, feitos=its.filter(i=>ok[String(i.c).toUpperCase()]).length;
-    const T={antes:['Ainda não faturado · vai para o tablet quando marcar Faturado','an'],pedida:['Na fila do tablet','pe'],separando:['Separando · '+(d.quem||''),'se'],falta:['Falta item','fa'],pronta:['Picados prontos'+(d.parcial?' (sem '+d.parcial+')':''),'ok']}[st];
-    const fat=st!=='antes', tot=o.pk.its||[];
+    const T={saiu:[(o.e.et||{}).fim?'Finalizado · já saiu':'Carregado · saiu da fila da separação','an'],antes:['Ainda não faturado · vai para o tablet quando marcar Faturado','an'],pedida:['Na fila do tablet','pe'],separando:['Separando · '+(d.quem||''),'se'],falta:['Falta item','fa'],pronta:['Picados prontos'+(d.parcial?' (sem '+d.parcial+')':''),'ok']}[st];
+    const fat=st!=='antes'&&st!=='saiu', tot=o.pk.its||[];
     return `<div class="psep-jr"><span class="psep-js ${T[1]}">${esc(T[0])}</span><span class="psep-jk"><span>Empilhadeira</span><b>${o.pk.pal?o.pk.pal+' pal. fechado'+(o.pk.pal>1?'s':''):'nenhum'}</b></span><span class="psep-jk p"><span>Picados</span><b>${esc(picTxt(its))}</b></span></div>
       <table class="psep-jt"><thead><tr><th class="l">Item</th><th>Na carga</th><th>Paletes fechados<small>empilhadeira</small></th><th class="p">Separação<small>picados</small></th></tr></thead><tbody>
       ${tot.map(i=>{ const C=String(i.c).toUpperCase(), u=unDe(i.un)[2], on=ok[C]&&i.s>0; return `<tr class="${on?'on':''}${i.s>0?'':' so'}"><td class="l"><b>${esc(i.c)}</b> ${esc(i.d)}${i.semCad?'<em>sem palete cadastrado</em>':''}</td><td>${n(i.q)} ${esc(u)}</td><td>${i.f?i.f:'—'}</td><td class="p">${i.s>0?n(i.s)+' '+esc(u)+(on?' ✓':''):'—'}</td></tr>`; }).join('')}</tbody></table>
       ${its.length?(fat?`<p class="psep-jp">${feitos} de ${its.length} itens separados</p>`:''):'<p class="psep-jp">Só paletes fechados: nada vai para a separação.</p>'}
       ${fat&&its.length?`<div class="psep-msgs j" id="sp-jmsgs">${msgsH(o,'fat')}</div>
       <div class="psep-rap">${rapFat(o).map(t=>`<button type="button" data-act="sp-frap" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-      <div class="psep-in"><input id="sp-ftxt" type="text" placeholder="Escrever para a separação…" aria-label="Mensagem para a separação" value="${esc(SP.draftF)}"><button type="button" class="psep-env" data-act="sp-fenv">Enviar</button></div>`:its.length?'<p class="psep-jp mut">A conversa com a separação abre quando o caminhão for faturado.</p>':''}`; }
+      <div class="psep-in"><input id="sp-ftxt" type="text" placeholder="Escrever para a separação…" aria-label="Mensagem para a separação" value="${esc(SP.draftF)}"><button type="button" class="psep-env" data-act="sp-fenv">Enviar</button></div>`:st==='saiu'?((o.d&&(o.d.msgs||[]).length)?`<div class="psep-msgs j" id="sp-jmsgs">${msgsH(o,'fat')}</div>`:''):its.length?'<p class="psep-jp mut">A conversa com a separação abre quando o caminhão for faturado.</p>':''}`; }
   function janAbre(id){ const o=achar(id); if(!o||!P.ui) return; if(SP.jan) try{ SP.jan.fechar(); }catch(e){}
     SP.janId=id; SP.jan=P.ui.janela({id:'sp-jan',tit:'Separação · carga '+numDe(o)+' · '+(o.e.mot||''),sub:(o.e.cli||'')+((o.e.et||{}).fat?' · faturada às '+hm(o.e.et.fat):' · ainda não faturado'),larga:true,corpo:janCorpo(o),foco:false,aoFechar:()=>{ SP.jan=null; SP.janId=null; }});
-    if(o.st!=='antes'&&naoLidas(o.d,'fat')) grava(o,x=>Object.assign(x,{lidoFat:new Date().toISOString()})); rolar(); }
+    if(o.st!=='antes'&&o.st!=='saiu'&&naoLidas(o.d,'fat')) grava(o,x=>Object.assign(x,{lidoFat:new Date().toISOString()})); rolar(); }
   function janAtualiza(){ if(!SP.jan||!SP.janId) return; const o=achar(SP.janId), b=SP.jan.el&&SP.jan.el.querySelector('.pc-jb'); if(!o||!b) return;
     const foco=document.activeElement&&document.activeElement.id==='sp-ftxt'; b.innerHTML=janCorpo(o); if(foco){ const i=document.getElementById('sp-ftxt'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } }
-    if(o.st!=='antes'&&naoLidas(o.d,'fat')&&document.visibilityState!=='hidden') grava(o,x=>Object.assign(x,{lidoFat:new Date().toISOString()})); rolar(); }
+    if(o.st!=='antes'&&o.st!=='saiu'&&naoLidas(o.d,'fat')&&document.visibilityState!=='hidden') grava(o,x=>Object.assign(x,{lidoFat:new Date().toISOString()})); rolar(); }
   const rolar=()=>setTimeout(()=>{ ['sp-msgs','sp-jmsgs'].forEach(id=>{ const m=document.getElementById(id); if(m) m.scrollTop=m.scrollHeight; }); },20);
 
   /* ---------- ações ---------- */
@@ -182,8 +183,8 @@
      só no diário do faturamento (bordo.js chama; a TV do pátio não mostra) */
   P.sepCelula=e=>{ try{ iniciar(); if(e.des||e.fora) return '<td class="psep-cc"></td>'; const pk=picados(e); if(!pk||!pk.its.length) return '<td class="psep-cc"><span class="psep-cz">—</span></td>';
     if(!pk.pic.length) return `<td class="psep-cc"><button type="button" class="psep-cb so" data-act="sp-fabre" data-v="${esc(e._id)}" title="Só paletes fechados: nada vai para a separação">só palete</button></td>`;
-    const fat=!!(e.et||{}).fat, d=docDe(e), st=fat?stDe(e):'antes', nl=fat?naoLidas(d,'fat'):0, ok=(d&&d.ok)||{}, feitos=pk.pic.filter(i=>ok[String(i.c).toUpperCase()]).length;
-    const L={antes:'faturar',pedida:'na fila',separando:feitos+'/'+pk.pic.length,falta:'falta',pronta:d&&d.parcial?'parcial':'pronto'}[st];
+    const et=e.et||{}, fat=!!et.fat, d=docDe(e), saiu=!!(et.carr||et.fim), st=saiu?(d&&d.st==='pronta'?'pronta':'saiu'):fat?stDe(e):'antes', nl=fat?naoLidas(d,'fat'):0, ok=(d&&d.ok)||{}, feitos=pk.pic.filter(i=>ok[String(i.c).toUpperCase()]).length;
+    const L={saiu:et.fim?'finalizado':'carregado',antes:'faturar',pedida:'na fila',separando:feitos+'/'+pk.pic.length,falta:'falta',pronta:d&&d.parcial?'parcial':'pronto'}[st];
     return `<td class="psep-cc"><button type="button" class="psep-cb ${st}" data-act="sp-fabre" data-v="${esc(e._id)}" title="Ver o que vai para a separação e conversar com ela"><b>${esc(picTxt(pk.pic))}</b><small>${esc(L)}</small>${nl?`<em>${nl}</em>`:''}</button></td>`; }catch(er){ return '<td class="psep-cc"></td>'; } };
   setInterval(()=>{ const h=document.getElementById('psep-hr'); if(h) h.textContent=hm(new Date().toISOString()); },15000);
 

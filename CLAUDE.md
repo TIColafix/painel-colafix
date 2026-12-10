@@ -1151,3 +1151,6 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v414 · 10/12/2026
 - Ordem dos itens da separação (janela da coluna Separ. e tablet), a pedido "deixar a ordem de itens assim como está [Mapa de carga MIX do sistema], os AC um atrás do outro": por código com número natural, família junta (AC…, IP…, RF…). O mapa do Focco não segue o código à risca (AC0010 antes de AC0007; RF0005 antes de RF0001); sem esse critério na leitura do robô, o código é o mais próximo.
+
+## v415 · 10/12/2026
+- "se já está finalizado por que aparece na fila?": a coluna Separ. tratava todo faturado sem registro do tablet como "na fila". Agora carregado/finalizado mostra "carregado"/"finalizado" (ou "pronto"/"parcial" se a separação fechou), e a janela diz que já saiu, só com o histórico da conversa.

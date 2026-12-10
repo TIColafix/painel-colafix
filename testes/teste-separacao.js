@@ -76,6 +76,13 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.evaluate(()=>{ const x=JSON.parse(localStorage.getItem('__srv')); return x; });
  await p.evaluate(async()=>{ await Painel.db().collection('bordo').doc('e1').update({et:Object.assign({},__bordo.ent.find(e=>e._id==='e1').et,{carr:new Date().toISOString()})}); }); await H.dorme(1200);
  const fila2=await p.$$(".psep-q"); ok('Depois do Carregado, sai do tablet', fila2.length===0, fila2.length);
+ const T9=new Date().toISOString(); await p.evaluate(async t=>{ await Painel.db().collection('bordo').doc('e3').update({et:{fat:t,carr:t,fim:t}}); },T9); await H.dorme(300);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1500);
+ const cs=await p.$$eval('.psep-cb',bs=>bs.map(b=>b.dataset.v+':'+b.innerText.replace(/\s+/g,' ')));
+ ok('Coluna: quem já saiu mostra pronto/finalizado, nunca "na fila"', cs.some(x=>/^e1:.*(pronto|parcial)/.test(x))&&cs.some(x=>/^e3:.*finalizado/.test(x))&&!cs.some(x=>/na fila/.test(x)), JSON.stringify(cs));
+ await p.click('.psep-cb[data-v="e3"]'); await H.dorme(500);
+ ok('Janela de quem saiu diz Finalizado e não pede conversa', /Finalizado · já saiu/.test(await p.evaluate(()=>document.getElementById('sp-jan').innerText))&&!(await p.$('#sp-ftxt')));
+ await p.keyboard.press('Escape'); await H.dorme(300);
  await p.evaluate(()=>__T.go('bordo')); await H.dorme(400);
  await p.evaluate(async()=>{ const x=__sep.D['e1']; await Painel.db().collection('bordosep').doc('e1').set({msgs:(x.msgs||[]).concat([{de:'sep',txt:'Teste do aviso',em:new Date().toISOString(),por:'Joana'}])},{merge:true}); }); await H.dorme(400);
  await p.evaluate(async()=>{ await Painel.db().collection('bordo').doc('e1').update({et:{fat:new Date().toISOString(),carr:null,fim:null}}); }); await H.dorme(3200);

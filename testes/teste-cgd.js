@@ -38,11 +38,11 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('"Hoje até": soma os 3 dias (AC0005 18.188; a carga do 5º dia útil fica de fora)', s.data.itens.find(i=>i.c==='AC0005').q===18188&&s.data.cargas===5, JSON.stringify(s.data.itens.find(i=>i.c==='AC0005')));
  await p.click('.cgd-dia[data-v="1"]'); await H.dorme(500);
  await p.click('tr.cgd-r[data-c="AC0005"]'); await H.dorme(800);
- const md=await p.evaluate(()=>{ const m=document.querySelector('.cgd-md'); return m?{t:m.innerText.replace(/\s+/g,' '),dias:m.querySelectorAll('.cgd-md1').length,cg:m.querySelectorAll('.impl').length}:null; });
- ok('Tocar no material abre os detalhes: saldo, saldo depois, por dia, cargas com cliente/empresa e a ordem aberta', md&&/AC0005/.test(md.t)&&/Saldo da base 1\.568/.test(md.t)&&/−9\.656/.test(md.t)&&/88 pal\. \+ 88 sc/.test(md.t)&&md.dias===3&&/COTRIPAL/.test(md.t)&&/GLOBAL/.test(md.t)&&/FIXCOL/.test(md.t)&&/401679/.test(md.t), md&&md.t.slice(0,600));
+ const md=await p.evaluate(()=>{ const m=document.querySelector('dialog#cgd-jan[open]'); return m?{t:m.innerText.replace(/\s+/g,' '),dias:m.querySelectorAll('.cgw-d').length,cg:m.querySelectorAll('.cgw-c').length}:null; });
+ ok('Tocar no material abre os detalhes: saldo, saldo depois, por dia, cargas com cliente/empresa e a ordem aberta', md&&/AC0005/.test(md.t)&&/Saldo da base 1\.568/i.test(md.t)&&/−9\.656/.test(md.t)&&/88 pal\. \+ 88 sc/.test(md.t)&&md.dias===3&&/COTRIPAL/.test(md.t)&&/GLOBAL/.test(md.t)&&/FIXCOL/.test(md.t)&&/401679/.test(md.t), md&&md.t.slice(0,600));
  await p.screenshot({path:'/home/claude/shots/cgd-det.png'});
  await p.click('[data-act="cgd-anl"]'); await H.dorme(900);
- ok('"Abrir o item completo da Análise" abre a janela do item', await p.evaluate(()=>Painel.S.anl.item==='AC0005'&&!document.querySelector('.cgd-md')));
+ ok('"Abrir o item completo da Análise" abre a janela do item', await p.evaluate(()=>Painel.S.anl.item==='AC0005'&&!document.querySelector('dialog#cgd-jan[open]')));
  await p.keyboard.press('Escape'); await p.evaluate(()=>{ Painel.S.anl.item=null; Painel.render(); }); await H.dorme(500);
  await p.fill('#cgd-q','pisocenter'); await H.dorme(300);
  s=await st(); ok('Procurar pelo cliente filtra os materiais', s.rows.length===2&&s.rows.every(r=>/AC0005|AC0009/.test(r)), JSON.stringify(s.rows.map(r=>r.slice(0,20))));

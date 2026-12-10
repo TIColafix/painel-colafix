@@ -76,5 +76,11 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await q.setViewportSize({width:800,height:1280}); await H.dorme(600); await q.screenshot({path:'/home/claude/shots/sep-tab-empe.png'});
  const empe=await q.evaluate(()=>{ const r=s=>{ const e=document.querySelector(s); if(!e) return null; const b=e.getBoundingClientRect(); return [b.x|0,b.y|0,b.width|0,b.height|0]; }; return {conv:r('.psep-conv'),det:r('.psep-det'),env:r('.psep-env'),fila:r('.psep-fila')}; });
  ok('Tablet de pé: fila à esquerda, picados em cima e conversa embaixo, tudo dentro da tela', empe.conv&&empe.det&&empe.conv[1]>empe.det[1]&&empe.env[0]+empe.env[2]<=800&&empe.env[1]+empe.env[3]<=1280&&empe.fila[0]===0, JSON.stringify(empe));
+ await q.setViewportSize({width:1280,height:800}); await H.dorme(400);
+ await q.click('[data-act="sp-sair"]'); await H.dorme(300);
+ const sa=await q.evaluate(()=>{ const b=document.querySelector('.psep-sair'); return b?[b.dataset.act,b.innerText]:null; });
+ ok('Botão Sair no tablet pede um segundo toque e usa o sair do painel', sa&&sa[0]==='sair-conta'&&/de novo/.test(sa[1]), JSON.stringify(sa));
+ await q.click('[data-act="sair-conta"]'); await H.dorme(2500);
+ ok('Segundo toque sai e volta para a entrada', await q.evaluate(()=>!document.querySelector('.psep-wrap')&&!!document.querySelector('input[type=password]')));
  ok('Tablet sem erros', !er2.length, er2.join('|'));
  await B2.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

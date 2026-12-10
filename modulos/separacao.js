@@ -89,7 +89,7 @@
     return `<div class="psep-wrap">
       <div class="psep-top"><img class="psep-logo" src="icons/logo-colafix-escuro.png" alt="Colafix"><div class="psep-tt"><b>Separação de picados</b><span>sacos soltos, caixas e fardos · as cargas chegam quando o faturamento marca Faturado</span></div>
         <div class="psep-ks"><div><span>Na fila</span><b>${k.fila}</b></div><div><span>Separando</span><b>${k.sep}</b></div><div><span>Prontos</span><b class="v">${k.ok}</b></div></div>
-        ${solo()?`<b class="psep-hr" id="psep-hr">${esc(hm(new Date().toISOString()))}</b><button type="button" class="psep-cheia" data-act="sp-cheia" aria-label="Tela cheia" title="Tela cheia"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>`:''}</div>
+        ${solo()?`<b class="psep-hr" id="psep-hr">${esc(hm(new Date().toISOString()))}</b><button type="button" class="psep-cheia" data-act="sp-cheia" aria-label="Tela cheia" title="Tela cheia"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>${SP.sairArm?`<button type="button" class="psep-sair on" data-act="sair-conta">Toque de novo para sair</button>`:`<button type="button" class="psep-sair" data-act="sp-sair" aria-label="Sair" title="Sair"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>Sair</button>`}`:''}</div>
       <div class="psep-cols">${fila}<div class="psep-det">${o?detalhe(o):`<div class="psep-vz2"><b>Toque numa carga da fila</b><span>para ver os picados que precisam ser separados.</span></div>`}</div>
       <aside class="psep-conv"><div class="psep-ch"><b>Conversa com o faturamento</b><span>${o?'Carga '+esc(numDe(o))+' · '+esc(o.e.mot||''):'escolha uma carga'}</span></div>
         <div class="psep-msgs" id="sp-msgs">${o?msgsH(o,'sep'):'<span class="psep-cvz">Escolha uma carga para ver a conversa dela.</span>'}</div>
@@ -151,6 +151,7 @@
   document.addEventListener('keydown',ev=>{ if(ev.key!=='Enter') return; const t=ev.target; if(t&&t.id==='sp-txt'){ ev.preventDefault(); acao('sp-env'); } if(t&&t.id==='sp-ftxt'){ ev.preventDefault(); acao('sp-fenv'); } });
   document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="sp-"]'); if(!b) return; ev.preventDefault(); acao(b.dataset.act,b.dataset.v); });
   function acao(a,v){ const o=SP.sel?achar(SP.sel):null, of=SP.janId?achar(SP.janId):null;
+    if(a==='sp-sair'){ SP.sairArm=true; P.render(); clearTimeout(SP._sairT); SP._sairT=setTimeout(()=>{ SP.sairArm=false; P.render(); },4000); return; }
     if(a==='sp-cheia'){ try{ const d=document; if(d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen(); }catch(e){} return; }
     if(a==='sp-sel'){ SP.sel=SP.sel===v?null:v; SP.draft=''; P.render(); rolar(); return; }
     if(a==='sp-fabre'){ SP.draftF=''; janAbre(v); return; }
@@ -241,7 +242,7 @@
   html:has(body.psep-solo),body.psep-solo{overflow:hidden}
   body.psep-solo .psep-wrap{height:100vh;height:100dvh;min-height:0;border-radius:0}
   body.psep-solo .psep-top{padding:10px 18px;gap:16px}
-  .psep-hr{font-size:26px;font-weight:700}.psep-cheia{width:48px;height:48px;border-radius:12px;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;cursor:pointer}
+  .psep-hr{font-size:26px;font-weight:700}.psep-top{flex-wrap:nowrap!important}.psep-tt{min-width:0}.psep-tt b,.psep-tt span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}.psep-ks{flex:none}@media (max-width:1400px){ .psep-tt span{display:none} }.psep-sair{height:48px;border-radius:12px;border:0;background:rgba(255,255,255,.12);color:#fff;font:inherit;font-size:15px;font-weight:700;display:inline-flex;align-items:center;gap:8px;padding:0 16px;cursor:pointer;white-space:nowrap}.psep-sair.on{background:#a8483f}.psep-cheia{width:48px;height:48px;border-radius:12px;border:0;background:rgba(255,255,255,.12);color:#fff;display:grid;place-items:center;cursor:pointer}
   .psep-wrap,.psep-wrap button{-webkit-tap-highlight-color:transparent;touch-action:manipulation;user-select:none}.psep-wrap input{user-select:text}
   .psep-q:active,.psep-it:not(:disabled):active,.psep-b1:active,.psep-b2:active,.psep-rap button:active{transform:scale(.985)}
   /* tablet de pé ou tela menor: fila à esquerda, picados em cima e conversa embaixo */

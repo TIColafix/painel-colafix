@@ -1137,3 +1137,4 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - CSS: as classes sp- e sx- já existiam em outros arquivos (sp-tag, sx-bar…); por isso psep-.
 - Teste: testes/teste-separacao.js (22).
 - 10/12 tarde ("pode tirar a eva da separação, tem que ficar adequado para um tablet"; "não esqueça da logo"): na tela `bdsep` a EVA não aparece (modulos/eva.js pode() e CSS body.psep-on). No login do tablet (cargo `separacao`, ou ?tablet=sep) fica em tela inteira: sem menu lateral, topo e barra de baixo (body.psep-solo), logo Colafix no cabeçalho, relógio e botão de tela cheia. Deitado: fila | picados | conversa; de pé (≤1100px): fila à esquerda, picados em cima e conversa embaixo. Teste: teste-separacao (24).
+- 10/12 ("não consigo sair"): no tablet em tela inteira o topo do painel some, então o cabeçalho da separação tem o botão Sair (dois toques: o segundo usa data-act="sair-conta" do painel-firebase.js). Teste: teste-separacao (26).

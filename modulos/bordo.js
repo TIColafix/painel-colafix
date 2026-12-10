@@ -1433,6 +1433,8 @@
       <div class="bd-psec"><h2>No pátio <span>${pat0.length}</span></h2>${chs.length?`<p class="bd-pgr">Chamados para entrar · ${chs.length}</p>`:''}${pat.length?`<ul class="bd-pl3">${pat.map(linha).join('')}</ul>`:'<p class="bd-hint">Nenhum caminhão no pátio.</p>'}</div>
       ${out.length?`<div class="bd-psec"><h2>Já saíram hoje <span>${out.length}</span></h2><ul class="bd-pl3">${out.slice().reverse().map(saiu).join('')}</ul></div>`:''}</div>`; }
   P.bordoPort=vPort;
+  /* 10/12/2026 · separação de picados (modulos/separacao.js): usa as mesmas cargas do diário sem mudar nada no faturamento */
+  P.bordoSep={B,iniciar:()=>iniciar(),ouvir:(k,mk,cb)=>ouvir(k,mk,cb),cargaDe:e=>cargaDaEnt0(e),palSc:(q,pp,un)=>palSc(q,pp,un),vivos:xs=>vivos(xs),hm:x=>hm(x),eu:()=>eu(),pode:()=>pode()};
   /* 28/11/2026: o Agendamentos confirma a data e libera a solicitação do representante pelos mesmos passos do "Liberar" daqui */
   P.bordoSolDe=peds=>{ const ps=(peds||[]).map(String); return (B.sol||[]).filter(s=>s.aberto!==false&&s.st!=='cancelado'&&(s.peds||[]).some(p=>ps.includes(String(p)))); };
   P.bordoLibera=(id,pre)=>liberar(id,pre);

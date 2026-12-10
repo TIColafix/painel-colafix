@@ -19,7 +19,7 @@ const ADMG=[{id:'inicio'},{g:'Produção',ms:['producao','relatorios','ordfocco'
    Nada some: todo módulo continua na lateral (o que não está em área vai em "Outros") e a busca da lateral acha todas as telas. */
 const ADMA=[{id:'inicio'},
   {a:'fab',n:'Fábrica',ic:'fabrica',it:[{g:'Produção',ms:['producao','relatorios','ordfocco','tabprod']},{g:'Silos',ms:['silos','silosver','silocel']},{g:'Almoxarifado',ms:['premix','almox','monitor']},{id:'manut'}]},
-  {a:'exp',n:'Expedição',ic:'caminhao',it:[{id:'bordo'},{id:'agend'},{id:'portaria'},{id:'carros'},{id:'motorista'},{id:'frota'}]},
+  {a:'exp',n:'Expedição',ic:'caminhao',it:[{id:'bordo'},{id:'separa'},{id:'agend'},{id:'portaria'},{id:'carros'},{id:'motorista'},{id:'frota'}]},
   {a:'com',n:'Comercial',ic:'grafico',it:[{id:'comercial'}]},
   {a:'pes',n:'RH',ic:'equipe',it:[{id:'rh'}]},
   {a:'ges',n:'Gestão',ic:'olho',it:[{id:'gestor'},{id:'telas'}]},

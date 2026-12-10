@@ -1126,3 +1126,13 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Agendamentos › Itens do pedido: o código vira botão (`.ag-codbt`, data-act `cgd-abre`) e abre a janela do item por cima do agendamento (Painel.ui.janela, id `cgd-jan`).
 - Janela nova (também no Cargas do dia): faixa com a conclusão (falta produzir / saldo cobre / fora da base), "Este pedido" (já contado ou "se agendar para X, saldo depois fica…"), cartões, dia a dia com barra do saldo, cargas por dia (a do pedido destacada), ordens abertas, botão para o item completo da Análise (só quem vê a Análise).
 - Teste: testes/teste-cgdjan.js (10); teste-cgd atualizado.
+
+## v411 · 10/12/2026 · Separação de picados (modulos/separacao.js, prefixo psep- no CSS, sp- nas ações e ids)
+- Pedido: tablet da separação que conversa com o faturamento, "não vai mudar nada no faturamento".
+- O Diário de bordo não muda: marcar Faturado (como já se faz) põe a carga na fila do tablet. Sai quando o diário marca Carregado/Finalizado ou desistente.
+- Picados = resto do palete (sacos soltos) + itens sem palete (caixas, fardos). Paletes por produto: config/agendamentos.pp, cadastro itens (palete), config/geral paleteProd/paletes (o tablet lê sozinho porque não tem a Produção).
+- Tela `bdsep` (módulo `separa`, fica em Expedição) e cargo pronto `separacao` (abre direto na tela). Itens vêm do bordo.js pelo `Painel.bordoSep` (cargaDe = cargaDaEnt0).
+- Dados: bordosep/<id do diário> {st pedida|separando|falta|pronta, quem, ok{cod}, msgs[{de fat|sep, sis, txt, em, por}], lidoFat, lidoSep, parcial}.
+- Faturamento: aviso fixo no canto (#sp-aviso) para quem grava o diário quando chega mensagem/pronto/falta; abre a janela (#sp-jan) com picados, conversa e respostas ("Pode carregar sem" libera como pronto e guarda o que faltou).
+- CSS: as classes sp- e sx- já existiam em outros arquivos (sp-tag, sx-bar…); por isso psep-.
+- Teste: testes/teste-separacao.js (22).

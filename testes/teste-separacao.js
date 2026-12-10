@@ -51,7 +51,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.screenshot({path:'/home/claude/shots/sep-col.png'});
  /* a TV do pátio não mostra a coluna */
  const semCol=await p.evaluate(()=>{ history.replaceState(null,'',location.pathname+'?tv=bordo'+location.hash); Painel.render(); return [...document.querySelectorAll('.bd-tvtab thead th')].some(t=>/^separ\.$/i.test(t.innerText.trim())); });
- ok('TV do pátio (?tv=bordo) não tem a coluna', !semCol);
+ ok('Faturamento abrindo a TV pelo link (?tv=bordo) continua com a coluna', semCol);
  await p.evaluate(()=>{ history.replaceState(null,'',location.pathname+location.hash); });
  await p.evaluate(async()=>{ await Painel.db().collection('bordosep').doc('e1').set({lidoFat:'2000-01-01T00:00:00.000Z'},{merge:true}); }); await H.dorme(600);
  /* faturamento: o diário não muda, aparece o aviso no canto */
@@ -104,4 +104,11 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await q.click('[data-act="sair-conta"]'); await H.dorme(2500);
  ok('Segundo toque sai e volta para a entrada', await q.evaluate(()=>!document.querySelector('.psep-wrap')&&!!document.querySelector('input[type=password]')));
  ok('Tablet sem erros', !er2.length, er2.join('|'));
- await B2.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();
+ await B2.browser.close();
+ /* TV do pátio (cargo TV do diário, só vê): sem a coluna */
+ d.users['tv@painel-colafix.app']={uid:'uTV',pass:'tv1234',nome:'tv'}; D['perfis/uTV']={nome:'tv',usuario:'tv'}; D['acessos/uTV']={perfil:'tvbordo',mods:['bordo'],locais:[],ativo:true};
+ const B3=await H.abrir({viewport:{width:1600,height:900}}); const t3=B3.page; await H.preparar(t3,d); await t3.goto(H.BASE); await H.entrar(t3,'tv','tv1234'); await H.dorme(3000);
+ await t3.evaluate(()=>__T.go('bordotv')); await H.dorme(1500);
+ const tvc=await t3.evaluate(()=>[document.querySelectorAll('.bd-tvtab tbody tr').length,document.querySelectorAll('.psep-cb, .psep-th').length]);
+ ok('TV do pátio (cargo TV do diário) não mostra a coluna', tvc[0]>0&&tvc[1]===0, JSON.stringify(tvc));
+ await B3.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

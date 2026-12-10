@@ -1154,3 +1154,6 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v415 · 10/12/2026
 - "se já está finalizado por que aparece na fila?": a coluna Separ. tratava todo faturado sem registro do tablet como "na fila". Agora carregado/finalizado mostra "carregado"/"finalizado" (ou "pronto"/"parcial" se a separação fechou), e a janela diz que já saiu, só com o histórico da conversa.
+
+## v416 · 10/12/2026
+- Pagamento dos PJ ("clicar no Tainan e ver todos os valores nas datas correspondentes que foram pagos a eles"): botão "Pagamentos" na ficha do PJ abre a janela #pjp-phj (Painel.ui.janela) com todos os períodos de rh/dados/pjpag dessa pessoa: período, NF, horas, valor fechado, situação e "Pago em" (pago.data). Totais: pago, pago no ano, ainda não pago. Teste: teste-pjphist (6).

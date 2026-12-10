@@ -628,7 +628,7 @@
         <div class="pjp-hl">${hs.length?hs.map(h=>`<div><span>${esc(br(h.em.slice(0,10)).slice(0,5))} ${esc(h.em.slice(11,16))}</span><span style="color:inherit">${esc(h.t)}${h.por?` <small style="color:var(--muted)">· ${esc(h.por)}</small>`:''}</span></div>`).join(''):'<div><span></span><span>Nada ainda nesta quinzena.</span></div>'}</div>`; }
     const [stT,stC]=ST[x.st||'']||ST[''];
     return css2+`<div class="pjp-gf" data-pjp-gf><aside class="pjp-g" role="dialog" aria-label="${esc(c.titulo(f.nome))}">
-      <div class="pjp-gh"><div class="pjp-av2">${esc(ini2(f.nome))}</div><div><h2>${esc(c.titulo(f.nome))}</h2><small>${esc([emp,f.setor,f.funcao?c.cargo(f.funcao):''].filter(Boolean).join(' · '))}${f.cnpj?' · CNPJ '+esc(fCNPJ(f.cnpj)):''}</small></div><button class="btn sec pjp-sm pjp-grel" data-act="pjp-relpj" data-f="${esc(f._id)}" type="button" title="Registro de acessos às dependências (primeiro e último acesso de cada dia), para entregar ao PJ">Acessos para o PJ</button><button class="btn sec pjp-sm pjp-gcad" data-act="rh-ed" data-id="${esc(f._id)}" data-go-func="1" title="Abre o cadastro desta pessoa em Funcionários">Abrir o cadastro</button><button class="pjp-gx" data-act="pjp-gx" aria-label="Fechar">✕</button></div>
+      <div class="pjp-gh"><div class="pjp-av2">${esc(ini2(f.nome))}</div><div><h2>${esc(c.titulo(f.nome))}</h2><small>${esc([emp,f.setor,f.funcao?c.cargo(f.funcao):''].filter(Boolean).join(' · '))}${f.cnpj?' · CNPJ '+esc(fCNPJ(f.cnpj)):''}</small></div><button class="btn sec pjp-sm pjp-gpag" data-act="pjp-paghist" data-f="${esc(f._id)}" type="button" title="Todos os valores e as datas em que foram pagos a esta pessoa">Pagamentos</button><button class="btn sec pjp-sm pjp-grel" data-act="pjp-relpj" data-f="${esc(f._id)}" type="button" title="Registro de acessos às dependências (primeiro e último acesso de cada dia), para entregar ao PJ">Acessos para o PJ</button><button class="btn sec pjp-sm pjp-gcad" data-act="rh-ed" data-id="${esc(f._id)}" data-go-func="1" title="Abre o cadastro desta pessoa em Funcionários">Abrir o cadastro</button><button class="pjp-gx" data-act="pjp-gx" aria-label="Fechar">✕</button></div>
       <div class="pjp-gs"><span class="pjp-pill ${stC}">${stT}</span><small style="color:var(--muted)">${esc(h.ini)} às ${esc(h.fim)} · intervalo ${h.intv} min · ${h.dias.map(i=>DN[i]).join(', ')}</small></div>
       <div class="pjp-tabs" role="tablist">${[['horas','Horas'],['desc','Descontos e acréscimos'+(r.uPend?' ('+r.uPend+')':'')],['regras','Regras desta pessoa'],['hist','Histórico']].map(([k,t])=>`<button role="tab" class="${tab===k?'on':''}" aria-selected="${tab===k}" data-act="pjp-tab" data-v="${k}">${t}</button>`).join('')}</div>
       <div class="pjp-gb">${corpo}</div>
@@ -1601,6 +1601,34 @@ ${velhoBanner(c,rsT,pid)}
       return out; }catch(e){ return []; } }
   /* ---------- ações ---------- */
   const fDe=id=>(C.R.func||[]).find(f=>f._id===id);
+  /* 10/12/2026 · pedido do RH: "clicar no Tainan e ver todos os valores nas datas correspondentes que foram pagos a eles".
+     Lê todos os períodos (rh/dados/pjpag) e mostra, desta pessoa: período, horas, valor, situação e o dia do pagamento. */
+  async function pagHist(c,fid){ const f=fDe(fid); if(!f||!c.P.ui) return; const esc=c.esc;
+    const corpo=o=>`<div class="pjp-ph">${o}</div>`;
+    const jan=c.P.ui.janela({id:'pjp-phj',tit:'Pagamentos · '+c.titulo(f.nome),sub:[String(f.empresa||'').toUpperCase(),f.cnpj?'CNPJ '+fCNPJ(f.cnpj):''].filter(Boolean).join(' · '),larga:true,corpo:corpo('<p class="pjp-phv">Carregando os períodos…</p>')});
+    let docs=[]; try{ const sn=await c.P.db().collection(COL).get(); docs=sn.docs.map(d=>Object.assign({pid:d.id},d.data())); }catch(e){ const b=jan&&jan.el&&jan.el.querySelector('.pc-jb'); if(b) b.innerHTML=corpo('<p class="pjp-phv">Não consegui ler os períodos agora. Tente de novo.</p>'); return; }
+    const rs=docs.map(D=>{ const x=(D.pes||{})[fid]; if(!x||(!x.fech&&!x.st&&!x.pago)) return null; const p=perDe(D.pid)||{}, de=D.de||p.de||'', ate=D.ate||p.ate||'';
+        const fe=x.fech||{}, v=fe.valor!=null?+fe.valor:(x.ped&&x.ped.valor!=null?+x.ped.valor:null), pg=x.pago||null, dPg=pg&&(pg.data||(pg.em||'').slice(0,10))||'';
+        return {pid:D.pid,de,ate,min:+fe.min||0,fixo:!!fe.fixo,v,st:x.st||'',dPg,nota:x.nota&&(x.nota.num||x.nota.numero)||''}; }).filter(Boolean)
+      .sort((a,b)=>String(b.de||b.pid).localeCompare(String(a.de||a.pid)));
+    const pagos=rs.filter(r=>r.st==='pago'), tot=pagos.reduce((a,r)=>a+(+r.v||0),0), abr=rs.filter(r=>r.st!=='pago').reduce((a,r)=>a+(+r.v||0),0);
+    const anoA=String(new Date().getFullYear()), totAno=pagos.filter(r=>String(r.dPg||r.ate).slice(0,4)===anoA).reduce((a,r)=>a+(+r.v||0),0);
+    const h=rs.length?`<div class="pjp-phk"><div><span>Total pago</span><b>${R$(tot)}</b><small>${pagos.length} pagamento${pagos.length===1?'':'s'}</small></div><div><span>Pago em ${anoA}</span><b>${R$(totAno)}</b></div><div><span>Ainda não pago</span><b>${R$(abr)}</b><small>${rs.length-pagos.length} período${rs.length-pagos.length===1?'':'s'}</small></div></div>
+      <table class="pjp-pht"><thead><tr><th class="l">Período</th><th>Horas</th><th>Valor</th><th class="l">Situação</th><th>Pago em</th></tr></thead><tbody>
+      ${rs.map(r=>`<tr class="${r.st==='pago'?'ok':''}"><td class="l"><b>${esc(r.de&&r.ate?br(r.de)+' a '+br(r.ate):r.pid)}</b>${r.nota?`<small>NF ${esc(r.nota)}</small>`:''}</td><td>${r.fixo?'valor fixo':r.min?hTxt(r.min):'—'}</td><td><b>${r.v!=null?R$(r.v):'—'}</b></td><td class="l"><span class="pjp-phs ${esc((ST[r.st]||ST[''])[1])}">${esc((ST[r.st]||ST[''])[0])}</span></td><td>${r.dPg?`<b>${esc(br(r.dPg))}</b>`:'—'}</td></tr>`).join('')}
+      </tbody></table><p class="pjp-phv">Valores fechados no painel em cada período. "Pago em" é o dia marcado como pago (à mão ou pelo Conectwork).</p>`
+      :'<p class="pjp-phv">Ainda não há período fechado para esta pessoa.</p>';
+    const b=jan&&jan.el&&jan.el.querySelector('.pc-jb'); if(b) b.innerHTML=corpo(h); }
+  document.head.insertAdjacentHTML('beforeend',`<style id="pjp-ph-css">
+  dialog#pjp-phj{max-width:820px}.pjp-ph{font-variant-numeric:tabular-nums}
+  .pjp-phk{display:grid;grid-template-columns:repeat(3,1fr);gap:10px;margin-bottom:12px}.pjp-phk>div{background:var(--surface-2,#f2f5f7);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column}
+  .pjp-phk span{font-size:12px;font-weight:700;color:var(--muted,#5b6b74);text-transform:uppercase;letter-spacing:.4px}.pjp-phk b{font-size:22px}.pjp-phk small{font-size:12px;color:var(--muted,#5b6b74)}.pjp-phk>div:first-child{background:#e3f3ea}.pjp-phk>div:first-child b{color:#1f6b4b}
+  .pjp-pht{width:100%;border-collapse:collapse;font-size:14px}.pjp-pht th{font-size:11.5px;text-transform:uppercase;letter-spacing:.3px;color:var(--muted,#5b6b74);text-align:right;padding:7px 8px;border-bottom:1px solid var(--line,#d6dee4)}
+  .pjp-pht td{text-align:right;padding:8px;border-bottom:1px solid var(--line,#eef2f4)}.pjp-pht .l{text-align:left}.pjp-pht td small{display:block;font-size:12px;color:var(--muted,#5b6b74)}.pjp-pht tr.ok td:last-child b{color:#1f6b4b}
+  .pjp-phs{font-size:12px;font-weight:700;border-radius:999px;padding:3px 9px;background:#fff1d6;color:#7a4b00;white-space:nowrap}.pjp-phs.ok{background:#e3f3ea;color:#1f6b4b}.pjp-phs.teal{background:#e1f1f1;color:#1d6b6b}
+  .pjp-phv{font-size:12.5px;color:var(--muted,#5b6b74);margin:10px 0 0}
+  @media (max-width:640px){ .pjp-phk{grid-template-columns:1fr}.pjp-pht{font-size:13px} }
+  </style>`);
   /* 11/11 ("marquei fechar valor na quinzena passada, por que aparece aqui?"): a tela abre na quinzena ATUAL; fechar antes do último dia útil pergunta antes */
   function fechaCedo(c,n){ const p=perDe(J.per), fd=fechDia(p); if(hojeS()>=fd) return true;
     return confirm('Atenção: esta é a quinzena de '+p.curto+', que ainda não terminou (o valor fecha em '+brc(fd)+').\n\nSe você queria fechar a quinzena passada, cancele e use a seta ‹ ao lado da quinzena.\n\nFechar '+(n>1?'o valor dos '+n+' PJ':'este valor')+' agora mesmo assim?'); }
@@ -1863,6 +1891,7 @@ ${velhoBanner(c,rsT,pid)}
       if(a==='pjp-pago'){ const f=fDe(b.dataset.f), x=pesDe(J.per,f._id); if(!x.st||!x.fech) return P.toast('Feche o valor antes de marcar pago.'); await grava(c,J.per,f._id,{st:'pago',pago:{em:agora(),por:c.eu(),data:P.hojeStr(),de:x.st}},'Marcado como pago'+(x.st!=='conferida'?' (antes da nota conferida)':'')); P.render(); return; }
       if(a==='pjp-pagox'){ const f=fDe(b.dataset.f), x=pesDe(J.per,f._id); await grava(c,J.per,f._id,{st:(x.pago&&x.pago.de)||'conferida',pago:null},'Pago desfeito'); P.render(); return; }
       if(a==='pjp-xls'){ await excel(c); return; } if(a==='pjp-pdf'){ await pdf(c); return; }
+      if(a==='pjp-paghist'){ await pagHist(c,b.dataset.f); return; }
       if(a==='pjp-relpj'){ await relPJ(c,[b.dataset.f]); return; } if(a==='pjp-relpjs'){ await relPJ(c,(J._rsT||[]).map(o=>o.f._id)); return; }
     }catch(e){ if(e&&e.aviso) P.toast(e.message); else P.erro(e); } });
   document.addEventListener('keydown',ev=>{ if(ev.key!=='Escape'||!C) return; if(J.mod){ J.mod=null; C.P.render(); } else if(J.edDia){ J.edDia=null; C.P.render(); } else if(J.ab){ J.ab=''; C.P.render(); } });

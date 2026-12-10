@@ -3,7 +3,7 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); c
 const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 (async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T0=new Date(Date.now()-60*60000).toISOString(), TF=new Date(Date.now()-10*60000).toISOString();
  D['agendamentos/a1']={pedido:'700001',carga:'1012202605',empresa:{cod:'2',nome:'FIXCOL'},cliente:'O PROPRIO',status:'agendado',aberto:true,data:HJ,hist:[],
-   itens:[{cod:'AC0001',desc:'ARGAMASSA CINZA AC1 20 KG',un:'SC',qtd:65,pend:65},{cod:'AC0005',desc:'ARGAMASSA CINZA AC3 20 KG',un:'SC',qtd:351,pend:351},{cod:'RA0007',desc:'REJUNTE ACRILICO CINZA 4 X 1,3 KG',un:'CX',qtd:3,pend:3}]};
+   itens:[{cod:'RA0007',desc:'REJUNTE ACRILICO CINZA 4 X 1,3 KG',un:'CX',qtd:3,pend:3},{cod:'AC0005',desc:'ARGAMASSA CINZA AC3 20 KG',un:'SC',qtd:351,pend:351},{cod:'AC0001',desc:'ARGAMASSA CINZA AC1 20 KG',un:'SC',qtd:65,pend:65}]};
  D['agendamentos/a2']={pedido:'700002',carga:'1012202606',empresa:{cod:'2',nome:'FIXCOL'},cliente:'SO PALETE',status:'agendado',aberto:true,data:HJ,hist:[],itens:[{cod:'AC0005',desc:'ARGAMASSA CINZA AC3 20 KG',un:'SC',qtd:192,pend:192}]};
  D['agendamentos/a3']={pedido:'700003',carga:'1012202607',empresa:{cod:'2',nome:'FIXCOL'},cliente:'AINDA NAO',status:'agendado',aberto:true,data:HJ,hist:[],itens:[{cod:'AC0003',desc:'ARGAMASSA CINZA AC2 20 KG',un:'SC',qtd:50,pend:50}]};
  D['config/agendamentos']={pp:{AC0001:96,AC0003:96,AC0005:96}};
@@ -23,6 +23,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.click('[data-act="sp-sel"]'); await H.dorme(600); await p.screenshot({path:'/home/claude/shots/sep-1.png'});
  const its=await p.$$eval(".psep-it",xs=>xs.map(x=>x.innerText.replace(/\s+/g,' ')));
  ok('Lista os soltos: AC0001 65, AC0005 63 (3 paletes pela empilhadeira) e RA0007 3 caixas', its.length===3&&its.some(x=>/AC0005.*3 paletes fechados.*63/.test(x))&&its.some(x=>/AC0001.*65/.test(x))&&its.some(x=>/RA0007.*sem palete.*3 caixas/i.test(x)), JSON.stringify(its));
+ ok('Itens em ordem de código, família junta (AC0001, AC0005, RA0007)', its.map(x=>x.trim().slice(0,6)).join(',')==='AC0001,AC0005,RA0007', JSON.stringify(its.map(x=>x.slice(0,12))));
  ok('Antes de começar, itens não marcam', await p.$eval(".psep-it",b=>b.disabled));
  await p.fill('#sp-nome','Joana'); await H.dorme(150); await p.click('[data-act="sp-comecar"]'); await H.dorme(700);
  let s=await srv('e1'); ok('Começar grava separando, quem e a mensagem do painel', s&&s.st==='separando'&&s.quem==='Joana'&&/Joana começou/.test(s.msgs[0].txt), JSON.stringify(s));

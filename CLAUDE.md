@@ -1148,3 +1148,6 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v413 · 10/12/2026
 - "cadê? estou no login do faturamento": o faturamento abre a TV pelo link ↗ do menu (?tv=bordo) e o v412 escondia a coluna nesse endereço. Agora a coluna "Separ." aparece para todo mundo que grava o diário (pode()); a TV do pátio (cargo tvbordo, só vê) continua sem. Teste: teste-separacao (32).
+
+## v414 · 10/12/2026
+- Ordem dos itens da separação (janela da coluna Separ. e tablet), a pedido "deixar a ordem de itens assim como está [Mapa de carga MIX do sistema], os AC um atrás do outro": por código com número natural, família junta (AC…, IP…, RF…). O mapa do Focco não segue o código à risca (AC0010 antes de AC0007; RF0005 antes de RF0001); sem esse critério na leitura do robô, o código é o mais próximo.

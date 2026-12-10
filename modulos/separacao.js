@@ -34,6 +34,8 @@
     const m={}; ls.forEach(i=>{ const c=String(i.c||i.d||'').toUpperCase(); if(!c||!(+i.q>0)) return; const o=m[c]||(m[c]={c:i.c||i.d,d:i.d||'',un:String(i.un||'').toUpperCase(),q:0,emp:i.emp||''}); o.q+=+i.q; });
     const its=Object.values(m); if(!its.length) return {num:cg.num||'',its:[],pal:0,semPal:0};
     let pal=0; its.forEach(i=>{ i.pp=ppDe(i.c); let z=null; try{ z=i.pp>0?BS().palSc(i.q,i.pp,i.un):null; }catch(er){} i.f=z?z.f:0; i.s=z?z.r:i.q; i.semCad=!z&&i.un==='SC'; pal+=i.f; });
+    /* 10/12 ("deixar a ordem de itens assim como está [no Mapa de carga do sistema], os AC um atrás do outro"): por código, família junta (AC, IP, RF…) */
+    its.sort((a,b)=>String(a.c).localeCompare(String(b.c),'pt-BR',{numeric:true,sensitivity:'base'}));
     return {num:cg.num||'',its,pal,pic:its.filter(i=>i.s>0)}; }
   /* sacos por palete: o mesmo cadastro dos Agendamentos (config/agendamentos.pp, cadastro de itens, palete do produto ou da linha).
      O tablet não tem a Produção, então lê o cadastro uma vez. */

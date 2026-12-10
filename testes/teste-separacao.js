@@ -33,6 +33,27 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  s=await srv('e1'); ok('Falta item avisa com o código que falta', s.st==='falta'&&/Falta: RA0007 \(3 cx\)/.test(s.msgs[s.msgs.length-1].txt), JSON.stringify(s.msgs));
  await p.fill('#sp-txt','Acabou a caixa no estoque'); await p.click('[data-act="sp-env"]'); await H.dorme(500);
  s=await srv('e1'); ok('Mensagem escrita vai para a conversa', s.msgs.some(m=>m.de==='sep'&&m.txt==='Acabou a caixa no estoque'));
+ /* coluna Separação no diário do faturamento (TV do diário no computador) */
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1500);
+ const col=await p.evaluate(()=>{ const ths=[...document.querySelectorAll('.bd-tvtab thead th')].map(t=>t.innerText.trim().toLowerCase()); const bts=[...document.querySelectorAll('.psep-cb')].map(b=>b.dataset.v+':'+b.innerText.replace(/\s+/g,' ')); return {ths,bts}; });
+ const ic=col.ths.indexOf('carga');
+ ok('Coluna da separação discreta no final', col.ths[col.ths.length-1]==='separ.', JSON.stringify(col.ths));
+ ok('Mostra quanto vai para a separação e o status, inclusive antes de faturar', col.bts.some(x=>/^e1:.*128 sc · 3 cx.*falta/.test(x)&&/1/.test(x))&&col.bts.some(x=>/^e3:.*50 sc.*faturar/.test(x))&&col.bts.some(x=>/^e2:só palete/.test(x)), JSON.stringify(col.bts));
+ await p.click('.psep-cb[data-v="e3"]'); await H.dorme(600);
+ let j3=await p.evaluate(()=>{ const j=document.getElementById('sp-jan'); return j?j.innerText.replace(/\s+/g,' '):''; });
+ ok('Antes de faturar: confere os itens (na carga, paletes, separação) e a conversa ainda não abre', /Ainda não faturado/.test(j3)&&/AC0003/.test(j3)&&/quando o caminhão for faturado/.test(j3)&&!(await p.$('#sp-ftxt')), j3.slice(0,300));
+ await p.keyboard.press('Escape'); await H.dorme(300);
+ await p.click('.psep-cb[data-v="e1"]'); await H.dorme(600);
+ j3=await p.evaluate(()=>{ const j=document.getElementById('sp-jan'); return j?j.innerText.replace(/\s+/g,' '):''; });
+ ok('Faturado: tabela mostra AC0005 351 sc = 3 paletes + 63 sc para a separação, e a conversa abre', /AC0005.*351 sc 3 63 sc/.test(j3)&&!!(await p.$('#sp-ftxt'))&&/Acabou a caixa/.test(j3), j3.slice(0,500));
+ await p.screenshot({path:'/home/claude/shots/sep-col-jan.png'});
+ await p.keyboard.press('Escape'); await H.dorme(300);
+ await p.screenshot({path:'/home/claude/shots/sep-col.png'});
+ /* a TV do pátio não mostra a coluna */
+ const semCol=await p.evaluate(()=>{ history.replaceState(null,'',location.pathname+'?tv=bordo'+location.hash); Painel.render(); return [...document.querySelectorAll('.bd-tvtab thead th')].some(t=>/^separ\.$/i.test(t.innerText.trim())); });
+ ok('TV do pátio (?tv=bordo) não tem a coluna', !semCol);
+ await p.evaluate(()=>{ history.replaceState(null,'',location.pathname+location.hash); });
+ await p.evaluate(async()=>{ await Painel.db().collection('bordosep').doc('e1').set({lidoFat:'2000-01-01T00:00:00.000Z'},{merge:true}); }); await H.dorme(600);
  /* faturamento: o diário não muda, aparece o aviso no canto */
  await p.evaluate(()=>__T.go('bordo')); await H.dorme(3000);
  const av=await p.evaluate(()=>{ const a=document.getElementById('sp-aviso'); return a?a.innerText.replace(/\s+/g,' '):''; });

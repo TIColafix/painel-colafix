@@ -1,0 +1,20 @@
+/* 10/12/2026 · "inclua o filtro de pendentes no pesquisar" (TV do diário). Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T=m=>new Date(Date.now()-m*60000).toISOString();
+ D['bordo/p1']={dia:HJ,ord:1,placa:'AAA1A11',mot:'PENDENTE UM',cli:'CLI A',cheg:T(90),et:{},tipo:'carrega'};
+ D['bordo/p2']={dia:HJ,ord:2,placa:'BBB2B22',mot:'FINALIZADO',cli:'CLI B',cheg:T(120),et:{mix:T(100),fat:T(90),carr:T(80),fim:T(70)},tipo:'carrega'};
+ D['bordo/p3']={dia:HJ,ord:3,placa:'CCC3C33',mot:'PENDENTE DOIS',cli:'CLI C',cheg:T(60),et:{mix:T(50)},tipo:'carrega'};
+ const B=await H.abrir({viewport:{width:1600,height:900}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200);
+ const vis=()=>p.$$eval('.bd-tvtab tbody tr[data-q]',rs=>rs.filter(r=>!r.classList.contains('tvq')).map(r=>r.querySelector('.mo').innerText.trim()));
+ await p.click('[data-act="bd-tvq"]'); await H.dorme(300);
+ ok('Botão Pendentes dentro do Pesquisar', !!(await p.$('.bd-tvqb [data-act="bd-tvpend"]')));
+ await p.click('[data-act="bd-tvpend"]'); await H.dorme(300);
+ let v=await vis(); ok('Só pendentes: some o finalizado', v.length===2&&!v.includes('FINALIZADO'), JSON.stringify(v));
+ ok('Contador mostra 2 de 3', /2 de 3/.test(await p.$eval('#bd-tvqn',e=>e.innerText)));
+ await p.fill('#bd-tvq','dois'); await H.dorme(500); v=await vis(); ok('Junta com a pesquisa por texto', v.length===1&&v[0]==='PENDENTE DOIS', JSON.stringify(v));
+ await p.click('[data-act="bd-tvqx"]'); await H.dorme(400); v=await vis(); ok('Fechar a pesquisa volta todos', v.length===3, JSON.stringify(v));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

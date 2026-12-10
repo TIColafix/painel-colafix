@@ -59,7 +59,9 @@
     const up=fn(JSON.parse(JSON.stringify(base)))||base; SP.D[e._id]=Object.assign({_id:e._id},up); P.render(); janAtualiza(); avisoFat();
     try{ await P.db().collection('bordosep').doc(e._id).set(up,{merge:true}); }catch(er){ P.erro(er); } }
   const msg=(de,txt,sis)=>({de,txt:String(txt).slice(0,300),em:new Date().toISOString(),por:nomeEu(),sis:!!sis});
-  const achar=id=>{ const L=lista(); return L.fila.concat(L.prontas).find(o=>o.e._id===id)||null; };
+  const achar=id=>{ const L=lista(), o=L.fila.concat(L.prontas).find(o=>o.e._id===id); if(o) return o;
+    /* coluna do diário: caminhão ainda não faturado (ou já carregado) também abre, para conferir o que vai para a separação */
+    const b=BS(), e=b&&(b.B.ent||[]).find(x=>x._id===id); if(!e) return null; const pk=picados(e); if(!pk) return null; return {e,pk:Object.assign({pic:[]},pk),d:docDe(e),st:(e.et||{}).fat?stDe(e):'antes'}; };
 
   /* ---------- som no tablet quando chega carga ou mensagem ---------- */
   let ac=null; const bip=()=>{ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=880; g.gain.value=.15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+.25); }catch(e){} };
@@ -129,19 +131,21 @@
     if(!el){ el=document.createElement('div'); el.id='sp-aviso'; el.setAttribute('role','status'); document.body.appendChild(el); }
     const h=`<b class="psep-avt">Separação de picados</b>${xs.map(o=>{ const ms=o.d.msgs||[], m=ms[ms.length-1]||{}; return `<button type="button" data-act="sp-fabre" data-v="${esc(o.e._id)}" class="psep-avi ${o.st}"><span><b>Carga ${esc(numDe(o))}</b> · ${esc(o.e.mot||'')}<em>${naoLidas(o.d,'fat')}</em></span><span class="t">${esc(m.txt||'')}</span></button>`; }).join('')}`; if(el._h!==h){ el._h=h; el.innerHTML=h; } }
   function janCorpo(o){ const d=o.d||{}, ok=d.ok||{}, st=o.st, its=o.pk.pic, feitos=its.filter(i=>ok[String(i.c).toUpperCase()]).length;
-    const T={pedida:['Na fila do tablet','pe'],separando:['Separando · '+(d.quem||''),'se'],falta:['Falta item','fa'],pronta:['Picados prontos'+(d.parcial?' (sem '+d.parcial+')':''),'ok']}[st];
+    const T={antes:['Ainda não faturado · vai para o tablet quando marcar Faturado','an'],pedida:['Na fila do tablet','pe'],separando:['Separando · '+(d.quem||''),'se'],falta:['Falta item','fa'],pronta:['Picados prontos'+(d.parcial?' (sem '+d.parcial+')':''),'ok']}[st];
+    const fat=st!=='antes', tot=o.pk.its||[];
     return `<div class="psep-jr"><span class="psep-js ${T[1]}">${esc(T[0])}</span><span class="psep-jk"><span>Empilhadeira</span><b>${o.pk.pal?o.pk.pal+' pal. fechado'+(o.pk.pal>1?'s':''):'nenhum'}</b></span><span class="psep-jk p"><span>Picados</span><b>${esc(picTxt(its))}</b></span></div>
-      <ul class="psep-jl">${its.map(i=>`<li class="${ok[String(i.c).toUpperCase()]?'on':''}"><b>${esc(i.c)}</b> ${esc(i.d)}<span>${n(i.s)} ${esc(unDe(i.un)[2])}${ok[String(i.c).toUpperCase()]?' ✓':''}</span></li>`).join('')}</ul>
-      <p class="psep-jp">${feitos} de ${its.length} itens separados</p>
-      <div class="psep-msgs j" id="sp-jmsgs">${msgsH(o,'fat')}</div>
+      <table class="psep-jt"><thead><tr><th class="l">Item</th><th>Na carga</th><th>Paletes fechados<small>empilhadeira</small></th><th class="p">Separação<small>picados</small></th></tr></thead><tbody>
+      ${tot.map(i=>{ const C=String(i.c).toUpperCase(), u=unDe(i.un)[2], on=ok[C]&&i.s>0; return `<tr class="${on?'on':''}${i.s>0?'':' so'}"><td class="l"><b>${esc(i.c)}</b> ${esc(i.d)}${i.semCad?'<em>sem palete cadastrado</em>':''}</td><td>${n(i.q)} ${esc(u)}</td><td>${i.f?i.f:'—'}</td><td class="p">${i.s>0?n(i.s)+' '+esc(u)+(on?' ✓':''):'—'}</td></tr>`; }).join('')}</tbody></table>
+      ${its.length?(fat?`<p class="psep-jp">${feitos} de ${its.length} itens separados</p>`:''):'<p class="psep-jp">Só paletes fechados: nada vai para a separação.</p>'}
+      ${fat&&its.length?`<div class="psep-msgs j" id="sp-jmsgs">${msgsH(o,'fat')}</div>
       <div class="psep-rap">${rapFat(o).map(t=>`<button type="button" data-act="sp-frap" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-      <div class="psep-in"><input id="sp-ftxt" type="text" placeholder="Escrever para a separação…" aria-label="Mensagem para a separação" value="${esc(SP.draftF)}"><button type="button" class="psep-env" data-act="sp-fenv">Enviar</button></div>`; }
+      <div class="psep-in"><input id="sp-ftxt" type="text" placeholder="Escrever para a separação…" aria-label="Mensagem para a separação" value="${esc(SP.draftF)}"><button type="button" class="psep-env" data-act="sp-fenv">Enviar</button></div>`:its.length?'<p class="psep-jp mut">A conversa com a separação abre quando o caminhão for faturado.</p>':''}`; }
   function janAbre(id){ const o=achar(id); if(!o||!P.ui) return; if(SP.jan) try{ SP.jan.fechar(); }catch(e){}
-    SP.janId=id; SP.jan=P.ui.janela({id:'sp-jan',tit:'Carga '+numDe(o)+' · '+(o.e.mot||''),sub:(o.e.cli||'')+' · faturada às '+hm(o.e.et.fat),corpo:janCorpo(o),foco:false,aoFechar:()=>{ SP.jan=null; SP.janId=null; }});
-    if(naoLidas(o.d,'fat')) grava(o,x=>Object.assign(x,{lidoFat:new Date().toISOString()})); rolar(); }
+    SP.janId=id; SP.jan=P.ui.janela({id:'sp-jan',tit:'Separação · carga '+numDe(o)+' · '+(o.e.mot||''),sub:(o.e.cli||'')+((o.e.et||{}).fat?' · faturada às '+hm(o.e.et.fat):' · ainda não faturado'),larga:true,corpo:janCorpo(o),foco:false,aoFechar:()=>{ SP.jan=null; SP.janId=null; }});
+    if(o.st!=='antes'&&naoLidas(o.d,'fat')) grava(o,x=>Object.assign(x,{lidoFat:new Date().toISOString()})); rolar(); }
   function janAtualiza(){ if(!SP.jan||!SP.janId) return; const o=achar(SP.janId), b=SP.jan.el&&SP.jan.el.querySelector('.pc-jb'); if(!o||!b) return;
     const foco=document.activeElement&&document.activeElement.id==='sp-ftxt'; b.innerHTML=janCorpo(o); if(foco){ const i=document.getElementById('sp-ftxt'); if(i){ i.focus(); i.setSelectionRange(i.value.length,i.value.length); } }
-    if(naoLidas(o.d,'fat')&&document.visibilityState!=='hidden') grava(o,x=>Object.assign(x,{lidoFat:new Date().toISOString()})); rolar(); }
+    if(o.st!=='antes'&&naoLidas(o.d,'fat')&&document.visibilityState!=='hidden') grava(o,x=>Object.assign(x,{lidoFat:new Date().toISOString()})); rolar(); }
   const rolar=()=>setTimeout(()=>{ ['sp-msgs','sp-jmsgs'].forEach(id=>{ const m=document.getElementById(id); if(m) m.scrollTop=m.scrollHeight; }); },20);
 
   /* ---------- ações ---------- */
@@ -172,6 +176,13 @@
       fala(of,'fat',v); return; }
     if(a==='sp-fenv'&&of){ const t=SP.draftF.trim(); if(!t) return; SP.draftF=''; fala(of,'fat',t); return; } }
   window.__spAcao=acao;
+  /* 10/12 ("uma coluna extra do lado da carga onde ele possa apertar e ver quanto de material vai para a separação ... e também abrir a caixa de chat"):
+     só no diário do faturamento (bordo.js chama; a TV do pátio não mostra) */
+  P.sepCelula=e=>{ try{ iniciar(); if(e.des||e.fora) return '<td class="psep-cc"></td>'; const pk=picados(e); if(!pk||!pk.its.length) return '<td class="psep-cc"><span class="psep-cz">—</span></td>';
+    if(!pk.pic.length) return `<td class="psep-cc"><button type="button" class="psep-cb so" data-act="sp-fabre" data-v="${esc(e._id)}" title="Só paletes fechados: nada vai para a separação">só palete</button></td>`;
+    const fat=!!(e.et||{}).fat, d=docDe(e), st=fat?stDe(e):'antes', nl=fat?naoLidas(d,'fat'):0, ok=(d&&d.ok)||{}, feitos=pk.pic.filter(i=>ok[String(i.c).toUpperCase()]).length;
+    const L={antes:'faturar',pedida:'na fila',separando:feitos+'/'+pk.pic.length,falta:'falta',pronta:d&&d.parcial?'parcial':'pronto'}[st];
+    return `<td class="psep-cc"><button type="button" class="psep-cb ${st}" data-act="sp-fabre" data-v="${esc(e._id)}" title="Ver o que vai para a separação e conversar com ela"><b>${esc(picTxt(pk.pic))}</b><small>${esc(L)}</small>${nl?`<em>${nl}</em>`:''}</button></td>`; }catch(er){ return '<td class="psep-cc"></td>'; } };
   setInterval(()=>{ const h=document.getElementById('psep-hr'); if(h) h.textContent=hm(new Date().toISOString()); },15000);
 
   P.registrarModulo({ id:'separa', nome:'Separação de picados', ic:'caminhao', telas:{ bdsep:{nome:'Separação de picados',mob:'Separação',render:vSep} }, iniciar });
@@ -231,7 +242,18 @@
   .psep-avi.falta{box-shadow:inset 4px 0 0 #a8483f;background:#fbe9e7}.psep-avi.pronta{box-shadow:inset 4px 0 0 #2f7a5a;background:#eef8f2}
   .psep-avi>span:first-child{display:flex;align-items:center;gap:4px;font-size:13.5px}.psep-avi em{margin-left:auto;font-style:normal;background:#a8483f;color:#fff;border-radius:9px;min-width:18px;height:18px;font-size:11px;font-weight:800;display:grid;place-items:center;padding:0 5px}
   .psep-avi .t{font-size:13px;color:#4f616b;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
-  dialog#sp-jan{max-width:640px}
+  dialog#sp-jan{max-width:760px}
+  .psep-cc{text-align:center;padding:2px 3px!important}.psep-cz{color:#b3bec4}.psep-th{font-size:.85em}
+  .psep-cb{position:relative;width:100%;border:0;background:none;border-radius:6px;padding:.2em .2em;cursor:pointer;font:inherit;color:#6b7c85;display:flex;flex-direction:column;align-items:center;line-height:1.15}
+  .psep-cb:hover{background:#f1f4f6}.psep-cb b{font-size:.78em;font-weight:600;white-space:normal;line-height:1.1}.psep-cb small{font-size:.64em;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;max-width:100%;display:flex;align-items:center;gap:.3em}
+  .psep-cb small::before{content:'';width:.6em;height:.6em;border-radius:50%;background:#c3ced5;flex:none}
+  .psep-cb.pedida small::before{background:#c99a3a}.psep-cb.separando small::before{background:#3d7fc0}.psep-cb.falta small::before{background:#a8483f}.psep-cb.pronta small::before{background:#2f7a5a}
+  .psep-cb.falta small{color:#8e332c}.psep-cb.so{font-size:.7em;color:#9aa7ae}
+  .psep-cb em{position:absolute;top:-.2em;right:0;font-style:normal;background:#a8483f;color:#fff;border-radius:9px;min-width:1.5em;height:1.5em;font-size:.66em;font-weight:800;display:grid;place-items:center;padding:0 .3em}
+  .psep-js.an{background:#eef2f5;color:#4f616b}
+  .psep-jt{width:100%;border-collapse:collapse;margin-top:10px;font-size:13.5px;font-variant-numeric:tabular-nums}.psep-jt th{font-size:11.5px;color:#4f616b;text-transform:uppercase;letter-spacing:.3px;text-align:right;padding:6px;border-bottom:1px solid #d6dee4;vertical-align:bottom}.psep-jt th small{display:block;text-transform:none;letter-spacing:0;font-weight:500}
+  .psep-jt td{text-align:right;padding:6px;border-bottom:1px solid #eef2f4}.psep-jt .l{text-align:left}.psep-jt td em{display:block;font-style:normal;font-size:11.5px;color:#9a6400}.psep-jt .p{background:#fff8ea;font-weight:700;color:#5c3900}.psep-jt tr.so .p{color:#9aa7ae;font-weight:400}.psep-jt tr.on .p{background:#e3f3ea;color:#1f6b4b}
+  .psep-jp.mut{color:#6b7c85}
   .psep-jr{display:flex;gap:8px;align-items:stretch;flex-wrap:wrap}.psep-js{align-self:center;font-size:13px;font-weight:800;border-radius:999px;padding:5px 12px}.psep-js.pe{background:#fff1d6;color:#7a4b00}.psep-js.se{background:#e1eef8;color:#1f5f99}.psep-js.fa{background:#fbe9e7;color:#8e332c}.psep-js.ok{background:#e3f3ea;color:#1f6b4b}
   .psep-jk{flex:1;min-width:120px;background:#eef2f5;border-radius:10px;padding:6px 10px;font-size:12.5px}.psep-jk span{color:#6b7c85}.psep-jk b{display:block;font-size:15px}.psep-jk.p{background:#fff6e5}.psep-jk.p b{color:#5c3900}
   .psep-jl{list-style:none;margin:10px 0 0;padding:0;font-size:14px}.psep-jl li{display:flex;gap:6px;padding:5px 2px;border-bottom:1px solid #eef2f4}.psep-jl li span{margin-left:auto;font-weight:700}.psep-jl li.on span{color:#2f7a5a}

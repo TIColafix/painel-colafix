@@ -27,7 +27,16 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Antes de começar, itens não marcam', await p.$eval(".psep-it",b=>b.disabled));
  await p.fill('#sp-nome','Joana'); await H.dorme(150); await p.click('[data-act="sp-comecar"]'); await H.dorme(700);
  let s=await srv('e1'); ok('Começar grava separando, quem e a mensagem do painel', s&&s.st==='separando'&&s.quem==='Joana'&&/Joana começou/.test(s.msgs[0].txt), JSON.stringify(s));
- const its2=await p.$$(".psep-it"); await its2[0].click(); await H.dorme(300); await (await p.$$(".psep-it"))[1].click(); await H.dorme(400);
+ // cliques nos itens: no bloco da rolagem abaixo
+ /* rolagem: marcar item não volta para o topo */
+ await p.setViewportSize({width:1600,height:520}); await H.dorme(400);
+ const r0=await p.evaluate(()=>{ const d=document.querySelector('.psep-det'); d.scrollTop=d.scrollHeight; return [d.scrollTop,d.scrollHeight,d.clientHeight]; });
+ await p.evaluate(()=>{ document.querySelectorAll('.psep-it')[1].click(); }); await H.dorme(700);
+ const r1=await p.evaluate(()=>document.querySelector('.psep-det').scrollTop);
+ ok('Marcar um item não volta a lista para o topo', r0[0]>0&&r1>0, JSON.stringify({antes:r0,depois:r1}));
+ await p.evaluate(()=>{ document.querySelectorAll('.psep-it')[0].click(); }); await H.dorme(500);
+ await p.setViewportSize({width:1600,height:950}); await H.dorme(300);
+ ok('Mostra há quanto tempo está separando', /Separando há/.test(await p.evaluate(()=>document.querySelector('.psep-tm').innerText))&&!!(await p.$('.psep-tm b[data-psep-desde]')));
  s=await srv('e1'); ok('Marca item por item', Object.keys(s.ok||{}).length===2, JSON.stringify(s.ok));
  t=await tx(); ok('Botão de pronto fica travado até marcar todos', /Marque todos os itens \(2 de 3\)/.test(t));
  await p.click('[data-act="sp-falta"]'); await H.dorme(600);
@@ -75,9 +84,15 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  /* Carregado no diário tira da lista */
  await p.evaluate(()=>{ const x=JSON.parse(localStorage.getItem('__srv')); return x; });
  await p.evaluate(async()=>{ await Painel.db().collection('bordo').doc('e1').update({et:Object.assign({},__bordo.ent.find(e=>e._id==='e1').et,{carr:new Date().toISOString()})}); }); await H.dorme(1200);
+ ok('Pronto guarda o tempo de separação', (await srv('e1')).okEm&&(await srv('e1')).sepMin!==undefined, JSON.stringify(await srv('e1')).slice(0,200));
  const fila2=await p.$$(".psep-q"); ok('Depois do Carregado, sai do tablet', fila2.length===0, fila2.length);
+ await p.evaluate(()=>__T.go('bdsep')); await H.dorme(3500); const al0=await p.evaluate(()=>__sep.ultAlarme||0);
+ await p.evaluate(async()=>{ await Painel.db().collection('bordo').doc('e3').update({et:{fat:new Date().toISOString()}}); }); await H.dorme(4000);
+ const al1=await p.evaluate(()=>__sep.ultAlarme||0);
+ ok('Carga nova na fila toca o alarme', al1>al0, JSON.stringify([al0,al1]));
+ ok('Card da carga nova mostra há quanto tempo está esperando', /esperando há \d+ min/.test(await p.evaluate(()=>{ const q=[...document.querySelectorAll('.psep-q')].find(x=>/1012202607/.test(x.innerText)); return q?q.innerText:''; })));
  const T9=new Date().toISOString(); await p.evaluate(async t=>{ await Painel.db().collection('bordo').doc('e3').update({et:{fat:t,carr:t,fim:t}}); },T9); await H.dorme(300);
- await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1500);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1500); { const ab=await p.$('[data-act="bd-tvaba"][data-v="diario"]'); if(ab) { await ab.click(); await H.dorme(600); } }
  const cs=await p.$$eval('.psep-cb',bs=>bs.map(b=>b.dataset.v+':'+b.innerText.replace(/\s+/g,' ')));
  ok('Coluna: quem já saiu mostra pronto/finalizado, nunca "na fila"', cs.some(x=>/^e1:.*(pronto|parcial)/.test(x))&&cs.some(x=>/^e3:.*finalizado/.test(x))&&!cs.some(x=>/na fila/.test(x)), JSON.stringify(cs));
  await p.click('.psep-cb[data-v="e3"]'); await H.dorme(500);

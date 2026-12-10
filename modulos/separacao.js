@@ -67,18 +67,43 @@
     const b=BS(), e=b&&(b.B.ent||[]).find(x=>x._id===id); if(!e) return null; const pk=picados(e); if(!pk) return null; const et=e.et||{}, d=docDe(e); return {e,pk:Object.assign({pic:[]},pk),d,st:et.carr||et.fim?(d&&d.st==='pronta'?'pronta':'saiu'):et.fat?stDe(e):'antes'}; };
 
   /* ---------- som no tablet quando chega carga ou mensagem ---------- */
-  let ac=null; const bip=()=>{ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); const o=ac.createOscillator(), g=ac.createGain(); o.frequency.value=880; g.gain.value=.15; o.connect(g); g.connect(ac.destination); o.start(); o.stop(ac.currentTime+.25); }catch(e){} };
-  function novidades(){ if(S.view!=='bdsep') return; const L=lista(), k=L.fila.map(o=>o.e._id+':'+(o.d?(o.d.msgs||[]).length:0)).join('|'); if(SP.vistos!=null&&k!==SP.vistos){ const ant=new Set(SP.vistos.split('|')); if(k.split('|').some(x=>x&&!ant.has(x))) bip(); } SP.vistos=k; }
+  /* 10/12 ("falta som na hora do novo material para separar, tem que ser alto"): alarme forte (3 toques duplos, onda quadrada com compressor)
+     quando entra carga nova; 2 bipes quando o faturamento escreve; repete o alarme a cada 60 s enquanto houver carga nova sem ninguém começar.
+     O navegador só libera som depois de um toque na tela: o botão do som mostra quando está bloqueado. */
+  let ac=null, cp=null;
+  const somOk=()=>{ try{ ac=ac||new (window.AudioContext||window.webkitAudioContext)(); if(ac.state==='suspended') ac.resume(); if(!cp){ cp=ac.createDynamicsCompressor(); cp.threshold.value=-10; cp.ratio.value=4; cp.connect(ac.destination); } return ac.state==='running'; }catch(e){ return false; } };
+  const tom=(f,t0,d,vol,tipo)=>{ const o=ac.createOscillator(), g=ac.createGain(); o.type=tipo||'square'; o.frequency.value=f; g.gain.setValueAtTime(0,ac.currentTime+t0); g.gain.linearRampToValueAtTime(vol,ac.currentTime+t0+.01); g.gain.setValueAtTime(vol,ac.currentTime+t0+d-.03); g.gain.linearRampToValueAtTime(0,ac.currentTime+t0+d); o.connect(g); g.connect(cp); o.start(ac.currentTime+t0); o.stop(ac.currentTime+t0+d+.02); };
+  const alarme=()=>{ try{ somOk(); if(!ac) return; for(let k=0;k<3;k++){ tom(880,k*.6,.22,1); tom(1320,k*.6+.25,.25,1); } if(navigator.vibrate) navigator.vibrate([300,150,300,150,300]); SP.ultAlarme=Date.now(); }catch(e){} };
+  const bipMsg=()=>{ try{ somOk(); if(!ac) return; tom(1046,0,.15,.7,'sine'); tom(1046,.25,.15,.7,'sine'); }catch(e){} };
+  ['pointerdown','touchstart','keydown'].forEach(ev=>document.addEventListener(ev,()=>{ if(S.view==='bdsep'){ const ant=ac&&ac.state; somOk(); if(ant!=='running'&&ac&&ac.state==='running'){ const b=document.querySelector('.psep-som'); if(b){ b.classList.remove('off'); b.textContent='🔊 Som ligado'; } } } },{passive:true}));
+  function novidades(){ if(S.view!=='bdsep') return; const L=lista(), ids=new Set(L.fila.map(o=>o.e._id)), msgs={}; L.fila.concat(L.prontas).forEach(o=>{ msgs[o.e._id]=((o.d&&o.d.msgs)||[]).filter(m=>m.de==='fat').length; });
+    if(SP.vIds){ const nova=[...ids].some(id=>!SP.vIds.has(id)); const msgNova=Object.keys(msgs).some(id=>msgs[id]>(SP.vMsgs[id]||0)); if(nova) alarme(); else if(msgNova) bipMsg(); }
+    SP.vIds=ids; SP.vMsgs=msgs;
+    const espera=L.fila.some(o=>o.st==='pedida'); if(espera&&Date.now()-(SP.ultAlarme||0)>60000&&SP.vIdsDesde&&Date.now()-SP.vIdsDesde>60000) alarme(); if(!SP.vIdsDesde) SP.vIdsDesde=Date.now(); }
+  setInterval(()=>{ try{ novidades(); }catch(e){} },3000);
+  /* tempo: espera (faturado → começou) e separação (começou → pronto) */
+  const durTxt=ms=>{ if(!(ms>=0)) return ''; const m=Math.floor(ms/60000); return m<60?m+' min':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0'); };
+  const relTxt=ms=>{ if(!(ms>=0)) return '0:00'; const sg=Math.floor(ms/1000), h=Math.floor(sg/3600), m=Math.floor(sg%3600/60), x=sg%60; return (h?h+':'+String(m).padStart(2,'0'):m)+':'+String(x).padStart(2,'0'); };
+  const ms=x=>x?new Date(x).getTime():0;
+  setInterval(()=>{ document.querySelectorAll('[data-psep-desde]').forEach(e=>{ const t=ms(e.dataset.psepDesde); e.textContent=e.dataset.psepFmt==='min'?durTxt(Date.now()-t):relTxt(Date.now()-t); }); },1000);
 
   /* ---------- tela do tablet ---------- */
   /* tablet: tela inteira, sem menu lateral, topo e EVA (pedido 10/12: "pode tirar a eva da separação, tem que ficar adequado para um tablet") */
   const solo=()=>{ try{ const A=S.acs||{}; return /[?&]tablet=sep/.test(location.search)||(!A.dono&&(A.doc||{}).perfil==='separacao'); }catch(e){ return false; } };
   const marcaSolo=()=>{ const on=S.view==='bdsep'; document.body.classList.toggle('psep-on',on); document.body.classList.toggle('psep-solo',on&&solo()); };
   setInterval(()=>{ try{ if(S.view!=='bdsep'&&(document.body.classList.contains('psep-on')||document.body.classList.contains('psep-solo'))) marcaSolo(); }catch(e){} },400);
-  function vSep(){ iniciar(); try{ marcaSolo(); }catch(e){} const b=BS(); if(!b) return '<section class="card"><div class="empty">O Diário de bordo não carregou.</div></section>';
+  /* 10/12 ("quando se aperta no item separado volta pra cima e tem que ficar rolando para baixo"): guarda a rolagem das colunas e,
+     ao marcar um item, leva para o próximo que falta */
+  function guardaRolagem(){ const k={}; ['.psep-fila','.psep-det','#sp-msgs'].forEach(q=>{ const e=document.querySelector(q); if(e) k[q]=e.scrollTop; }); k.sel=SP.sel; k.win=window.scrollY; return k; }
+  function voltaRolagem(k){ requestAnimationFrame(()=>{ if(k.sel===SP.sel){ ['.psep-fila','.psep-det'].forEach(q=>{ const e=document.querySelector(q); if(e&&k[q]!=null) e.scrollTop=k[q]; }); if(k.win) window.scrollTo(0,k.win); }
+      const m=document.getElementById('sp-msgs'); if(m) m.scrollTop=m.scrollHeight;
+      if(SP.proxIt){ SP.proxIt=false; const n=document.querySelector('.psep-it:not(.on)'); if(n&&n.scrollIntoView) n.scrollIntoView({block:'nearest',behavior:'smooth'}); else { const bt=document.querySelector('.psep-acts'); if(bt&&bt.scrollIntoView) bt.scrollIntoView({block:'nearest',behavior:'smooth'}); } } }); }
+  function vSep(){ const rol=S.view==='bdsep'?guardaRolagem():null; if(rol) voltaRolagem(rol); return vSep0(); }
+  function vSep0(){ iniciar(); try{ marcaSolo(); }catch(e){} const b=BS(); if(!b) return '<section class="card"><div class="empty">O Diário de bordo não carregou.</div></section>';
     const L=lista(), todos=L.fila.concat(L.prontas); let o=SP.sel?todos.find(x=>x.e._id===SP.sel):null; if(SP.sel&&!o) SP.sel=null;
     if(o&&naoLidas(o.d,'sep')) setTimeout(()=>grava(o,x=>Object.assign(x,{lidoSep:new Date().toISOString()})),50);
     const k={fila:L.fila.filter(x=>x.st==='pedida'||x.st==='falta').length,sep:L.fila.filter(x=>x.st==='separando').length,ok:L.prontas.length};
+    const durs=Object.values(SP.D).filter(d=>d.dia===hoje()&&d.iniEm&&d.okEm).map(d=>ms(d.okEm)-ms(d.iniEm)).filter(x=>x>0), media=durs.length?durs.reduce((a,b)=>a+b,0)/durs.length:null;
     const card=x=>{ const sep=x.st==='separando', fa=x.st==='falta', pr=x.st==='pronta', ok=x.pk.pic.filter(i=>(x.d&&x.d.ok||{})[String(i.c).toUpperCase()]).length, nl=naoLidas(x.d,'sep');
       const tag=pr?['PRONTO','ok']:fa?['FALTA ITEM','fa']:sep?['SEPARANDO','se']:x.e.prio?['URGENTE','ur']:['NOVA','no'];
       return `<button type="button" class="psep-q${SP.sel===x.e._id?' on':''}${x.e.prio&&!sep&&!pr?' urg':''}" data-act="sp-sel" data-v="${esc(x.e._id)}">
@@ -86,14 +111,15 @@
         <span class="psep-q2">${esc(x.e.mot||'')} · ${esc(x.e.cli||'')}</span>
         <b class="psep-q3">${esc(picTxt(x.pk.pic))}</b>
         <span class="psep-bar"><i style="width:${x.pk.pic.length?Math.round(ok/x.pk.pic.length*100):0}%"></i></span>
-        <span class="psep-q4">${pr?'pronto'+(x.d&&x.d.okEm?' às '+hm(x.d.okEm):''):sep||fa?esc((x.d&&x.d.quem)||'')+' · '+ok+' de '+x.pk.pic.length+' itens':'faturada às '+hm(x.e.et.fat)}</span>
+        <span class="psep-q4">${pr?'pronto'+(x.d&&x.d.okEm?' às '+hm(x.d.okEm):'')+(x.d&&x.d.iniEm&&x.d.okEm?' · separou em '+durTxt(ms(x.d.okEm)-ms(x.d.iniEm)):''):sep||fa?esc((x.d&&x.d.quem)||'')+' · '+ok+' de '+x.pk.pic.length+` · há <b data-psep-desde="${esc((x.d&&x.d.iniEm)||'')}" data-psep-fmt="min">${durTxt(Date.now()-ms(x.d&&x.d.iniEm))}</b>`:`esperando há <b data-psep-desde="${esc(x.e.et.fat)}" data-psep-fmt="min">${durTxt(Date.now()-ms(x.e.et.fat))}</b>`}</span>
         ${nl?`<em class="psep-nl">${nl}</em>`:''}</button>`; };
     const fila=`<div class="psep-fila"><h3>Fila · urgentes primeiro</h3>${L.fila.length?L.fila.map(card).join(''):'<div class="psep-vz">Nada para separar agora. Quando o faturamento marcar <b>Faturado</b> no diário, a carga aparece aqui.</div>'}
       ${L.prontas.length?`<h3>Prontos · esperando carregar</h3>${L.prontas.map(card).join('')}`:''}
       ${L.sem.length?`<p class="psep-sem">${L.sem.length} carga${L.sem.length>1?'s':''} faturada${L.sem.length>1?'s':''} ainda sem itens no painel: ${L.sem.map(e=>esc(e.mot||'Nº '+e.ord)).join(', ')}.</p>`:''}</div>`;
     return `<div class="psep-wrap">
       <div class="psep-top"><img class="psep-logo" src="icons/logo-colafix-escuro.png" alt="Colafix"><div class="psep-tt"><b>Separação de picados</b><span>sacos soltos, caixas e fardos · as cargas chegam quando o faturamento marca Faturado</span></div>
-        <div class="psep-ks"><div><span>Na fila</span><b>${k.fila}</b></div><div><span>Separando</span><b>${k.sep}</b></div><div><span>Prontos</span><b class="v">${k.ok}</b></div></div>
+        <div class="psep-ks"><div><span>Na fila</span><b>${k.fila}</b></div><div><span>Separando</span><b>${k.sep}</b></div><div><span>Prontos</span><b class="v">${k.ok}</b></div><div><span>Tempo médio</span><b>${media!=null?durTxt(media):'—'}</b></div></div>
+        <button type="button" class="psep-som${ac&&ac.state==='running'?'':' off'}" data-act="sp-som">${ac&&ac.state==='running'?'🔊 Som ligado':'🔇 Toque para ligar o som'}</button>
         ${solo()?`<b class="psep-hr" id="psep-hr">${esc(hm(new Date().toISOString()))}</b><button type="button" class="psep-cheia" data-act="sp-cheia" aria-label="Tela cheia" title="Tela cheia"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>${SP.sairArm?`<button type="button" class="psep-sair on" data-act="sair-conta">Toque de novo para sair</button>`:`<button type="button" class="psep-sair" data-act="sp-sair" aria-label="Sair" title="Sair"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>Sair</button>`}`:''}</div>
       <div class="psep-cols">${fila}<div class="psep-det">${o?detalhe(o):`<div class="psep-vz2"><b>Toque numa carga da fila</b><span>para ver os picados que precisam ser separados.</span></div>`}</div>
       <aside class="psep-conv"><div class="psep-ch"><b>Conversa com o faturamento</b><span>${o?'Carga '+esc(numDe(o))+' · '+esc(o.e.mot||''):'escolha uma carga'}</span></div>
@@ -111,7 +137,8 @@
         <span class="psep-qt"><b>${n(i.s)}</b><span>${i.s===1?u[0]:u[1]}</span></span></button>`; };
     const fech=o.pk.its.filter(i=>i.f>0);
     return `<div class="psep-dh"><div><span class="psep-dt" style="color:${tag[1]}">${esc(tag[0])}</span><h2>Carga ${esc(numDe(o))}</h2><p>${esc(o.e.cli||'')} · ${esc(o.e.mot||'')} (${esc(o.e.placa||'')}) · faturada às ${esc(hm(o.e.et.fat))}</p></div>
-        <div class="psep-sep"><span>Separar</span><b>${esc(picTxt(its))}</b></div></div>
+        <div class="psep-dk"><div class="psep-sep"><span>Separar</span><b>${esc(picTxt(its))}</b></div>
+        <div class="psep-tm${sep?' on':''}"><span>${sep?'Separando há':st==='pronta'?'Separou em':st==='falta'?'Separando há':'Esperando há'}</span><b ${st==='pronta'?'':`data-psep-desde="${esc(sep||st==='falta'?d.iniEm||'':o.e.et.fat)}"`}>${st==='pronta'?durTxt(ms(d.okEm)-ms(d.iniEm)):relTxt(Date.now()-ms(sep||st==='falta'?d.iniEm:o.e.et.fat))}</b></div></div></div>
       ${st==='pedida'?`<div class="psep-quem"><span>Quem separa</span>${nomes.map(x=>`<button type="button" class="${quem===x?'on':''}" data-act="sp-quem" data-v="${esc(x)}" aria-pressed="${quem===x}">${esc(x)}</button>`).join('')}<input id="sp-nome" type="text" placeholder="Outro nome" aria-label="Outro nome" value="${esc(SP.nomeNovo)}"></div>`:''}
       <div class="psep-pr"><div><b>${sep||st==='falta'||st==='pronta'?feitos+' de '+its.length+' itens separados':its.length+' ite'+(its.length>1?'ns':'m')+' para separar'}</b><span>${sep?'toque no item quando ele estiver separado':''}</span></div><i><i style="width:${its.length?Math.round(feitos/its.length*100):0}%"></i></i></div>
       <div class="psep-its">${its.map(linha).join('')}</div>
@@ -139,7 +166,7 @@
     return `<div class="psep-jr"><span class="psep-js ${T[1]}">${esc(T[0])}</span><span class="psep-jk"><span>Empilhadeira</span><b>${o.pk.pal?o.pk.pal+' pal. fechado'+(o.pk.pal>1?'s':''):'nenhum'}</b></span><span class="psep-jk p"><span>Picados</span><b>${esc(picTxt(its))}</b></span></div>
       <table class="psep-jt"><thead><tr><th class="l">Item</th><th>Na carga</th><th>Paletes fechados<small>empilhadeira</small></th><th class="p">Separação<small>picados</small></th></tr></thead><tbody>
       ${tot.map(i=>{ const C=String(i.c).toUpperCase(), u=unDe(i.un)[2], on=ok[C]&&i.s>0; return `<tr class="${on?'on':''}${i.s>0?'':' so'}"><td class="l"><b>${esc(i.c)}</b> ${esc(i.d)}${i.semCad?'<em>sem palete cadastrado</em>':''}</td><td>${n(i.q)} ${esc(u)}</td><td>${i.f?i.f:'—'}</td><td class="p">${i.s>0?n(i.s)+' '+esc(u)+(on?' ✓':''):'—'}</td></tr>`; }).join('')}</tbody></table>
-      ${its.length?(fat?`<p class="psep-jp">${feitos} de ${its.length} itens separados</p>`:''):'<p class="psep-jp">Só paletes fechados: nada vai para a separação.</p>'}
+      ${its.length?(fat?`<p class="psep-jp">${feitos} de ${its.length} itens separados${d.iniEm?' · esperou '+durTxt(ms(d.iniEm)-ms((o.e.et||{}).fat))+(d.okEm?' · separou em '+durTxt(ms(d.okEm)-ms(d.iniEm)):' · separando há '+durTxt(Date.now()-ms(d.iniEm))):(o.e.et||{}).fat?' · esperando há '+durTxt(Date.now()-ms(o.e.et.fat)):''}</p>`:''):'<p class="psep-jp">Só paletes fechados: nada vai para a separação.</p>'}
       ${fat&&its.length?`<div class="psep-msgs j" id="sp-jmsgs">${msgsH(o,'fat')}</div>
       <div class="psep-rap">${rapFat(o).map(t=>`<button type="button" data-act="sp-frap" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
       <div class="psep-in"><input id="sp-ftxt" type="text" placeholder="Escrever para a separação…" aria-label="Mensagem para a separação" value="${esc(SP.draftF)}"><button type="button" class="psep-env" data-act="sp-fenv">Enviar</button></div>`:st==='saiu'?((o.d&&(o.d.msgs||[]).length)?`<div class="psep-msgs j" id="sp-jmsgs">${msgsH(o,'fat')}</div>`:''):its.length?'<p class="psep-jp mut">A conversa com a separação abre quando o caminhão for faturado.</p>':''}`; }
@@ -159,6 +186,7 @@
   document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="sp-"]'); if(!b) return; ev.preventDefault(); acao(b.dataset.act,b.dataset.v); });
   function acao(a,v){ const o=SP.sel?achar(SP.sel):null, of=SP.janId?achar(SP.janId):null;
     if(a==='sp-sair'){ SP.sairArm=true; P.render(); clearTimeout(SP._sairT); SP._sairT=setTimeout(()=>{ SP.sairArm=false; P.render(); },4000); return; }
+    if(a==='sp-som'){ somOk(); alarme(); setTimeout(()=>P.render(),300); return; }
     if(a==='sp-cheia'){ try{ const d=document; if(d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen(); }catch(e){} return; }
     if(a==='sp-sel'){ SP.sel=SP.sel===v?null:v; SP.draft=''; P.render(); rolar(); return; }
     if(a==='sp-fabre'){ SP.draftF=''; janAbre(v); return; }
@@ -166,16 +194,16 @@
     if(a==='sp-comecar'&&o){ const q=(SP.quem||'').trim(); if(!q){ P.toast('Escolha quem vai separar.'); return; }
       try{ localStorage.setItem('spQuem',q); const l=JSON.parse(localStorage.getItem('spNomes')||'[]').filter(x=>x!==q); l.unshift(q); localStorage.setItem('spNomes',JSON.stringify(l.slice(0,8))); }catch(e){}
       SP.nomeNovo=''; sis(o,'sep',q+' começou a separar',x=>Object.assign(x,{st:'separando',quem:q,iniEm:new Date().toISOString()})); return; }
-    if(a==='sp-ok'&&o&&o.st==='separando'){ grava(o,x=>{ x.ok=x.ok||{}; if(x.ok[v]) delete x.ok[v]; else x.ok[v]=true; return x; }); return; }
+    if(a==='sp-ok'&&o&&o.st==='separando'){ SP.proxIt=!(((o.d&&o.d.ok)||{})[v]); grava(o,x=>{ x.ok=x.ok||{}; if(x.ok[v]) delete x.ok[v]; else x.ok[v]=true; return x; }); return; }
     if(a==='sp-pronto'&&o){ const ok=(o.d&&o.d.ok)||{}; if(!o.pk.pic.every(i=>ok[String(i.c).toUpperCase()])){ P.toast('Marque todos os itens antes.'); return; }
-      sis(o,'sep','Picados prontos: pode carregar',x=>Object.assign(x,{st:'pronta',okEm:new Date().toISOString(),parcial:''})); SP.sel=null; return; }
+      const agora=new Date().toISOString(), dur=x0=>durTxt(ms(agora)-ms(x0)); sis(o,'sep','Picados prontos: pode carregar'+(o.d&&o.d.iniEm?' (separou em '+dur(o.d.iniEm)+')':''),x=>Object.assign(x,{st:'pronta',okEm:agora,parcial:'',sepMin:x.iniEm?Math.round((ms(agora)-ms(x.iniEm))/60000):null,esperaMin:x.iniEm?Math.round((ms(x.iniEm)-ms(o.e.et.fat))/60000):null})); SP.sel=null; return; }
     if(a==='sp-falta'&&o){ const ok=(o.d&&o.d.ok)||{}, f=o.pk.pic.filter(i=>!ok[String(i.c).toUpperCase()]).map(i=>i.c+' ('+n(i.s)+' '+unDe(i.un)[2]+')');
       sis(o,'sep','Falta: '+(f.join(', ')||'item')+'. Como faço?',x=>Object.assign(x,{st:'falta'})); return; }
     if(a==='sp-voltar'&&o){ sis(o,'sep',((o.d&&o.d.quem)||'Separação')+' voltou a separar',x=>Object.assign(x,{st:'separando'})); return; }
     if(a==='sp-rap'&&o){ fala(o,'sep',v); return; }
     if(a==='sp-env'&&o){ const t=SP.draft.trim(); if(!t) return; SP.draft=''; fala(o,'sep',t); return; }
     if(a==='sp-frap'&&of){ if(v==='Pode carregar sem'){ const ok=(of.d&&of.d.ok)||{}, f=of.pk.pic.filter(i=>!ok[String(i.c).toUpperCase()]).map(i=>i.c).join(', ');
-        fala(of,'fat','Pode carregar sem o que falta.',x=>Object.assign(x,{st:'pronta',parcial:f,okEm:new Date().toISOString()})); return; }
+        const ag=new Date().toISOString(); fala(of,'fat','Pode carregar sem o que falta.',x=>Object.assign(x,{st:'pronta',parcial:f,okEm:ag,sepMin:x.iniEm?Math.round((ms(ag)-ms(x.iniEm))/60000):null})); return; }
       fala(of,'fat',v); return; }
     if(a==='sp-fenv'&&of){ const t=SP.draftF.trim(); if(!t) return; SP.draftF=''; fala(of,'fat',t); return; } }
   window.__spAcao=acao;
@@ -221,7 +249,10 @@
   .psep-pr>div{display:flex;justify-content:space-between;font-size:13.5px;color:#4f616b;margin-bottom:6px}.psep-pr b{color:#14344a}.psep-pr>i{display:block;height:8px;border-radius:4px;background:#dde4e8}.psep-pr>i>i{display:block;height:8px;border-radius:4px;background:#2f7a5a}
   .psep-its{display:flex;flex-direction:column;gap:8px}
   .psep-it{display:grid;grid-template-columns:44px 1fr auto;gap:16px;align-items:center;text-align:left;border:2px solid #e3e9ed;border-radius:14px;background:#fff;padding:10px 18px;min-height:68px;cursor:pointer;color:#1b2b34;font:inherit}
-  .psep-it:disabled{cursor:default;color:#1b2b34;opacity:1}.psep-it.on{background:#f1f9f4;border-color:#a9d9bf}
+  .psep-it:disabled{cursor:default;color:#1b2b34;opacity:1}.psep-it.on{background:#f1f9f4;border-color:#a9d9bf;min-height:50px;padding:6px 18px}.psep-it.on .psep-qt b{font-size:22px}.psep-it.on .psep-ck{width:32px;height:32px;font-size:18px}.psep-it.on .psep-id>span{display:none}
+  .psep-dk{display:flex;gap:10px;align-items:stretch}.psep-tm{background:#eef2f5;border-radius:12px;padding:8px 14px;text-align:right;min-width:118px}.psep-tm span{font-size:12px;font-weight:700;color:#4f616b}.psep-tm b{display:block;font-size:24px;color:#14344a;font-variant-numeric:tabular-nums}.psep-tm.on{background:#e1eef8}.psep-tm.on b{color:#1f5f99}
+  .psep-som{height:48px;border-radius:12px;border:0;background:rgba(143,217,179,.2);color:#cfeedd;font:inherit;font-size:14px;font-weight:700;padding:0 14px;cursor:pointer;white-space:nowrap}.psep-som.off{background:#a8483f;color:#fff;animation:psepPisca 1.2s infinite}@keyframes psepPisca{50%{opacity:.6}}
+  .psep-q4 b{font-weight:700;color:#14344a}
   .psep-ck{width:40px;height:40px;border-radius:10px;border:2px solid #9fb0ba;background:#fff;color:#fff;display:grid;place-items:center;font-size:22px;font-weight:800}.psep-it.on .psep-ck{background:#2f7a5a;border-color:#2f7a5a}.psep-it:disabled .psep-ck{border-style:dashed}
   .psep-id{display:flex;flex-direction:column;gap:2px;min-width:0}.psep-id b{font-size:16px;color:#14344a}.psep-id small{font-weight:500;color:#4f616b;font-size:14.5px}.psep-id>span{font-size:12.5px;color:#6b7c85}
   .psep-qt{text-align:right;display:flex;flex-direction:column;align-items:flex-end}.psep-qt b{font-size:30px;line-height:1;color:#14344a}.psep-it.on .psep-qt b{color:#2f7a5a}.psep-qt span{font-size:13px;font-weight:700;color:#6b7c85;text-transform:uppercase;letter-spacing:.4px}

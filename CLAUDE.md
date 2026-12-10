@@ -1157,3 +1157,8 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v416 · 10/12/2026
 - Pagamento dos PJ ("clicar no Tainan e ver todos os valores nas datas correspondentes que foram pagos a eles"): botão "Pagamentos" na ficha do PJ abre a janela #pjp-phj (Painel.ui.janela) com todos os períodos de rh/dados/pjpag dessa pessoa: período, NF, horas, valor fechado, situação e "Pago em" (pago.data). Totais: pago, pago no ano, ainda não pago. Teste: teste-pjphist (6).
+
+## v417 · 10/12/2026 · tablet da separação
+- "quando se aperta no item separado volta pra cima ... tem que ficar rolando": vSep guarda a rolagem da fila e da lista (guardaRolagem/voltaRolagem) e, ao marcar, leva até o próximo item que falta; item marcado fica compacto.
+- "falta som na hora do novo material, tem que ser alto": alarme (3 toques duplos, onda quadrada, compressor, vibração) quando entra carga na fila; 2 bipes quando o faturamento escreve; repete a cada 60 s enquanto houver carga nova sem começar. Botão "🔊 Som" no topo (pisca vermelho quando o navegador ainda não liberou o som; um toque libera).
+- "tem que contar o tempo": card mostra "esperando há X min" / "há X min" separando / "separou em X min"; detalhe tem cronômetro; pronto grava sepMin e esperaMin; topo mostra o Tempo médio do dia; janela do faturamento mostra espera e tempo de separação. Teste: teste-separacao (40).

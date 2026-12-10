@@ -35,7 +35,7 @@
     if(/[?&](tela|janela|totem|linhas)=/.test(location.search)) return false;
     try{ if(navigator.webdriver&&!window.__evaTeste) return false; }catch(e){} /* testes automáticos: o botão flutuante não atrapalha os cliques (teste-eva liga) */
     if(b.classList.contains('tv')||b.classList.contains('jan-solo')||b.classList.contains('cv-solo')||b.classList.contains('inv-solo')||b.classList.contains('bd-tvon')||b.classList.contains('tt-on')||b.classList.contains('po-on')) return false;
-    if(S.view==='mantotem') return false;
+    if(S.view==='mantotem'||S.view==='bdsep'||b.classList.contains('psep-on')) return false; /* 10/12: o tablet da separação não tem EVA */
     return true; }
   const nome=()=>{ try{ const n=(P.nomeDe&&P.nomeDe(P.S.uid))||(P.S.nomes&&P.S.nomes[P.S.uid])||''; return String(n).trim().split(/\s+/)[0]||''; }catch(e){ return ''; } };
   const saud=()=>{ const h=new Date().getHours(); return h<12?'Bom dia':h<18?'Boa tarde':'Boa noite'; };

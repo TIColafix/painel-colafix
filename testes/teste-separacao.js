@@ -64,9 +64,17 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  /* login do tablet: cargo "Tablet da separação" abre direto na tela, sem o módulo do diário */
  d.users['tab@painel-colafix.app']={uid:'uTAB',pass:'tab123',nome:'tablet'}; D['perfis/uTAB']={nome:'tablet',usuario:'tab'}; D['acessos/uTAB']={perfil:'separacao',mods:['separa'],ativo:true};
  const B2=await H.abrir({viewport:{width:1280,height:800}}); const q=B2.page; const er2=[]; q.on('pageerror',e=>er2.push(e.message));
+ await q.addInitScript(()=>{ window.__evaTeste=true; });
  await H.preparar(q,d); await q.goto(H.BASE); await H.entrar(q,'tab','tab123'); await H.dorme(3500);
  const v2=await q.evaluate(()=>[Painel.S.view,document.querySelectorAll('.psep-q').length,Painel.viewOk('bordo')]);
  ok('Login do tablet abre direto na Separação, com a fila carregada (sem a carga só de paletes) e sem acesso ao diário', v2[0]==='bdsep'&&v2[1]===1&&v2[2]===false, JSON.stringify(v2));
  await q.screenshot({path:'/home/claude/shots/sep-tab1280.png'});
+ const tela=await q.evaluate(()=>{ const vis=s=>{ const e=document.querySelector(s); if(!e) return false; const r=e.getBoundingClientRect(), c=getComputedStyle(e); return c.display!=='none'&&c.visibility!=='hidden'&&!e.hidden&&r.width>0&&r.height>0; };
+   const w=document.querySelector('.psep-wrap').getBoundingClientRect(); return {side:vis('.side'),top:vis('header.top'),eva:vis('#eva-bt')||vis('.eva-bt'),solo:document.body.classList.contains('psep-solo'),w:[w.x|0,w.y|0,w.width|0,w.height|0],rola:document.scrollingElement.scrollHeight>innerHeight+2}; });
+ ok('Tablet em tela inteira: sem menu lateral, sem topo e sem EVA, ocupando a tela toda sem rolar a página', tela.solo&&!tela.side&&!tela.top&&!tela.eva&&tela.w[0]===0&&tela.w[1]===0&&tela.w[2]===1280&&tela.w[3]===800&&!tela.rola, JSON.stringify(tela));
+ await q.click('.psep-q'); await H.dorme(500); await q.screenshot({path:'/home/claude/shots/sep-tab-deitado.png'});
+ await q.setViewportSize({width:800,height:1280}); await H.dorme(600); await q.screenshot({path:'/home/claude/shots/sep-tab-empe.png'});
+ const empe=await q.evaluate(()=>{ const r=s=>{ const e=document.querySelector(s); if(!e) return null; const b=e.getBoundingClientRect(); return [b.x|0,b.y|0,b.width|0,b.height|0]; }; return {conv:r('.psep-conv'),det:r('.psep-det'),env:r('.psep-env'),fila:r('.psep-fila')}; });
+ ok('Tablet de pé: fila à esquerda, picados em cima e conversa embaixo, tudo dentro da tela', empe.conv&&empe.det&&empe.conv[1]>empe.det[1]&&empe.env[0]+empe.env[2]<=800&&empe.env[1]+empe.env[3]<=1280&&empe.fila[0]===0, JSON.stringify(empe));
  ok('Tablet sem erros', !er2.length, er2.join('|'));
  await B2.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

@@ -1168,3 +1168,13 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - EAN do saco → produto por config/sepEan {map:{ean:cod}}; código desconhecido pergunta "de qual item é?" e guarda (aprende). Código interno (AC0003…) também vale.
 - Modo Confirmar (1 bipe marca o item) ou Contar (cada bipe = 1 saco, campo cont{cod} no bordosep; marca ao completar), escolhido no próprio tablet (localStorage spModo). Produto fora dos picados: apito grave + aviso vermelho.
 - Escuta no window (antes do leitor geral de 07-manutencao-coletor, que corta a rajada) e, na tela bdsep, bloqueia atalhos de teclado: a 1ª letra do código não troca de tela. Bipe com o campo da conversa focado não escreve nele. Teste: teste-sepbipe (13).
+
+## v419 · 11/12/2026 · contagem da área de separação no tablet
+- "o pessoal da separação também faz essa contagem todos os dias; faz uma vez de tudo e depois só do que saiu no dia" · "só abrem palete, cada material tem sua unidade" · "no começo do turno".
+- Novo modulos/sepcontagem.js (prefixo pcnt, ações data-act cnt-*), usa window.__sep.api (exposto no fim de separacao.js).
+- Botão "Contagem" no topo do tablet (pisca "Contagem do turno pendente" enquanto não houver contagem no dia). Tipos: inicial (tudo, vira o saldo), do turno (só itens com saída ou palete aberto desde a última contagem do item, mais itens novos que saíram), completa (todo o saldo; sugerida a cada 7 dias).
+- Contagem cega: digita sem ver o esperado; "Conferir" mostra esperado = saldo do item − saídas (bordosep.sai com okEm depois da contagem do item) + paletes abertos (sepmov). Diferença exige motivo; "Recontar" volta o item.
+- Saídas: sp-pronto e "Pode carregar sem" gravam bordosep.sai {COD:{q,un,d}} (só itens marcados no parcial). Entradas: "Abri palete" (sugere sacos do palete via ppDe), grava sepmov. Coletor durante a contagem soma 1 no item.
+- Dados: sepestoque/saldo {it:{COD:{d,un,q,em}},em,completaEm,iniEm}; sepcont/<id> {dia,em,tipo,quem,linhas[{c,d,un,esp,cont,dif,mot}]}; sepmov/<id>. Regra geral do firestore.rules cobre.
+- Tela bdsepcont "Estoque da separação" (módulo sepcont, menu Expedição): saldo, esperado agora, histórico com diferenças e paletes abertos.
+- Testes: teste-sepcont (19), teste-separacao (41, novo: pronto grava sai).

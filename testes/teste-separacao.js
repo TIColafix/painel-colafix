@@ -75,6 +75,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await H.dorme(400); ok('Aviso some depois de ler', !(await p.$('#sp-aviso')));
  await p.click('#sp-jan [data-act="sp-frap"][data-v="Pode carregar sem"]'); await H.dorme(700);
  s=await srv('e1'); ok('"Pode carregar sem" libera como pronto e guarda o que faltou', s.st==='pronta'&&s.parcial==='RA0007'&&s.msgs.some(m=>m.de==='fat'), JSON.stringify({st:s.st,parcial:s.parcial}));
+ ok('Pronto grava o que saiu da área (só os itens separados, sem o que faltou)', s.sai&&Object.keys(s.sai).length>0&&!s.sai.RA0007&&Object.values(s.sai).every(x=>x.q>0), JSON.stringify(s.sai));
  await p.screenshot({path:'/home/claude/shots/sep-fat.png'});
  await p.keyboard.press('Escape'); await H.dorme(300);
  await p.evaluate(()=>__T.go('bdsep')); await H.dorme(1000);

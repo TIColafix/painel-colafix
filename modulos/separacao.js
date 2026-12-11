@@ -15,6 +15,7 @@
   const esc=P.esc, S=P.S, hoje=()=>P.hojeStr();
   const SP={D:{},sel:null,draft:'',draftF:'',quem:(()=>{ try{ return localStorage.getItem('spQuem')||''; }catch(e){ return ''; } })(),nomeNovo:'',lido:false,jan:null,janId:null,vistos:null,aviso:{}};
   window.__sep=SP;
+  SP.api={};
   const BS=()=>P.bordoSep;
   const n=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:2});
   const UN={SC:['saco','sacos','sc'],CX:['caixa','caixas','cx'],FD:['fardo','fardos','fd'],UN:['unidade','unidades','un'],BD:['balde','baldes','bd'],GL:['galão','galões','gl']};
@@ -120,13 +121,14 @@
     return `<div class="psep-wrap">
       <div class="psep-top"><img class="psep-logo" src="icons/logo-colafix-escuro.png" alt="Colafix"><div class="psep-tt"><b>Separação de picados</b><span>sacos soltos, caixas e fardos · as cargas chegam quando o faturamento marca Faturado</span></div>
         <div class="psep-ks"><div><span>Na fila</span><b>${k.fila}</b></div><div><span>Separando</span><b>${k.sep}</b></div><div><span>Prontos</span><b class="v">${k.ok}</b></div><div><span>Tempo médio</span><b>${media!=null?durTxt(media):'—'}</b></div></div>
+        ${window.__spCont?`<button type="button" class="psep-cnt-b${window.__spCont.pendente()?' pend':''}" data-act="cnt-abrir">${window.__spCont.pendente()?'Contagem do turno pendente':'Contagem'}</button>`:''}
         <button type="button" class="psep-som${ac&&ac.state==='running'?'':' off'}" data-act="sp-som">${ac&&ac.state==='running'?'🔊 Som ligado':'🔇 Toque para ligar o som'}</button>
         ${solo()?`<b class="psep-hr" id="psep-hr">${esc(hm(new Date().toISOString()))}</b><button type="button" class="psep-cheia" data-act="sp-cheia" aria-label="Tela cheia" title="Tela cheia"><svg width="22" height="22" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M4 9V4h5M20 9V4h-5M4 15v5h5M20 15v5h-5"/></svg></button>${SP.sairArm?`<button type="button" class="psep-sair on" data-act="sair-conta">Toque de novo para sair</button>`:`<button type="button" class="psep-sair" data-act="sp-sair" aria-label="Sair" title="Sair"><svg width="20" height="20" viewBox="0 0 24 24" fill="none" stroke="currentColor" stroke-width="2" aria-hidden="true"><path d="M15 4h3a2 2 0 0 1 2 2v12a2 2 0 0 1-2 2h-3M10 16l-4-4 4-4M6 12h10"/></svg>Sair</button>`}`:''}</div>
-      <div class="psep-cols">${fila}<div class="psep-det">${o?detalhe(o):`<div class="psep-vz2"><b>Toque numa carga da fila</b><span>para ver os picados que precisam ser separados.</span></div>`}</div>
+      ${SP.tela==='cont'&&window.__spCont?window.__spCont.view():`<div class="psep-cols">${fila}<div class="psep-det">${o?detalhe(o):`<div class="psep-vz2"><b>Toque numa carga da fila</b><span>para ver os picados que precisam ser separados.</span></div>`}</div>
       <aside class="psep-conv"><div class="psep-ch"><b>Conversa com o faturamento</b><span>${o?'Carga '+esc(numDe(o))+' · '+esc(o.e.mot||''):'escolha uma carga'}</span></div>
         <div class="psep-msgs" id="sp-msgs">${o?msgsH(o,'sep'):'<span class="psep-cvz">Escolha uma carga para ver a conversa dela.</span>'}</div>
         ${o?`<div class="psep-cf"><div class="psep-rap">${rapSep(o).map(t=>`<button type="button" data-act="sp-rap" data-v="${esc(t)}">${esc(t)}</button>`).join('')}</div>
-          <div class="psep-in"><input id="sp-txt" type="text" placeholder="Escrever para o faturamento…" aria-label="Mensagem para o faturamento" value="${esc(SP.draft)}"><button type="button" class="psep-env" data-act="sp-env">Enviar</button></div></div>`:''}</aside></div></div>`; }
+          <div class="psep-in"><input id="sp-txt" type="text" placeholder="Escrever para o faturamento…" aria-label="Mensagem para o faturamento" value="${esc(SP.draft)}"><button type="button" class="psep-env" data-act="sp-env">Enviar</button></div></div>`:''}</aside></div>`}</div>`; }
   function detalhe(o){ const d=o.d||{}, ok=d.ok||{}, st=o.st, sep=st==='separando', its=o.pk.pic, feitos=its.filter(i=>ok[String(i.c).toUpperCase()]).length, todos=feitos===its.length;
     const nomes=(()=>{ let a=[]; try{ a=JSON.parse(localStorage.getItem('spNomes')||'[]'); }catch(e){} const c=(BS().B.cfg||{}).sepNomes; if(Array.isArray(c)) a=c.concat(a); return [...new Set(a.filter(Boolean))].slice(0,8); })();
     const quem=d.quem||SP.quem;
@@ -201,17 +203,19 @@
       SP.nomeNovo=''; sis(o,'sep',q+' começou a separar',x=>Object.assign(x,{st:'separando',quem:q,iniEm:new Date().toISOString()})); return; }
     if(a==='sp-ok'&&o&&o.st==='separando'){ SP.proxIt=!(((o.d&&o.d.ok)||{})[v]); grava(o,x=>{ x.ok=x.ok||{}; if(x.ok[v]) delete x.ok[v]; else x.ok[v]=true; return x; }); return; }
     if(a==='sp-pronto'&&o){ const ok=(o.d&&o.d.ok)||{}; if(!o.pk.pic.every(i=>ok[String(i.c).toUpperCase()])){ P.toast('Marque todos os itens antes.'); return; }
-      const agora=new Date().toISOString(), dur=x0=>durTxt(ms(agora)-ms(x0)); sis(o,'sep','Picados prontos: pode carregar'+(o.d&&o.d.iniEm?' (separou em '+dur(o.d.iniEm)+')':''),x=>Object.assign(x,{st:'pronta',okEm:agora,parcial:'',sepMin:x.iniEm?Math.round((ms(agora)-ms(x.iniEm))/60000):null,esperaMin:x.iniEm?Math.round((ms(x.iniEm)-ms(o.e.et.fat))/60000):null})); SP.sel=null; return; }
+      const agora=new Date().toISOString(), dur=x0=>durTxt(ms(agora)-ms(x0)); sis(o,'sep','Picados prontos: pode carregar'+(o.d&&o.d.iniEm?' (separou em '+dur(o.d.iniEm)+')':''),x=>Object.assign(x,{st:'pronta',okEm:agora,parcial:'',sai:saiDe(o,null),sepMin:x.iniEm?Math.round((ms(agora)-ms(x.iniEm))/60000):null,esperaMin:x.iniEm?Math.round((ms(x.iniEm)-ms(o.e.et.fat))/60000):null})); SP.sel=null; return; }
     if(a==='sp-falta'&&o){ const ok=(o.d&&o.d.ok)||{}, f=o.pk.pic.filter(i=>!ok[String(i.c).toUpperCase()]).map(i=>i.c+' ('+n(i.s)+' '+unDe(i.un)[2]+')');
       sis(o,'sep','Falta: '+(f.join(', ')||'item')+'. Como faço?',x=>Object.assign(x,{st:'falta'})); return; }
     if(a==='sp-voltar'&&o){ sis(o,'sep',((o.d&&o.d.quem)||'Separação')+' voltou a separar',x=>Object.assign(x,{st:'separando'})); return; }
     if(a==='sp-rap'&&o){ fala(o,'sep',v); return; }
     if(a==='sp-env'&&o){ const t=SP.draft.trim(); if(!t) return; SP.draft=''; fala(o,'sep',t); return; }
     if(a==='sp-frap'&&of){ if(v==='Pode carregar sem'){ const ok=(of.d&&of.d.ok)||{}, f=of.pk.pic.filter(i=>!ok[String(i.c).toUpperCase()]).map(i=>i.c).join(', ');
-        const ag=new Date().toISOString(); fala(of,'fat','Pode carregar sem o que falta.',x=>Object.assign(x,{st:'pronta',parcial:f,okEm:ag,sepMin:x.iniEm?Math.round((ms(ag)-ms(x.iniEm))/60000):null})); return; }
+        const ag=new Date().toISOString(); fala(of,'fat','Pode carregar sem o que falta.',x=>Object.assign(x,{st:'pronta',parcial:f,okEm:ag,sai:saiDe(of,(of.d&&of.d.ok)||{}),sepMin:x.iniEm?Math.round((ms(ag)-ms(x.iniEm))/60000):null})); return; }
       fala(of,'fat',v); return; }
     if(a==='sp-fenv'&&of){ const t=SP.draftF.trim(); if(!t) return; SP.draftF=''; fala(of,'fat',t); return; } }
   window.__spAcao=acao;
+  /* 11/12 (contagem da área): o que saiu da área nesta carga, por código, na unidade do item. Com `ok`, só os itens marcados (pronto parcial). */
+  function saiDe(o,ok){ const r={}; o.pk.pic.forEach(i=>{ const C=String(i.c).toUpperCase(); if(ok&&!ok[C]) return; r[C]={q:i.s,un:i.un||'',d:i.d||''}; }); return r; }
 
   /* ---------- leitor de código de barras (11/12/2026: "podemos implementar para os sacos soltos? daí marca sozinho?") ----------
      O coletor funciona como teclado (pareado por Bluetooth ou receptor USB): digita o código rápido e dá Enter. A câmera do tablet é a reserva.
@@ -229,7 +233,7 @@
       <button type="button" class="psep-cam" data-act="sp-cam" aria-label="Ler com a câmera">📷</button></div>`; }
   function avisoBip(o,tipo,txt){ SP.bipMsg={id:o.e._id,tipo,txt,t:Date.now()}; }
   function codDe(code){ const c=String(code||'').trim().toUpperCase(); if(!c) return null; const m=SP.ean||{}; if(m[c]) return m[c]; return /^[A-Z]{1,3}\d{3,}$/.test(c)?c:null; }
-  function bipou(code){ code=String(code||'').trim(); if(!code||S.view!=='bdsep') return; const o=SP.sel?achar(SP.sel):null;
+  function bipou(code){ code=String(code||'').trim(); if(!code||S.view!=='bdsep') return; if(SP.tela==='cont'){ const K=window.__spCont; if(K&&K.tipo&&K.bip) K.bip(code); else bipErro(); return; } const o=SP.sel?achar(SP.sel):null;
     if(!o||o.st!=='separando'){ bipErro(); P.toast(o?'Toque em "Começar a separar" antes de bipar.':'Abra uma carga da fila antes de bipar.'); return; }
     const C=codDe(code), it=C&&o.pk.pic.find(i=>String(i.c).toUpperCase()===C);
     if(!C){ SP.aprender={id:o.e._id,ean:code}; bipErro(); P.render(); return; }
@@ -264,6 +268,7 @@
     return `<td class="psep-cc"><button type="button" class="psep-cb ${st}" data-act="sp-fabre" data-v="${esc(e._id)}" title="Ver o que vai para a separação e conversar com ela"><b>${esc(picTxt(pk.pic))}</b><small>${esc(L)}</small>${nl?`<em>${nl}</em>`:''}</button></td>`; }catch(er){ return '<td class="psep-cc"></td>'; } };
   setInterval(()=>{ const h=document.getElementById('psep-hr'); if(h) h.textContent=hm(new Date().toISOString()); },15000);
 
+  Object.assign(SP.api,{ppDe,unDe,n,hm,nomeEu,addD,hoje,codDe,bipOk,bipErro,iniciar});
   P.registrarModulo({ id:'separa', nome:'Separação de picados', ic:'caminhao', telas:{ bdsep:{nome:'Separação de picados',mob:'Separação',render:vSep} }, iniciar });
   P.registrarPerfil('separacao',{ nome:'Tablet da separação (picados)', mods:['separa'], pos:5, desc:'Para o tablet da expedição: recebe as cargas que o faturamento marcou como Faturado no diário de bordo, mostra só os picados (sacos soltos, caixas e fardos), marca item por item e conversa com o faturamento.' });
   /* o faturamento não abre a tela do tablet: o aviso dele precisa das cargas do diário */

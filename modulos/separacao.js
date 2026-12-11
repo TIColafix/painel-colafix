@@ -26,6 +26,7 @@
   /* ---------- dados ---------- */
   let ini=false;
   function iniciar(){ const b=BS(); if(!b||!P.db()) return; b.iniciar(); if(ini) return; ini=true; lerCad();
+    b.ouvir('sepean',()=>P.db().doc('config/sepEan'),d=>{ SP.ean=(d&&d.exists&&d.data().map)||{}; });
     b.ouvir('sep',()=>P.db().collection('bordosep').where('dia','>=',addD(hoje(),-7)).limit(300),s=>{ const D={}; s.docs.forEach(d=>{ D[d.id]=Object.assign({_id:d.id},d.data()); }); SP.D=D; SP.lido=true; novidades(); P.rerender(); avisoFat(); janAtualiza(); });
     setInterval(()=>{ try{ avisoFat(); }catch(e){} },2500); }
   const etOk=e=>{ const et=e.et||{}; return !!et.fat&&!et.carr&&!et.fim&&!e.des&&!e.removido; };
@@ -134,20 +135,21 @@
       return `<button type="button" class="psep-it${on?' on':''}" data-act="sp-ok" data-v="${esc(C)}" aria-pressed="${on}"${sep?'':' disabled'}>
         <span class="psep-ck">${on?'✓':''}</span>
         <span class="psep-id"><b>${esc(i.c)} <small>${esc(i.d)}</small></b><span>${i.pp>0?'na carga: '+n(i.q)+' '+u[2]+(i.f?' · '+i.f+' palete'+(i.f>1?'s':'')+' fechado'+(i.f>1?'s':'')+(i.f>1?' vão':' vai')+' pela empilhadeira':''):i.semCad?'sem palete cadastrado: confira a quantidade':'item sem palete: separar tudo'}</span></span>
-        <span class="psep-qt"><b>${n(i.s)}</b><span>${i.s===1?u[0]:u[1]}</span></span></button>`; };
+        <span class="psep-qt">${modo()==='contar'&&sep?`<small class="psep-cnt">${n(Math.min((d.cont||{})[C]||0,i.s))} de</small>`:''}<b>${n(i.s)}</b><span>${i.s===1?u[0]:u[1]}</span></span></button>`; };
     const fech=o.pk.its.filter(i=>i.f>0);
     return `<div class="psep-dh"><div><span class="psep-dt" style="color:${tag[1]}">${esc(tag[0])}</span><h2>Carga ${esc(numDe(o))}</h2><p>${esc(o.e.cli||'')} · ${esc(o.e.mot||'')} (${esc(o.e.placa||'')}) · faturada às ${esc(hm(o.e.et.fat))}</p></div>
         <div class="psep-dk"><div class="psep-sep"><span>Separar</span><b>${esc(picTxt(its))}</b></div>
         <div class="psep-tm${sep?' on':''}"><span>${sep?'Separando há':st==='pronta'?'Separou em':st==='falta'?'Separando há':'Esperando há'}</span><b ${st==='pronta'?'':`data-psep-desde="${esc(sep||st==='falta'?d.iniEm||'':o.e.et.fat)}"`}>${st==='pronta'?durTxt(ms(d.okEm)-ms(d.iniEm)):relTxt(Date.now()-ms(sep||st==='falta'?d.iniEm:o.e.et.fat))}</b></div></div></div>
       ${st==='pedida'?`<div class="psep-quem"><span>Quem separa</span>${nomes.map(x=>`<button type="button" class="${quem===x?'on':''}" data-act="sp-quem" data-v="${esc(x)}" aria-pressed="${quem===x}">${esc(x)}</button>`).join('')}<input id="sp-nome" type="text" placeholder="Outro nome" aria-label="Outro nome" value="${esc(SP.nomeNovo)}"></div>`:''}
       <div class="psep-pr"><div><b>${sep||st==='falta'||st==='pronta'?feitos+' de '+its.length+' itens separados':its.length+' ite'+(its.length>1?'ns':'m')+' para separar'}</b><span>${sep?'toque no item quando ele estiver separado':''}</span></div><i><i style="width:${its.length?Math.round(feitos/its.length*100):0}%"></i></i></div>
+      ${sep?barraBipe(o):''}
       <div class="psep-its">${its.map(linha).join('')}</div>
       ${fech.length?`<p class="psep-fech">Só paletes fechados (empilhadeira): ${fech.map(i=>esc(i.c)+' '+i.f+' pal.').join(' · ')}</p>`:''}
       <div class="psep-acts">${st==='pedida'?`<button type="button" class="psep-b1${quem?'':' off'}" data-act="sp-comecar">${quem?'Começar a separar':'Escolha quem separa'}</button>`
         :sep?`<button type="button" class="psep-b2" data-act="sp-falta">Falta item</button><button type="button" class="psep-b1 ok${todos?'':' off'}" data-act="sp-pronto">${todos?'Picados prontos · avisar o faturamento':'Marque todos os itens ('+feitos+' de '+its.length+')'}</button>`
         :st==='falta'?`<div class="psep-av">Avisado. Espere a resposta do faturamento na conversa ao lado.</div><button type="button" class="psep-b1" data-act="sp-voltar">Voltar a separar</button>`
         :`<div class="psep-av ok">Pronto${d.parcial?' sem '+esc(d.parcial):''}. Sai da lista quando o diário marcar Carregado.</div>`}</div>`; }
-  const rapSep=o=>{ const st=o.st; if(st==='separando'){ const ok=(o.d&&o.d.ok)||{}, f=o.pk.pic.filter(i=>!ok[String(i.c).toUpperCase()]).length; return [f?'Faltam '+f+' ite'+(f>1?'ns':'m')+', já termino':'Já termino','Falta etiqueta','Preciso de ajuda aqui']; } if(st==='pedida') return ['Vi, já vou separar']; return ['Ok']; };
+  const rapSep=o=>{ const st=o.st; if(st==='separando'){ const ok=(o.d&&o.d.ok)||{}, f=o.pk.pic.filter(i=>!ok[String(i.c).toUpperCase()]).length; return [f?(f>1?'Faltam '+f+' itens':'Falta 1 item')+', já termino':'Já termino','Falta etiqueta','Preciso de ajuda aqui']; } if(st==='pedida') return ['Vi, já vou separar']; return ['Ok']; };
   const rapFat=o=>{ const st=o.st; if(st==='falta') return ['Pode carregar sem','Vou ver com a produção','Aguarde, vou trocar o item']; if(st==='pedida'||st==='separando') return ['Caminhão esperando, pode adiantar?','Previsão?']; return ['Obrigada!']; };
   function msgsH(o,lado){ const ms=(o.d&&o.d.msgs)||[]; if(!ms.length) return `<span class="psep-cvz">Sem mensagens ainda.</span>`;
     return ms.map(m=>{ const cls=m.sis?'sis':m.de===lado?'eu':'ele', quem=m.sis?'Painel':m.de==='fat'?'Faturamento'+(m.por?' · '+m.por:''):'Separação'+(m.por?' · '+m.por:'');
@@ -186,6 +188,9 @@
   document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="sp-"]'); if(!b) return; ev.preventDefault(); acao(b.dataset.act,b.dataset.v); });
   function acao(a,v){ const o=SP.sel?achar(SP.sel):null, of=SP.janId?achar(SP.janId):null;
     if(a==='sp-sair'){ SP.sairArm=true; P.render(); clearTimeout(SP._sairT); SP._sairT=setTimeout(()=>{ SP.sairArm=false; P.render(); },4000); return; }
+    if(a==='sp-modo'){ try{ localStorage.setItem('spModo',v); }catch(e){} P.render(); return; }
+    if(a==='sp-apr'){ aprende(v); return; }
+    if(a==='sp-cam'){ camera(); return; }
     if(a==='sp-som'){ somOk(); alarme(); setTimeout(()=>P.render(),300); return; }
     if(a==='sp-cheia'){ try{ const d=document; if(d.fullscreenElement) d.exitFullscreen(); else d.documentElement.requestFullscreen(); }catch(e){} return; }
     if(a==='sp-sel'){ SP.sel=SP.sel===v?null:v; SP.draft=''; P.render(); rolar(); return; }
@@ -207,6 +212,49 @@
       fala(of,'fat',v); return; }
     if(a==='sp-fenv'&&of){ const t=SP.draftF.trim(); if(!t) return; SP.draftF=''; fala(of,'fat',t); return; } }
   window.__spAcao=acao;
+
+  /* ---------- leitor de código de barras (11/12/2026: "podemos implementar para os sacos soltos? daí marca sozinho?") ----------
+     O coletor funciona como teclado (pareado por Bluetooth ou receptor USB): digita o código rápido e dá Enter. A câmera do tablet é a reserva.
+     O código do saco é o EAN (igual para o produto todo). O painel aprende: código desconhecido → "este código é de qual item?" → guarda em config/sepEan.
+     Modo confirmar: 1 bipe marca o item. Modo contar: cada bipe conta 1 saco e marca ao chegar no total. Produto fora da carga: apita e avisa. */
+  const modo=()=>{ try{ return localStorage.getItem('spModo')||'confirmar'; }catch(e){ return 'confirmar'; } };
+  const bipOk=()=>{ try{ somOk(); if(ac) tom(1568,0,.09,.8,'sine'); }catch(e){} };
+  const bipErro=()=>{ try{ somOk(); if(ac){ tom(220,0,.35,1,'square'); tom(180,.4,.35,1,'square'); } if(navigator.vibrate) navigator.vibrate([200,100,200]); }catch(e){} };
+  function barraBipe(o){ const m=modo(), ap=SP.aprender&&SP.aprender.id===o.e._id?SP.aprender:null, msg=SP.bipMsg&&SP.bipMsg.id===o.e._id&&Date.now()-SP.bipMsg.t<8000?SP.bipMsg:null;
+    if(ap){ const d=o.d||{}, ok=d.ok||{}; const ab=o.pk.pic.filter(i=>!ok[String(i.c).toUpperCase()]);
+      return `<div class="psep-bb ap"><b>Código novo: ${esc(ap.ean)}</b><span>De qual item é este saco? Toque no item certo (o painel guarda e da próxima vez já reconhece).</span>
+        <div class="psep-apl">${ab.map(i=>`<button type="button" data-act="sp-apr" data-v="${esc(String(i.c).toUpperCase())}"><b>${esc(i.c)}</b> ${esc(i.d)}</button>`).join('')}<button type="button" class="nao" data-act="sp-apr" data-v="">Não é desta carga</button></div></div>`; }
+    return `<div class="psep-bb${msg?' '+msg.tipo:''}"><span class="psep-bi" aria-hidden="true">▮▯▮▮▯▮</span><div class="psep-bt"><b>${msg?esc(msg.txt):'Pode bipar o saco'}</b><span>${m==='contar'?'Cada bipe conta 1 saco':'1 bipe confirma o item'} · coletor ou câmera</span></div>
+      <div class="psep-bm" role="group" aria-label="Modo do bipe"><button type="button" data-act="sp-modo" data-v="confirmar" aria-pressed="${m==='confirmar'}">Confirmar</button><button type="button" data-act="sp-modo" data-v="contar" aria-pressed="${m==='contar'}">Contar</button></div>
+      <button type="button" class="psep-cam" data-act="sp-cam" aria-label="Ler com a câmera">📷</button></div>`; }
+  function avisoBip(o,tipo,txt){ SP.bipMsg={id:o.e._id,tipo,txt,t:Date.now()}; }
+  function codDe(code){ const c=String(code||'').trim().toUpperCase(); if(!c) return null; const m=SP.ean||{}; if(m[c]) return m[c]; return /^[A-Z]{1,3}\d{3,}$/.test(c)?c:null; }
+  function bipou(code){ code=String(code||'').trim(); if(!code||S.view!=='bdsep') return; const o=SP.sel?achar(SP.sel):null;
+    if(!o||o.st!=='separando'){ bipErro(); P.toast(o?'Toque em "Começar a separar" antes de bipar.':'Abra uma carga da fila antes de bipar.'); return; }
+    const C=codDe(code), it=C&&o.pk.pic.find(i=>String(i.c).toUpperCase()===C);
+    if(!C){ SP.aprender={id:o.e._id,ean:code}; bipErro(); P.render(); return; }
+    if(!it){ const fora=o.pk.its.find(i=>String(i.c).toUpperCase()===C); bipErro(); avisoBip(o,'erro',fora?C+' vai em palete fechado, não nos picados':'Este saco é '+C+': não é desta carga'); P.render(); return; }
+    const okJa=((o.d&&o.d.ok)||{})[C];
+    if(modo()==='contar'){ grava(o,x=>{ x.cont=x.cont||{}; x.cont[C]=(x.cont[C]||0)+1; x.ok=x.ok||{}; if(x.cont[C]>=it.s) x.ok[C]=true; return x; });
+      const k=(((o.d&&o.d.cont)||{})[C]||0)+1; if(k>it.s){ bipErro(); avisoBip(o,'erro',C+': já passou de '+n(it.s)+' ('+n(k)+' bipes)'); } else { bipOk(); avisoBip(o,'ok',C+': '+n(k)+' de '+n(it.s)+(k===it.s?' ✓ completo':'')); } SP.proxIt=k>=it.s; P.render(); return; }
+    if(okJa){ bipOk(); avisoBip(o,'ok',C+' já estava marcado'); P.render(); return; }
+    bipOk(); avisoBip(o,'ok',C+' ✓ '+n(it.s)+' '+unDe(it.un)[2]); SP.proxIt=true; grava(o,x=>{ x.ok=x.ok||{}; x.ok[C]=true; return x; }); }
+  window.__spBip=bipou;
+  async function aprende(cod){ const ap=SP.aprender; SP.aprender=null; if(!ap) return; if(!cod){ bipErro(); const o=achar(ap.id); if(o) avisoBip(o,'erro','Saco de fora desta carga: separe só os itens da lista'); P.render(); return; }
+    SP.ean=Object.assign({},SP.ean||{},{[ap.ean]:cod}); try{ await P.db().doc('config/sepEan').set({map:{[ap.ean]:cod},em:new Date().toISOString()},{merge:true}); }catch(e){ P.erro(e); } bipou(ap.ean); }
+  /* coletor = teclado rápido + Enter; não deixa o código cair dentro do campo da conversa */
+  let kb='', kt=0, kc=0;
+  /* na janela (window), antes do leitor geral do painel (07-manutencao-coletor), que corta a rajada do coletor */
+  window.addEventListener('keydown',ev=>{ if(S.view!=='bdsep') return; const agora=performance.now();
+    if(ev.key==='Enter'){ const rapido=kb.length>=6&&kc>0&&(agora-kt)<120&&kb.length>=4; if(rapido){ ev.preventDefault(); ev.stopPropagation(); const t=ev.target; if(t&&t.tagName==='INPUT'&&t.value.endsWith(kb)){ t.value=t.value.slice(0,-kb.length); t.dispatchEvent(new Event('input',{bubbles:true})); } const c=kb; kb=''; ev.stopImmediatePropagation(); bipou(c); return; } kb=''; return; }
+    if(ev.key&&ev.key.length===1){ if(agora-kt>80) { kb=''; kc=0; } kb+=ev.key; kc++; kt=agora; const t=ev.target; if(!(t&&(t.tagName==='INPUT'||t.tagName==='TEXTAREA'))&&!ev.ctrlKey&&!ev.metaKey&&!ev.altKey) ev.stopImmediatePropagation(); /* no tablet não há atalhos de teclado: a 1ª letra do código (ex.: A de AC0003) não pode trocar de tela */ } },true);
+  /* câmera do tablet (BarcodeDetector do Chrome/Android) */
+  async function camera(){ if(!('BarcodeDetector' in window)){ P.toast('Este navegador não lê código pela câmera. Use o coletor.'); return; }
+    let st=null; try{ st=await navigator.mediaDevices.getUserMedia({video:{facingMode:'environment'}}); }catch(e){ P.toast('Sem acesso à câmera.'); return; }
+    const det=new BarcodeDetector({formats:['ean_13','ean_8','code_128','code_39','upc_a','qr_code']});
+    const j=P.ui.janela({id:'psep-camj',tit:'Ler código pela câmera',sub:'Aponte para o código de barras do saco',corpo:'<video id="psep-vid" playsinline muted style="width:100%;border-radius:12px;background:#000"></video>',aoFechar:()=>{ st.getTracks().forEach(t=>t.stop()); }});
+    const v=document.getElementById('psep-vid'); v.srcObject=st; await v.play().catch(()=>{}); let ult='', ultT=0;
+    const loop=async()=>{ if(!v.isConnected) return; try{ const r=await det.detect(v); if(r&&r[0]){ const c=r[0].rawValue; if(c!==ult||Date.now()-ultT>1500){ ult=c; ultT=Date.now(); bipou(c); if(modo()!=='contar'||SP.aprender){ try{ j.fechar(); }catch(e){} return; } } } }catch(e){} setTimeout(loop,250); }; loop(); }
   /* 10/12 ("uma coluna extra do lado da carga onde ele possa apertar e ver quanto de material vai para a separação ... e também abrir a caixa de chat"):
      só no diário do faturamento (bordo.js chama; a TV do pátio não mostra) */
   P.sepCelula=e=>{ try{ iniciar(); if(e.des||e.fora) return '<td class="psep-cc"></td>'; const pk=picados(e); if(!pk||!pk.its.length) return '<td class="psep-cc"><span class="psep-cz">—</span></td>';
@@ -250,6 +298,13 @@
   .psep-its{display:flex;flex-direction:column;gap:8px}
   .psep-it{display:grid;grid-template-columns:44px 1fr auto;gap:16px;align-items:center;text-align:left;border:2px solid #e3e9ed;border-radius:14px;background:#fff;padding:10px 18px;min-height:68px;cursor:pointer;color:#1b2b34;font:inherit}
   .psep-it:disabled{cursor:default;color:#1b2b34;opacity:1}.psep-it.on{background:#f1f9f4;border-color:#a9d9bf;min-height:50px;padding:6px 18px}.psep-it.on .psep-qt b{font-size:22px}.psep-it.on .psep-ck{width:32px;height:32px;font-size:18px}.psep-it.on .psep-id>span{display:none}
+  .psep-bb{display:flex;flex-wrap:wrap;align-items:center;gap:10px 12px;background:#14344a;color:#fff;border-radius:14px;padding:10px 12px 10px 16px}.psep-bb.ok{background:#1f6b4b}.psep-bb.erro{background:#a8483f}
+  .psep-bi{font-size:20px;letter-spacing:-2px;opacity:.8}.psep-bt{flex:1 1 220px;display:flex;flex-direction:column;min-width:0}.psep-bt b{font-size:17px}.psep-bt span{font-size:12.5px;opacity:.8}
+  .psep-bm{display:flex;background:rgba(255,255,255,.12);border-radius:10px;padding:3px}.psep-bm button{border:0;background:none;color:#fff;font:inherit;font-size:14px;font-weight:700;padding:9px 12px;border-radius:8px;cursor:pointer;min-height:40px}.psep-bm button[aria-pressed="true"]{background:#fff;color:#14344a}
+  .psep-cam{width:48px;height:48px;border-radius:12px;border:0;background:rgba(255,255,255,.14);font-size:22px;cursor:pointer}
+  .psep-bb.ap{flex-direction:column;align-items:stretch;background:#fff6e5;color:#5c3900;border:2px solid #e0c98f}.psep-bb.ap>b{font-size:17px}.psep-bb.ap>span{font-size:13.5px}
+  .psep-apl{display:flex;flex-direction:column;gap:6px;margin-top:6px}.psep-apl button{text-align:left;min-height:48px;border:2px solid #e0c98f;background:#fff;border-radius:12px;font:inherit;font-size:15px;padding:8px 14px;cursor:pointer;color:#1b2b34}.psep-apl button.nao{border-color:#e2a59f;color:#8e332c;font-weight:700}
+  .psep-cnt{display:block;font-size:13px;font-weight:700;color:#1f5f99}
   .psep-dk{display:flex;gap:10px;align-items:stretch}.psep-tm{background:#eef2f5;border-radius:12px;padding:8px 14px;text-align:right;min-width:118px}.psep-tm span{font-size:12px;font-weight:700;color:#4f616b}.psep-tm b{display:block;font-size:24px;color:#14344a;font-variant-numeric:tabular-nums}.psep-tm.on{background:#e1eef8}.psep-tm.on b{color:#1f5f99}
   .psep-som{height:48px;border-radius:12px;border:0;background:rgba(143,217,179,.2);color:#cfeedd;font:inherit;font-size:14px;font-weight:700;padding:0 14px;cursor:pointer;white-space:nowrap}.psep-som.off{background:#a8483f;color:#fff;animation:psepPisca 1.2s infinite}@keyframes psepPisca{50%{opacity:.6}}
   .psep-q4 b{font-weight:700;color:#14344a}

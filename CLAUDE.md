@@ -1162,3 +1162,9 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - "quando se aperta no item separado volta pra cima ... tem que ficar rolando": vSep guarda a rolagem da fila e da lista (guardaRolagem/voltaRolagem) e, ao marcar, leva até o próximo item que falta; item marcado fica compacto.
 - "falta som na hora do novo material, tem que ser alto": alarme (3 toques duplos, onda quadrada, compressor, vibração) quando entra carga na fila; 2 bipes quando o faturamento escreve; repete a cada 60 s enquanto houver carga nova sem começar. Botão "🔊 Som" no topo (pisca vermelho quando o navegador ainda não liberou o som; um toque libera).
 - "tem que contar o tempo": card mostra "esperando há X min" / "há X min" separando / "separou em X min"; detalhe tem cronômetro; pronto grava sepMin e esperaMin; topo mostra o Tempo médio do dia; janela do faturamento mostra espera e tempo de separação. Teste: teste-separacao (40).
+
+## v418 · 11/12/2026 · bipe no tablet da separação
+- "podemos implementar para os sacos soltos? daí marca sozinho? não precisaria de nada novo né?": o coletor (teclado: rajada + Enter, pareado por Bluetooth ou receptor USB) ou a câmera do tablet (BarcodeDetector) leem o código do saco.
+- EAN do saco → produto por config/sepEan {map:{ean:cod}}; código desconhecido pergunta "de qual item é?" e guarda (aprende). Código interno (AC0003…) também vale.
+- Modo Confirmar (1 bipe marca o item) ou Contar (cada bipe = 1 saco, campo cont{cod} no bordosep; marca ao completar), escolhido no próprio tablet (localStorage spModo). Produto fora dos picados: apito grave + aviso vermelho.
+- Escuta no window (antes do leitor geral de 07-manutencao-coletor, que corta a rajada) e, na tela bdsep, bloqueia atalhos de teclado: a 1ª letra do código não troca de tela. Bipe com o campo da conversa focado não escreve nele. Teste: teste-sepbipe (13).

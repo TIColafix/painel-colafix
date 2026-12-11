@@ -9,7 +9,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  D['cargasfocco/gerenciar']={lido:t,em:t,cargas:{'222222222':{dia:AM,emp:'Empresa 9 - FIXCOL ARGAMASSAS',sit:'Fechada',fat:'Pendente',peds:[{n:'700001',cli:'CLIENTE FOCCO',it:[{c:'FX0009',d:'REJUNTE FX',um:'SC',q:40,at:0,sd:40,ca:0}]}]}}};
  D['config/agendamentos']=Object.assign({},D['config/agendamentos']||{},{pp:{AC0001:48}});
  d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
- const B=await H.abrir({viewport:{width:1600,height:900}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ const B=await H.abrir({viewport:{width:1600,height:900}}); const p=B.page; await H.semMaiusc(p); const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="agend"]'); await H.dorme(1200);
  const tx=await p.evaluate(()=>document.querySelector('.bd-tvtab.ag2').innerText.replace(/\s+/g,' '));

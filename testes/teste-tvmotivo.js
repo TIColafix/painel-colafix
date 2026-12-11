@@ -7,7 +7,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  D['bordo/m2']={dia:HJ,ord:2,placa:'BBB2B22',mot:'MOTORISTA NO PRAZO',cli:'CASA',peds:[],cheg:iso(10),et:{},agKind:'sem',veic:'truck',tipo:'carrega'};
  d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
  d.users['tvexp@painel-colafix.app']={uid:'uTV',pass:'tv1234',nome:'TV Expedição'}; D['perfis/uTV']={nome:'TV Expedição',usuario:'tvexp'}; D['acessos/uTV']={perfil:'tvbordo',mods:['bordo'],locais:[],ativo:true};
- const B=await H.abrir({viewport:{width:1920,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ const B=await H.abrir({viewport:{width:1920,height:1000}}); const p=B.page; await H.semMaiusc(p); const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(800);
  const cel=n=>p.evaluate(n=>{ const r=[...document.querySelectorAll('.bd-tvb .bd-tvtab tbody tr')].find(t=>t.innerText.includes(n)); const c=r&&(r.querySelector('.psep-cc')?r.lastElementChild.previousElementSibling:r.lastElementChild); return c?c.innerText.trim():null; },n);

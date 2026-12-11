@@ -7,7 +7,7 @@
    - O programa abre num iframe fixo sobre o espaço da tela (como as fichas do RH), para não recarregar quando o painel redesenha.
    - Para voltar às telas antigas do painel: config/geral.invAntigo = true. */
 const INV={pedido:null,t0:Date.now(),frm:null};
-const INV_PERF={pcp:'administrador',supsis:'supervisor sistema',sup:'supervisor',conf:'conferente',conf2:'conferente 2',conf3:'conferente 3',confa1:'conferente almox 1',confa2:'conferente almox 2',auditor:'auditor'};
+const INV_PERF={separacao:'conferente 3',pcp:'administrador',supsis:'supervisor sistema',sup:'supervisor',conf:'conferente',conf2:'conferente 2',conf3:'conferente 3',confa1:'conferente almox 1',confa2:'conferente almox 2',auditor:'auditor'};
 const INV_SUF={a3:'almox3',a30:'almox30',rej:'rejunte',sep:'separação',a1:'almox1',a2:'almox2'};
 function invLigado(){ return !(S.cfg&&S.cfg.invAntigo===true); }
 function invChavePainel(k){ const m=String(k||'').match(/^([^_]+)_(.+)_(almox30|almox3|rejunte|separação|almox1|almox2)(_reconta_\d+)?$/); if(!m) return String(k||'').replace(/\//g,'-').slice(0,600);
@@ -85,3 +85,16 @@ document.head.insertAdjacentHTML('beforeend',`<style>
   body.inv-solo .inv-frx{border-radius:0;z-index:50}
   @media (max-width:900px){ .inv-frx{border-radius:0} }
 </style>`);
+
+/* 11/12/2026 (v420) · tablet da separação conta o inventário ("a pessoa da separação tem que ter o mesmo login do conferente 3 com os
+   filtros e tudo"): o cargo `separacao` ganha o acesso do conferente 3 (almox, locais Rejunte e Separação, Contar). Vale também para os
+   logins que já existem (o acesso guardado tinha só `separa`); se a administradora escolheu outros locais para a pessoa, ficam os dela.
+   O login da separação continua abrindo sempre no tablet (bdsep): o almox no cargo não leva para o programa do inventário.
+   A tela da contagem é modulos/sepcontagem.js. */
+{ const _ap=acsP; acsP=function(){ const p=_ap.apply(this,arguments); const A=S.acs||{}, d=A.doc||{};
+    if(!p||p.tudo||A.dono||d.perfil!=='separacao') return p;
+    const mods=(p.mods||[]).slice(); ['separa','almox'].forEach(m=>{ if(!mods.includes(m)) mods.push(m); });
+    return Object.assign({},p,{mods,locais:(p.locais&&p.locais.length)?p.locais:['rej','sep'],contar:true}); }; }
+{ const t=setInterval(()=>{ if(ACS_PERFIS.separacao){ Object.assign(ACS_PERFIS.separacao,{mods:['separa','almox'],locais:['rej','sep'],contar:1}); clearInterval(t); } },500); setTimeout(()=>clearInterval(t),60000); }
+{ const _rd=render; render=function(){ try{ const A=S.acs||{}; if(A.pronto&&!A.dono&&(A.doc||{}).perfil==='separacao'&&S.user&&S.view!=='bdsep'&&viewOk('bdsep')){ S.view='bdsep'; S.mod='separa'; } }catch(e){}
+    return _rd.apply(this,arguments); }; }

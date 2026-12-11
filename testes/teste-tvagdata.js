@@ -18,7 +18,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  D['bordo/e6']={dia:HJ,ord:6,placa:'DDD4D44',mot:'SO CANCELADA',cli:'CLIENTE X',peds:[],cheg:iso(140),et:{},agKind:'agendado',agData:HJ,solEm:HJ+'T09:00:00.000Z',agAuto:'s6',veic:'truck',tipo:'carrega'};
  D['bordosol/s6']={peds:[],cli:'CLIENTE X',recebido:HJ+'T09:00:00.000Z',st:'cancelado',aberto:false,lib:{dia:HJ,agId:'',em:HJ+'T09:05:00.000Z'},hist:[]};
  d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
- const B=await H.abrir({viewport:{width:1920,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ const B=await H.abrir({viewport:{width:1920,height:1000}}); const p=B.page; await H.semMaiusc(p); const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(800);
  const ag_=n=>p.evaluate(n=>{ const r=[...document.querySelectorAll('.bd-tvb .bd-tvtab tbody tr')].find(t=>t.innerText.includes(n)); return r?r.querySelector('td.ag2l').innerText.replace(/\s+/g,' ').trim():null; },n);

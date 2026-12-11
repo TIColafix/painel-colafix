@@ -87,4 +87,6 @@ async function entrar(page, usuario, senha) {
 }
 const txt = (page, sel) => page.$eval(sel, e => e.innerText).catch(() => null);
 const dorme = ms => new Promise(r => setTimeout(r, ms));
-module.exports = { abrir, seed, preparar, entrar, ctlSet, txt, dorme, BASE, RAIZ };
+/* 11/12/2026: a tabela da TV do diário passou a mostrar tudo em maiúsculas (CSS). Os testes que comparam o texto da TV leem sem a maiúscula. */
+async function semMaiusc(page){ await page.addInitScript(()=>{ const f=()=>{ if(document.getElementById('__semMai')) return; const s=document.createElement('style'); s.id='__semMai'; s.textContent='.bd-tv tbody,.bd-tv tbody *{text-transform:none!important}'; (document.head||document.documentElement).appendChild(s); }; if(document.readyState==='loading') document.addEventListener('DOMContentLoaded',f); else f(); }); }
+module.exports = { semMaiusc, abrir, seed, preparar, entrar, ctlSet, txt, dorme, BASE, RAIZ };

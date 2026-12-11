@@ -5,7 +5,7 @@ const hm=x=>{ const d=new Date(x); return String(d.getHours()).padStart(2,'0')+'
 (async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), LIDO=new Date(Date.now()-25*60000).toISOString();
  D['cargasfocco/gerenciar']={lido:LIDO,em:LIDO,cargas:{}};
  D['bordo/t1']={dia:HJ,ord:1,placa:'IJF1H91',mot:'ELEMAR',cli:'CLIENTE',peds:['700001'],cheg:new Date(Date.now()-3600000).toISOString(),et:{},tipo:'carrega'};
- const B=await H.abrir({viewport:{width:1600,height:900}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ const B=await H.abrir({viewport:{width:1600,height:900}}); const p=B.page; await H.semMaiusc(p); const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2500);
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1500);
  const a=await p.evaluate(()=>{ const e=document.querySelector('.bd-tvat'), t=document.querySelector('.bd-tv'); if(!e) return null; const r=e.getBoundingClientRect(), rt=t.getBoundingClientRect(); return {txt:e.innerText,fs:parseFloat(getComputedStyle(e).fontSize),dir:rt.right-r.right,baixo:rt.bottom-r.bottom,velho:!!e.querySelector('.velho')}; });

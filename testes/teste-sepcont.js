@@ -1,64 +1,61 @@
-/* 11/12/2026 · Contagem da área de separação no tablet (inicial, do turno com contagem cega, palete aberto, estoque). Dados inventados. */
+/* v420 · Contagem do inventário no tablet da separação (cargo separação = conferente 3). Dados inventados. */
 const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,400):'')); };
-const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
-(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), ONT=ymd(new Date(Date.now()-86400000));
- D['itens/AC0001']={codigo:'AC0001',descricao:'ARGAMASSA CINZA AC1 20 KG',un:'SC',palete:64};
- D['itens/RA0010']={codigo:'RA0010',descricao:'REJUNTE ACRILICO CHOCOLATE 1 KG',un:'BD'};
- D['itens/CF0002']={codigo:'CF0002',descricao:'COLA FLEX 5 KG',un:'CX'};
- const B=await H.abrir({viewport:{width:1280,height:800}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
- await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2500);
+const hoje=(()=>{ const d=new Date(), p=n=>String(n).padStart(2,'0'); return d.getFullYear()+'-'+p(d.getMonth()+1)+'-'+p(d.getDate()); })();
+(async()=>{ const {d}=H.seed(); const D=d.docs;
+ const it=(c,desc,locs,ex)=>Object.assign({codigo:c,descricao:desc,ativo:true,linhas:[],almox:{locais:locs,grupos:['COLAFIX'],un:null,conf:null}},ex||{});
+ D['itens/RA0010']=it('RA0010','REJUNTE ACRILICO CHOCOLATE 1 KG',['rej'],{almox:{locais:['rej'],grupos:['COLAFIX'],un:'BD',conf:null}});
+ D['itens/AC0001']=it('AC0001','ARGAMASSA CINZA AC1 20 KG',['a3','sep'],{palete:64});
+ D['itens/AC0005']=it('AC0005','ARGAMASSA CINZA AC3 20 KG',['sep'],{palete:48});
+ D['itens/AC0009']=it('AC0009','ARGAMASSA SO DO ALMOX 3',['a3']);
+ D['pcpbase/itens']={em:new Date().toISOString(),atual:{SALDO:new Date().toISOString()},l:{RA0010:{a3:16,a30:0,d:'REJUNTE'},AC0001:{a3:200,a30:0,d:'AC1'},AC0005:{a3:30,a30:0,d:'AC3'},AC0009:{a3:500,a30:0,d:'X'}}};
+ D['invdia/'+hoje]={dia:hoje,em:new Date().toISOString(),por:'uX',porNome:'X',itens:{RA0010:{m:'giro'},AC0001:{m:'rod'},AC0009:{m:'rod'}},n:3};
+ d.users['tab@painel-colafix.app']={uid:'uTAB',pass:'tab123',nome:'Ana'}; D['perfis/uTAB']={nome:'Ana',usuario:'tab'}; D['acessos/uTAB']={perfil:'separacao',mods:['separa'],ativo:true};
+ const B=await H.abrir({viewport:{width:1280,height:800}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('dialog',x=>x.accept());
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'tab','tab123'); await H.dorme(4000);
  const srv=()=>p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs);
- await p.evaluate(()=>__T.go('bdsep')); await H.dorme(1500);
- ok('Botão de contagem pendente no topo', /Contagem do turno pendente/.test(await p.evaluate(()=>document.querySelector('.psep-cnt-b').innerText)));
- await p.click('[data-act="cnt-abrir"]'); await H.dorme(500);
- ok('Sem saldo: oferece a contagem inicial', !!(await p.$('[data-act="cnt-tipo"][data-v="inicial"]')));
- await p.click('[data-act="cnt-tipo"][data-v="inicial"]'); await H.dorme(400);
- for(const [q,c,v] of [['ac1','AC0001','40'],['chocolate','RA0010','16'],['flex','CF0002','60']]){ await p.fill('#pcnt-busca',q); await H.dorme(250); await p.click(`[data-act="cnt-add"][data-c="${c}"]`); await H.dorme(350); await p.fill('#pcnt-'+c,v); }
- ok('Unidade de cada item (sacos, baldes, caixas)', await p.evaluate(()=>{ const t=document.querySelector('.pcnt-ls').innerText; return /sacos/.test(t)&&/baldes/.test(t)&&/caixas/.test(t); }));
- await p.fill('#pcnt-quem','Ana'); await p.click('[data-act="cnt-salvar"]'); await H.dorme(900);
- let s=await srv(); const sal=s['sepestoque/saldo']||{};
- ok('Contagem inicial vira o saldo', sal.it&&sal.it.AC0001.q===40&&sal.it.RA0010.q===16&&sal.it.CF0002.q===60, JSON.stringify(sal));
- ok('Grava o histórico da contagem', Object.keys(s).some(k=>k.startsWith('sepcont/')&&s[k].tipo==='inicial'&&s[k].linhas.length===3));
- /* simula a contagem de ontem e as saídas + palete aberto depois dela */
- const ontem=new Date(Date.now()-20*3600000).toISOString(), dep=new Date(Date.now()-3*3600000).toISOString();
- await p.evaluate(async([ontem,dep,ONT,HJ])=>{ const db=Painel.db();
-   await db.doc('sepestoque/saldo').set({it:{AC0001:{d:'ARGAMASSA CINZA AC1 20 KG',un:'SC',q:40,em:ontem},RA0010:{d:'REJUNTE ACRILICO CHOCOLATE 1 KG',un:'BD',q:16,em:ontem},CF0002:{d:'COLA FLEX 5 KG',un:'CX',q:60,em:ontem}},em:ontem,completaEm:ontem});
-   const L=JSON.parse(localStorage.getItem('__srv')); Object.keys(L.docs).filter(k=>k.startsWith('sepcont/')).forEach(k=>{ L.docs[k].dia=ONT; L.docs[k].em=ontem; }); localStorage.setItem('__srv',JSON.stringify(L));
-   await db.collection('bordosep').doc('x1').set({ent:'x1',dia:HJ,st:'pronta',okEm:dep,sai:{AC0001:{q:12,un:'SC',d:'ARGAMASSA CINZA AC1 20 KG'},RA0010:{q:4,un:'BD',d:'REJUNTE'}}});
-   await db.collection('sepmov').add({dia:HJ,em:dep,c:'AC0001',d:'ARGAMASSA CINZA AC1 20 KG',un:'SC',q:64,quem:'Ana',tipo:'palete'}); },[ontem,dep,ONT,HJ]);
- await p.reload(); await H.entrar(p,'iasmyn','senha123').catch(()=>{}); await H.dorme(2500); await p.evaluate(()=>__T.go('bdsep')); await H.dorme(1500);
- await p.click('[data-act="cnt-abrir"]'); await H.dorme(1200);
- ok('Do turno: lista só os 2 itens que se mexeram', /2 itens/.test(await p.evaluate(()=>document.querySelector('[data-v="turno"]').innerText)), await p.evaluate(()=>document.querySelector('.pcnt').innerText));
- await p.click('[data-act="cnt-tipo"][data-v="turno"]'); await H.dorme(500);
- const cods=await p.$$eval('[data-pcnt]',xs=>xs.map(x=>x.dataset.pcnt));
- ok('Contagem do turno: AC0001 e RA0010, sem CF0002', cods.join()==='AC0001,RA0010', cods.join());
- ok('Contagem cega: o esperado não aparece antes de conferir', !/esperado/.test(await p.evaluate(()=>document.querySelector('.pcnt-ls').innerText)));
- await p.fill('#pcnt-AC0001','92'); await p.fill('#pcnt-RA0010','11'); await p.fill('#pcnt-quem','Ana');
- await p.click('[data-act="cnt-conferir"]'); await H.dorme(400);
- const tx=await p.evaluate(()=>document.querySelector('.pcnt-ls').innerText);
- ok('Conferência: AC0001 esperado 92 (40−12+64) bateu', /AC0001[\s\S]*esperado\s*92[\s\S]*bateu/.test(tx), tx);
- ok('RA0010 esperado 12, contou 11: diferença −1', /esperado\s*12[\s\S]*-1/.test(tx), tx);
- ok('Não salva sem motivo da diferença', await p.evaluate(()=>document.querySelector('[data-act="cnt-salvar"]').classList.contains('off')));
- await p.click('[data-act="cnt-mot"][data-c="RA0010"][data-v="Avaria / saco rasgado"]'); await H.dorme(300);
- await p.screenshot({path:'/home/claude/shots/sepcont-conferir.png'});
- await p.click('[data-act="cnt-salvar"]'); await H.dorme(900); s=await srv();
- const ct=Object.values(s).find(x=>x.tipo==='turno'&&x.linhas);
- ok('Salva a contagem do turno com diferença e motivo', ct&&ct.linhas.find(l=>l.c==='RA0010').dif===-1&&ct.linhas.find(l=>l.c==='RA0010').mot==='Avaria / saco rasgado', JSON.stringify(ct));
- ok('Saldo atualizado com o contado', s['sepestoque/saldo'].it.RA0010.q===11&&s['sepestoque/saldo'].it.AC0001.q===92&&s['sepestoque/saldo'].it.CF0002.q===60);
- ok('Depois de contar, botão deixa de piscar', /^Contagem$/.test(await p.evaluate(()=>document.querySelector('.psep-cnt-b').innerText.trim())));
- /* palete aberto */
- await p.click('[data-act="cnt-abrir"]'); await H.dorme(400); await p.click('[data-act="cnt-palete"]'); await H.dorme(400);
- await p.click('[data-act="cnt-psel"][data-c="AC0001"]'); await H.dorme(300);
- ok('Palete sugere os sacos do palete (64)', await p.$eval('#pcnt-pq',i=>i.value)==='64');
- await p.click('[data-act="cnt-pgrava"]'); await H.dorme(700); s=await srv();
- ok('Registra o palete aberto', Object.keys(s).filter(k=>k.startsWith('sepmov/')).length===2);
- /* pronto da carga grava o que saiu */
- await p.evaluate(()=>{ __sep.tela=null; Painel.render(); });
- /* estoque */
- await p.evaluate(()=>__T.go('bdsepcont')); await H.dorme(1200);
- const et=await p.evaluate(()=>document.querySelector('.pcnt-est').innerText);
- ok('Tela Estoque da separação: saldo e esperado (AC0001 92+64=156)', /AC0001[\s\S]*156/.test(et), et.slice(0,600));
- ok('Histórico mostra a diferença', /1 com diferença/.test(et));
- await p.screenshot({path:'/home/claude/shots/sepcont-estoque.png'});
+ ok('Login da separação abre no tablet (não no inventário)', await p.evaluate(()=>Painel.S.view==='bdsep'&&!!document.querySelector('.psep-wrap')));
+ const perm=await p.evaluate(()=>Painel.acsP());
+ ok('Cargo separação tem o acesso do conferente 3 (Rejunte e Separação, contar)', perm.locais.join()==='rej,sep'&&perm.contar&&perm.mods.includes('almox'), JSON.stringify(perm));
+ ok('No inventário a pessoa é "conferente 3"', await p.evaluate(()=>(Painel.inv.usuario()||{}).perfil)==='conferente 3');
+ ok('Botão "Contagem do dia pendente" no topo', /Contagem do dia pendente/.test(await p.evaluate(()=>document.querySelector('.psep-cnt-b').innerText)));
+ await p.click('[data-act="cnt-abrir"]'); await H.dorme(600);
+ let t=await p.evaluate(()=>document.querySelector('.pcnt').innerText);
+ ok('Lista do dia só com os itens dela (RA0010 e AC0001, sem o AC0009 do Almox 3)', /RA0010/.test(t)&&/AC0001/.test(t)&&!/AC0009/.test(t), t.slice(0,500));
+ ok('Não mostra saldo do sistema', !/200|saldo/i.test(t.replace(/2026/g,'')));
+ await p.click('[data-act="cnt-fil"][data-v="sep"]'); await H.dorme(300);
+ t=await p.evaluate(()=>document.getElementById('pcnt-res').innerText);
+ ok('Filtro Separação lista AC0001 e AC0005, sem o rejunte', /AC0001/.test(t)&&/AC0005/.test(t)&&!/RA0010/.test(t), t);
+ await p.click('[data-act="cnt-dia"]'); await H.dorme(500);
+ const campos=await p.$$eval('[data-pc]',xs=>xs.map(x=>x.dataset.pc+':'+x.dataset.k));
+ ok('Rejunte com unidade própria (balde) sem paletes; argamassa com paletes', !campos.includes('RA0010:pal3')&&campos.includes('RA0010:sac3')&&campos.includes('AC0001:pal3'), campos.join());
+ await p.fill('#pcnt-AC0001-pal3','2'); await p.fill('#pcnt-AC0001-sac3','10'); await H.dorme(200);
+ ok('Total = paletes × 64 + avulsos (138 sacos)', /= 138 sacos/.test(await p.evaluate(()=>document.getElementById('pcnt-tot-AC0001-3').textContent)));
+ ok('Salvar parcial avisa o que fica para depois', /Salvar 1 contado \(1 fica para depois\)/.test(await p.evaluate(()=>document.querySelector('.pcnt-acts .psep-b1').textContent)));
+ await p.fill('#pcnt-AC0001-ras','3');
+ await p.click('[data-act="cnt-zero"][data-c="RA0010"]'); await H.dorme(300);
+ /* bipe acrescenta item da separação */
+ await p.evaluate(()=>window.__spBip&&0); await p.evaluate(()=>__spCont.bip('AC0005')); await H.dorme(400);
+ ok('Coletor põe o AC0005 na contagem e soma 1 avulso', await p.evaluate(()=>__spCont.val.AC0005&&__spCont.val.AC0005.sac3==='1'));
+ await p.evaluate(()=>__spCont.bip('AC0009')); await H.dorme(300);
+ ok('Coletor recusa item fora dos locais dela', await p.evaluate(()=>!__spCont.sel.includes('AC0009')));
+ await p.screenshot({path:'/home/claude/shots/sepinv-contar.png'});
+ await p.click('[data-act="cnt-salvar"]'); await H.dorme(2500);
+ const s=await srv(); const cf=Object.values(s).find(x=>x&&x.numero&&String(x.numero).startsWith('CONF-')&&x.itens&&x.itens.AC0001);
+ ok('Grava como conferência do inventário', !!cf, JSON.stringify(Object.keys(s).filter(k=>k.startsWith('conferencias/'))));
+ if(cf){ const a=cf.itens.AC0001, r=cf.itens.RA0010, c5=cf.itens.AC0005;
+  ok('Registro igual ao programa (pal3, sac3, total, pp, saldoSistema3, dif3, rasgados)', a.pal3===2&&a.sac3===10&&a.almox3===138&&a.total===138&&a.pp===64&&a.saldoSistema3===200&&a.dif3===-62&&a.qtdRasgada===3&&a.rasgoApontadoPor==='Ana', JSON.stringify(a));
+  ok('"Não tem nenhum" vai como zero confirmado', r&&r.confirmadoZero===true&&r.total===0, JSON.stringify(r));
+  ok('AC0005 pelo bipe: 1', c5&&c5.sac3===1, JSON.stringify(c5));
+  ok('Local, usuário e quem contou como o conferente 3', cf.local==='Rejunte / Área Líquida'&&cf.usuario==='conferente 3'&&cf.nomeUsuario==='Ana'&&cf.por==='uTAB', JSON.stringify({l:cf.local,u:cf.usuario,n:cf.nomeUsuario,por:cf.por})); }
+ await H.dorme(2500); const s2=await srv(); const dv=Object.keys(s2).filter(k=>k.startsWith('invdiv/')).map(k=>s2[k]);
+ ok('Divergência aberta pelo inventário (AC0001 contou 138, sistema 200)', dv.some(x=>x.c==='AC0001'), JSON.stringify(dv).slice(0,300));
+ t=await p.evaluate(()=>document.querySelector('.pcnt').innerText);
+ ok('Volta para a contagem do dia com o anel atualizado', /Contagem do dia/.test(t), t.slice(0,300));
+ ok('Contagem em andamento limpa', await p.evaluate(()=>!localStorage.getItem('spInv')));
+ /* contagem guardada no aparelho */
+ await p.click('[data-act="cnt-fil"][data-v="todos"]').catch(()=>{}); await p.fill('#pcnt-busca','ac3'); await H.dorme(300); await p.click('[data-act="cnt-add"][data-c="AC0005"]'); await H.dorme(300); await p.fill('#pcnt-AC0005-sac3','7'); await H.dorme(200);
+ await p.reload(); await H.dorme(1500); if(await p.$('input[type=password]')) await H.entrar(p,'tab','tab123'); await H.dorme(3500); await p.evaluate(()=>document.querySelector('[data-act="cnt-abrir"]').click()); await H.dorme(800);
+
+ ok('Contagem em andamento continua depois de recarregar', await p.$eval('#pcnt-AC0005-sac3',i=>i.value).catch(()=>'')==='7');
  ok('Sem erros', !er.length, er.join('|'));
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

@@ -1204,3 +1204,10 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Larguras de novo: Separ. 5% (antes 3,5), Repres. 5,5, Carga 7, horas 5,5; Motorista e Cliente um pouco menores. "Transportadora" abreviada para "Transp." (ABR).
 - "pode tirar a coluna Mix": a TV do diário não tem mais a coluna Mix (ETV = ETAPAS sem mix; 15 colunas, 16 com Separ.). Caminhão esperando o Mix mostra a espera na coluna Faturado e o toque ali marca o Mix (data-v "id|mix"). O diário do escritório e o relatório continuam com o Mix.
 - Testes: teste-separacao usa semMaiusc (a coluna Separ. está dentro da tabela em maiúsculas); teste-tvmotivo aceita motorista igual à placa (a placa pode diminuir para caber).
+
+## v423 · 11/12/2026 · coluna Separ. só para o Faturamento; TV sem a coluna Entrada
+- "o login da Roberta não pode ter a coluna separação, essa coluna é só para o faturamento; pode tirar também a coluna Entrada; preciso fazer um login de visualização da TV do diário, de só olhar".
+- bordo.js: `ehFatCargo()` (P.ehFatCargo) = administradora ou cargo `faturamento`. Coluna Separ. da TV = sepCelula && pode() && ehFatCargo(). separacao.js: ehFat (aviso no canto e janela da separação) também exige o cargo Faturamento. Outro login que grava no diário (cargo personalizado com bordo) não vê nem a coluna nem o aviso.
+- TV do diário sem a coluna Entrada (hora do "Entrou"/"chamado HH:MM"); 14 colunas (15 com Separ.), larguras redistribuídas. O diário do escritório e a TV dos motoristas continuam com a entrada.
+- Login só de olhar: o cargo pronto "TV do diário de bordo" (`tvbordo`, soVer) já existe: entra direto na TV em tela inteira, sem gravar.
+- Testes: teste-tvsepcargo (3, novo); teste-tvcliente sem a Entrada.

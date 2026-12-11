@@ -158,7 +158,7 @@
       return `<div class="psep-m ${cls}"><span>${esc(quem)} · ${esc(hm(m.em))}</span>${esc(m.txt)}</div>`; }).join(''); }
 
   /* ---------- faturamento: aviso no canto e janela da carga (o diário não muda) ---------- */
-  const ehFat=()=>{ try{ return P.viewOk('bordo')&&BS().pode(); }catch(e){ return false; } };
+  const ehFat=()=>{ try{ return P.viewOk('bordo')&&BS().pode()&&(!P.ehFatCargo||P.ehFatCargo()); }catch(e){ return false; } }; /* 11/12: só o cargo Faturamento (e a administradora) */
   function avisoFat(){ let el=document.getElementById('sp-aviso'); if(!ehFat()||S.view==='bdsep'){ if(el) el.remove(); return; }
     const L=lista(), xs=L.fila.concat(L.prontas).filter(o=>naoLidas(o.d,'fat')).slice(0,4);
     if(!xs.length){ if(el) el.remove(); return; }

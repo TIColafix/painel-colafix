@@ -9,13 +9,12 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]').catch(()=>{}); await H.dorme(800);
  const cab=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvtab thead th')].map(t=>t.innerText.trim()));
- ok('Coluna Entrada depois da Chegada', cab.indexOf('Entrada')===cab.indexOf('Chegada')+1, cab.join('|'));
- const lin=n=>p.evaluate(n=>{ const r=[...document.querySelectorAll('.bd-tvtab tbody tr')].find(t=>t.innerText.includes(n)); if(!r) return null; const th=[...document.querySelectorAll('.bd-tvtab thead th')].map(t=>t.innerText.trim()); const c=[...r.children]; return {cli:c[th.indexOf('Cliente')].innerText.replace(/\s+/g,' '), ent:c[th.indexOf('Entrada')].innerText.replace(/\s+/g,' '), h:r.offsetHeight}; },n);
+ ok('Sem as colunas Entrada e Mix (11/12)', !cab.includes('Entrada')&&!cab.includes('Mix')&&cab.includes('Chegada'), cab.join('|'));
+ const lin=n=>p.evaluate(n=>{ const r=[...document.querySelectorAll('.bd-tvtab tbody tr')].find(t=>t.innerText.includes(n)); if(!r) return null; const th=[...document.querySelectorAll('.bd-tvtab thead th')].map(t=>t.innerText.trim()); const c=[...r.children]; return {cli:c[th.indexOf('Cliente')].innerText.replace(/\s+/g,' '), h:r.offsetHeight}; },n);
  const l1=await lin('MOTORISTA UM'), l2=await lin('MOTORISTA DOIS');
  const hm=new Date(ag-60*60000); const H1=String(hm.getHours()).padStart(2,'0')+':'+String(hm.getMinutes()).padStart(2,'0');
  ok('Só o primeiro cliente e "+3"', /^LOJA ALFA/.test(l1.cli)&&/\+3/.test(l1.cli)&&!/CASA BETA/.test(l1.cli), JSON.stringify(l1));
- ok('Entrada mostra a hora do "Entrou"', l1.ent===H1, l1.ent+' esperado '+H1);
- ok('Chamado e ainda não entrou: "chamado HH:MM"', /chamado \d\d:\d\d/.test(l2.ent)&&!/\+/.test(l2.cli), JSON.stringify(l2));
+  ok('Um cliente só: sem "+N"', !/\+/.test(l2.cli), JSON.stringify(l2));
  ok('Linha com 4 clientes não fica alta', l1.h<l2.h*1.6, l1.h+' × '+l2.h);
  await p.click('.bd-clm'); await H.dorme(600);
  const pop=await p.evaluate(()=>{ const x=document.querySelector('.bd-tvcl'); return x?[...x.querySelectorAll('li')].map(l=>l.innerText):null; });

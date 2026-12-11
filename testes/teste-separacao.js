@@ -10,7 +10,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  D['bordo/e1']={dia:HJ,ord:1,placa:'IRF3898',mot:'RENATO',cli:'O PROPRIO',peds:['700001'],agIds:['a1'],cheg:T0,et:{mix:TF,fat:TF},veic:'truck',tipo:'carrega'};
  D['bordo/e2']={dia:HJ,ord:2,placa:'AAA1111',mot:'PALETEIRO',cli:'SO PALETE',peds:['700002'],agIds:['a2'],cheg:T0,et:{mix:TF,fat:TF},veic:'truck',tipo:'carrega'};
  D['bordo/e3']={dia:HJ,ord:3,placa:'BBB2222',mot:'ESPERANDO',cli:'AINDA NAO',peds:['700003'],agIds:['a3'],cheg:T0,et:{},veic:'truck',tipo:'carrega'};
- const B=await H.abrir({viewport:{width:1600,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ const B=await H.abrir({viewport:{width:1600,height:950}}); const p=B.page; await H.semMaiusc(p); const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2500);
  const srv=id=>p.evaluate(id=>JSON.parse(localStorage.getItem('__srv')).docs['bordosep/'+id]||null,id);
  const tx=()=>p.evaluate(()=>document.querySelector('#view').innerText);

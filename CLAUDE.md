@@ -1196,3 +1196,11 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Larguras das colunas refeitas (Nº, Placa, Tipo e horas com alerta cabem na letra grande); placa, tipo e veículo um pouco menores dentro da célula; cliente em até 2 linhas.
 - Filtros Todas/Colafix/Fixcol e ⏳ Pendentes saíram da barra do Pesquisar e foram para o rodapé no lugar da legenda (tvFiltros); valem sem abrir a pesquisa, contam "n de t" em #bd-tvfn e ficam guardados no aparelho (localStorage bdTvFil). Fechar a pesquisa não limpa mais os filtros.
 - Testes: harness.semMaiusc(page) tira a maiúscula do corpo da TV para os testes que comparam texto; teste-tvagmuitas (agora: letra grande e rola), teste-tvpend e teste-tvemp (filtros no rodapé, guardados) atualizados. teste-tvmelhor "Nível dos silos" já falhava antes (1082 × 1080).
+
+## v422 · 11/12/2026 · TV do diário: nada cortado com a letra grande
+- "está muito cortado as informações" (foto: carga, agenda, representante "GUILH/ERME", motivo e separação cortados).
+- tvEncolhe(tb) (depois do semCorte, no tvCabe): célula da tabela cujo conteúdo não cabe (largura da célula ou de um filho com overflow, ou .cl2 passando das 2 linhas) diminui só ela, por proporção, até 55%. O resto continua na letra grande.
+- `.cl2` na TV não quebra palavra no meio (overflow-wrap normal): palavra comprida faz a célula diminuir.
+- Larguras de novo: Separ. 5% (antes 3,5), Repres. 5,5, Carga 7, horas 5,5; Motorista e Cliente um pouco menores. "Transportadora" abreviada para "Transp." (ABR).
+- "pode tirar a coluna Mix": a TV do diário não tem mais a coluna Mix (ETV = ETAPAS sem mix; 15 colunas, 16 com Separ.). Caminhão esperando o Mix mostra a espera na coluna Faturado e o toque ali marca o Mix (data-v "id|mix"). O diário do escritório e o relatório continuam com o Mix.
+- Testes: teste-separacao usa semMaiusc (a coluna Separ. está dentro da tabela em maiúsculas); teste-tvmotivo aceita motorista igual à placa (a placa pode diminuir para caber).

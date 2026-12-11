@@ -20,7 +20,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Grava o motivo com quem marcou', sv&&sv.motivo===mot&&sv.por, JSON.stringify(sv));
  ok('A célula mostra o motivo e a janela fecha', (await cel('ATRASADO'))===mot&&!(await p.$('.bd-ov')), await cel('ATRASADO'));
  const fs=await p.evaluate(()=>{ const r=document.querySelector('.bd-tvb .bd-tvtab tbody tr'); const g=c=>parseFloat(getComputedStyle(r.querySelector(c)).fontSize); return {mo:g('td.mo'),pl:g('td.pl'),vc:g('td.vc'),tx:g('td.bd-cl1')}; });
- ok('Motorista e veículo menores que a placa', fs.mo<fs.pl&&fs.vc<fs.tx, JSON.stringify(fs));
+ ok('Motorista não maior que a placa e veículo menor (11/12: a célula que não cabe diminui sozinha)', fs.mo<=fs.pl&&fs.vc<fs.tx, JSON.stringify(fs));
  await B.browser.close();
  const s2=JSON.parse(JSON.stringify(d)); const B2=await H.abrir({viewport:{width:1920,height:1000}}); const p2=B2.page; p2.on('pageerror',e=>er.push('tv: '+e.message));
  await H.preparar(p2,s2); await p2.goto(H.BASE); await H.entrar(p2,'tvexp','tv1234'); await H.dorme(2500);

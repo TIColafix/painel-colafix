@@ -170,7 +170,10 @@ function cpsCard(l,d){ const h=hojeStr(), os=(S.ordens||[]).filter(o=>o.linha===
     return `<div class="cps-o"><div class="cps-p"><b>${esc(String(o.produto||'').replace(/^[A-Z]{1,4}\d{3,6}\s*[-—]\s*/,''))}</b><span class="num">${arN(Math.max(0,t-f))} ${esc(un)}${f>0?` <small>de ${arN(t)}</small>`:''}</span></div><span class="cps-st ${st[0]}">${esc(st[1])}</span>${f>0&&t?`<span class="cps-bar"><i style="width:${Math.min(100,f/t*100).toFixed(0)}%"></i></span>`:''}</div>`; };
   return `<section class="card cps-l${os.length?'':' vz'}"><h2>${esc(l)}</h2>${os.length?os.map(linha).join(''):'<p class="cps-vz">Nada programado.</p>'}</section>`; }
 /* um dia inteiro: faixa com o nome do dia e, embaixo, um quadro por linha */
-function cpsDia(d){ const L=linhasOrd(), tem=l=>(S.ordens||[]).some(o=>o.linha===l&&o.status==='aberta'&&ateIni(o)===d), com=L.filter(tem), sem=L.filter(l=>!tem(l));
+/* 14/12 16h11 ("na parte do que vai ser produzido, o do Fernando tem que mostrar só a Fixcol"): no cargo `consulta` a produção mostra só
+   a linha Fixcol (se não existir linha com esse nome, mostra todas). A areia continua com as linhas dela. */
+function cpsLinhas(){ const L=linhasOrd(); const f=L.filter(l=>/fixcol/i.test(l)); return f.length?f:L; }
+function cpsDia(d){ const L=cpsLinhas(), tem=l=>(S.ordens||[]).some(o=>o.linha===l&&o.status==='aberta'&&ateIni(o)===d), com=L.filter(tem), sem=L.filter(l=>!tem(l));
   /* organizado: linha sem nada não ganha quadro vazio; vira uma linha só embaixo ("Sem produção: Fixcol"); dia todo vazio vira uma faixa fina */
   const cab=`<h2 class="cps-dh${com.length?'':' vz'}"><b>${esc(cpsTitDia(d))}</b> <span>${esc(arDiaNome(d).sem)}, ${esc(dm(d))}</span>${com.length?'':'<em>Nada programado</em>'}</h2>`;
   return `<div class="cps-d" id="cps-${d}">${cab}${com.length?`<div class="cps-ls">${com.map(l=>cpsCard(l,d)).join('')}</div>${sem.length?`<p class="cps-sem">Sem produção: <b>${esc(sem.join(', '))}</b></p>`:''}`:''}</div>`; }
@@ -178,7 +181,7 @@ function cpsDia(d){ const L=linhasOrd(), tem=l=>(S.ordens||[]).some(o=>o.linha==
    mostra todos os dias em sequência (Hoje, Amanhã e os próximos dias úteis), cada um com sua faixa; os botões de cima só rolam até o dia.
    No Meu painel dele, logo abaixo da areia, já vêm Hoje e Amanhã da produção, sem tocar em nada. */
 function vCalSimples(){ arAssina(); const DS=cpsDias(), carregou=!!(S._ordA||(S.ordens||[]).length);
-  return `<div class="head"><div><div class="eyebrow">PRODUÇÃO</div><h1>Programação das linhas</h1><div class="sub">O que cada linha vai produzir, dia por dia. Só consulta.</div></div></div>
+  return `<div class="head"><div><div class="eyebrow">PRODUÇÃO</div><h1>${esc(cpsLinhas().length===1?'Programação da '+cpsLinhas()[0]:'Programação das linhas')}</h1><div class="sub">O que cada linha vai produzir, dia por dia. Só consulta.</div></div></div>
     <nav class="cps-chips" aria-label="Ir para o dia">${DS.map(x=>`<button class="chip" data-act="cps-ir" data-v="${x}">${esc(cpsTitDia(x))} <small>${dm(x)}</small></button>`).join('')}</nav>
     ${carregou?DS.map(cpsDia).join(''):'<div class="banner">A programação ainda está carregando…</div>'}
     <p class="cps-full"><button class="lnk" data-act="cps-completo">Ver o calendário completo ›</button></p>`; }
@@ -196,7 +199,7 @@ function cpsSilos(){ const todos=S.cfg.silos||[]; if(!todos.length) return ''; c
     ${nv.length?`<div class="cpsk-av">⚠ ${esc(nv.join(', '))}: sem atualizar há mais de 24 horas. O número pode não ser o real.</div>`:''}
     ${gs.map(grp).join('')}</button>`; }
 function cpsHome(){ if(!(S._ordA||(S.ordens||[]).length)) return ''; const h=hojeStr(), DS=cpsDias();
-  return `<div class="cps-home"><div class="cps-ht"><b>O que as linhas vão produzir</b><button class="lnk" data-go="calendario">Ver os próximos dias ›</button></div>${[h,DS[1]].filter(Boolean).map(cpsDia).join('')}</div>`; }
+  return `<div class="cps-home"><div class="cps-ht"><b>${esc(cpsLinhas().length===1?'O que a '+cpsLinhas()[0]+' vai produzir':'O que as linhas vão produzir')}</b><button class="lnk" data-go="calendario">Ver os próximos dias ›</button></div>${[h,DS[1]].filter(Boolean).map(cpsDia).join('')}</div>`; }
 { const ant=S.extViews&&S.extViews.calendario; S.extViews=S.extViews||{};
   S.extViews.calendario=function(){ if(cpsSimples()&&!S.cps.completo) return vCalSimples(); return ant?ant.apply(this,arguments):vCalendario(); }; }
 document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="cps-"]'); if(!b) return; ev.preventDefault(); const a=b.dataset.act;

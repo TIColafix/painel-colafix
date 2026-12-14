@@ -1361,3 +1361,6 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v448 (14/12/2026) — Fernando: silos completos no Meu painel
 - cpsSilos: capacidade ("de X t"), total do grupo (ou "sem medição"), hora da última medição (medido/calculado hoje hh:mm) e aviso vermelho quando algum silo está há mais de 24 h sem atualizar (faixa no topo + tanque com borda vermelha). teste-areiaconsulta (23).
+
+## v449 (14/12/2026) — Fernando: produção só da Fixcol
+- cpsLinhas(): no cargo `consulta`, "O que vai produzir" (Meu painel) e a Programação mostram só a linha cujo nome tem "Fixcol" (sem ela, todas). Títulos viram "O que a Fixcol vai produzir" / "Programação da Fixcol". A areia não muda. teste-areiaconsulta (23).

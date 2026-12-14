@@ -55,6 +55,26 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
    await q.click('[data-act="cps-completo"]'); await H.dorme(1200);
    ok('"Ver o calendário completo" abre o calendário de sempre', await q.evaluate(()=>!document.querySelector('.cps-ls')&&/Calendário/.test((document.querySelector('#view h1')||{}).innerText||'')));
    ok('Sem erros (celular)', !e4.length, e4.join('|')); await B4.browser.close(); }
+ { const B5=await H.abrir({viewport:{width:390,height:844},isMobile:true,hasTouch:true}); const q=B5.page; const e5=[]; q.on('pageerror',e=>e5.push(e.message)); await H.preparar(q,d); await q.goto(H.BASE); await H.entrar(q,'fernando','fer123'); await H.dorme(3500);
+   const tp=await q.evaluate(()=>({esc:['tp-busca','tp-ajuste','tp-sino'].map(i=>{ const e=document.getElementById(i); return !e||!e.offsetParent; }),tema:!!(document.getElementById('tp-tema')||{}).offsetParent,nav:[...document.querySelectorAll('#cps-nav button')].map(b=>b.innerText.trim()),vis:getComputedStyle(document.getElementById('cps-nav')).display==='grid'}));
+   ok('Topo sem lupa, lápis e sino (tema fica)', tp.esc.every(Boolean)&&tp.tema, JSON.stringify(tp));
+   ok('Barra de baixo fixa: Início, Areia, Silos, Produção', tp.vis&&tp.nav.join(',')==='Início,Areia,Silos,Produção', JSON.stringify(tp.nav));
+   await q.click('#cps-nav [data-go="silosver"]'); await H.dorme(900);
+   const s1=await q.evaluate(()=>({v:/Nível dos silos/.test(document.querySelector('#view h1').innerText),nav:getComputedStyle(document.getElementById('cps-nav')).display==='grid',cur:(document.querySelector('#cps-nav [aria-current]')||{}).innerText}));
+   ok('Nos Silos a barra continua, marcando Silos', s1.v&&s1.nav&&/Silos/.test(s1.cur||''), JSON.stringify(s1));
+   await q.goBack(); await H.dorme(900);
+   ok('Botão voltar do celular volta para o Meu painel (não sai do painel)', await q.evaluate(()=>!!document.querySelector('.arh')&&location.host==='painel.test'));
+   await q.click('#cps-nav [data-go="calendario"]'); await H.dorme(800); await q.click('[data-act="cps-completo"]'); await H.dorme(900);
+   await q.goBack(); await H.dorme(900);
+   ok('Do calendário completo, voltar leva para a Programação simples', await q.evaluate(()=>!!document.querySelector('.cps-d')));
+   await q.goBack(); await H.dorme(900);
+   ok('Voltar de novo: Meu painel', await q.evaluate(()=>!!document.querySelector('.arh')));
+   await q.click('.arh'); await H.dorme(900); await q.click('#cps-nav [data-go="painel"]'); await H.dorme(900);
+   ok('Botão Início leva de volta', await q.evaluate(()=>!!document.querySelector('.arh')));
+   await q.screenshot({path:'/home/claude/shots/fer-nav.png'});
+   ok('Sem erros (navegação)', !e5.length, e5.join('|')); await B5.browser.close(); }
+ { const B6=await H.abrir({viewport:{width:390,height:844},isMobile:true}); const q=B6.page; await H.preparar(q,d); await q.goto(H.BASE); await H.entrar(q,'iasmyn','senha123'); await H.dorme(3000);
+   ok('Administradora: topo e barra de baixo como sempre', await q.evaluate(()=>!document.getElementById('cps-nav')&&!document.body.classList.contains('cps-on')&&!!(document.getElementById('tp-busca')||{}).offsetParent)); await B6.browser.close(); }
  { const B3=await H.abrir({viewport:{width:390,height:844},isMobile:true}); const q=B3.page; await q.addInitScript(()=>{ window.__evaTeste=true; }); await H.preparar(q,d); await q.goto(H.BASE); await H.entrar(q,'fernando','fer123'); await H.dorme(3500);
    ok('Sem a EVA no login dele', await q.evaluate(()=>!document.querySelector('[class*="eva-"],#eva,#eva-bt')||![...document.querySelectorAll('[class*="eva-"],#eva,#eva-bt')].some(e=>e.offsetParent))); await B3.browser.close(); }
  ok('Sem erros', !er.length, er.join('|'));

@@ -1364,3 +1364,6 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v449 (14/12/2026) — Fernando: produção só da Fixcol
 - cpsLinhas(): no cargo `consulta`, "O que vai produzir" (Meu painel) e a Programação mostram só a linha cujo nome tem "Fixcol" (sem ela, todas). Títulos viram "O que a Fixcol vai produzir" / "Programação da Fixcol". A areia não muda. teste-areiaconsulta (23).
+
+## v450 (14/12/2026) — Fernando: voltar e topo limpo
+- js/99c (cargo `consulta`): barra fixa #cps-nav no celular (≤900px) com Início, Areia, Silos, Produção (substitui a bottomnav, que no Calendário/Silos não tinha volta); history.pushState a cada troca de tela + popstate → o "voltar" do celular volta de tela (inclui o calendário completo → Programação simples); body.cps-on esconde #tp-busca, #tp-ajuste e #tp-sino. Observação: #cps-nav é position:fixed, então offsetParent é null; nos testes, verificar com getComputedStyle. teste-areiaconsulta (32).

@@ -219,4 +219,34 @@ document.head.insertAdjacentHTML('beforeend',`<style id="cps-css">
 .cps-vz{color:var(--muted);font-size:17px;margin:6px 0}.cps-full{text-align:center;margin:18px 0 6px}.cps-full .lnk{font-size:16px}
 @media (max-width:600px){ .cps-ls{grid-template-columns:1fr} .cps-o{grid-template-columns:1fr} .cps-st{justify-self:start} #view .cps-dh{font-size:20px;flex-wrap:wrap} .cps-ht{flex-direction:column;gap:2px} }
 </style>`);
+/* 14/12 16h16 ("ele não consegue voltar depois de apertar em algo; e os menus lá de cima não têm necessidade: a lupa, o lápis e o sino"):
+   no cargo `consulta` (Fernando):
+   - barra fixa embaixo, sempre visível, com 4 botões grandes: Início (Meu painel), Areia, Silos, Produção. Some a barra de baixo comum
+     (que no Calendário/Silos não tinha como voltar);
+   - o botão "voltar" do celular volta para a tela anterior em vez de sair do painel (history.pushState a cada troca de tela);
+   - no topo somem a lupa (tp-busca), o lápis (tp-ajuste) e o sino (tp-sino). Fica o tema e a foto. */
+const CPS_NAV=[['painel','grid','Início'],['areiaamanha','silo','Areia'],['silosver','silo','Silos'],['calendario','calendario','Produção']];
+function cpsNav(){ const on=cpsSimples(); document.body.classList.toggle('cps-on',on); let n=document.getElementById('cps-nav');
+  if(!on){ if(n) n.remove(); return; }
+  const its=CPS_NAV.filter(x=>{ try{ return x[0]==='painel'||viewOk(x[0]); }catch(e){ return false; } }); if(its.length<2){ if(n) n.remove(); document.body.classList.remove('cps-on'); return; }
+  if(!n){ n=document.createElement('nav'); n.id='cps-nav'; n.setAttribute('aria-label','Telas'); document.body.appendChild(n); }
+  const h=its.map(x=>`<button type="button" data-go="${x[0]}"${S.view===x[0]?' aria-current="page"':''}>${ic(x[1],26,2)}<span>${x[2]}</span></button>`).join('');
+  if(n.innerHTML!==h) n.innerHTML=h; n.style.gridTemplateColumns=`repeat(${its.length},1fr)`; }
+{ const _r=render; render=function(){ const x=_r.apply(this,arguments); try{ cpsNav(); }catch(e){ console.warn('[cps] nav',e); } return x; }; }
+let cpsVolta=false;
+{ const _go2=go; go=function(v){ const ant=S.view, r=_go2.apply(this,arguments);
+    try{ if(cpsSimples()&&!cpsVolta&&S.view!==ant){ if(!history.state||!history.state.cps) history.replaceState({cps:1,v:ant},''); history.pushState({cps:1,v:S.view},''); } }catch(e){}
+    return r; }; }
+window.addEventListener('popstate',ev=>{ try{ if(!cpsSimples()) return; const st=ev.state; const v=st&&st.cps?st.v:'painel';
+  S.cps.completo=!!(st&&st.completo); cpsVolta=true; try{ if(v!==S.view) go(v); else render(); } finally{ cpsVolta=false; } }catch(e){ cpsVolta=false; } });
+document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="cps-completo"]'); if(!b||!cpsSimples()) return; try{ history.pushState({cps:1,v:'calendario',completo:true},''); }catch(e){} },true);
+document.head.insertAdjacentHTML('beforeend',`<style id="cps-nav-css">
+body.cps-on #tp-busca,body.cps-on #tp-ajuste,body.cps-on #tp-sino{display:none!important}
+#cps-nav{display:none}
+@media (max-width:900px){ body.cps-on .bottomnav{display:none!important}
+  body.cps-on #cps-nav{display:grid;position:fixed;left:0;right:0;bottom:0;z-index:60;background:var(--surface,#fff);border-top:1px solid var(--line);box-shadow:0 -4px 14px rgba(0,0,0,.08);padding:6px 6px calc(6px + env(safe-area-inset-bottom));gap:6px}
+  #cps-nav button{display:flex;flex-direction:column;align-items:center;justify-content:center;gap:3px;height:66px;border:0;border-radius:14px;background:transparent;color:var(--ink-2,#3a4a55);font:inherit;font-size:15px;font-weight:700;cursor:pointer}
+  #cps-nav button[aria-current="page"]{background:var(--teal-strong,#163c52);color:#fff}
+  body.cps-on .content{padding-bottom:110px!important} }
+</style>`);
 try{ window.Painel=window.Painel||{}; window.Painel.areia={render:()=>vAreia(),linhaDia:(l,d)=>arLinhaDia(l,d),padrao:()=>arPadrao()}; }catch(e){}

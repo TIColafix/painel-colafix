@@ -1264,3 +1264,9 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Início do Celular dos silos ganhou o atalho "Areia amanhã: X t" com "Sobram/Falta X t" (arResumo, entre "Chegou areia ou cimento" e o premix).
 - O celular da Frota (v429) continua para quem usa a Frota.
 - testes: teste-areiaamanha agora com o Fernando no cargo "Celular dos silos" (12); teste-frotacel sem a aba de areia (12); teste-silocel 9/9, teste-silos ok.
+
+## v431 (14/12/2026) — Coluna "Frete" (CIF/FOB) do lado do Motorista
+- Pedido: "tem como puxar o tipo de frete da carga e colocar uma coluna pequena do lado do motorista?" + "pequeno".
+- modulos/bordo.js: freteDe(e,cg) lê `B.ger.cargas[nº].frete` (o "Tipo de frete" que o robô já lia no Gerenciar cargas; ou de `outras`) das cargas de cargaDaEnt(e); normaliza FOB/CIF (freteN). Selo pequeno `.bd-fre` (CIF azul, FOB laranja; title explica quem paga). Vazio quando não há carga do Focco, carga fora do Focco, descarga ou o campo vem vazio.
+- TV do diário: coluna "Frete" (3%) depois do Motorista; colgroups refeitos (com Separ.: 3.5,10.5,3,10.5,7,5,7.5,5,7,6.5,6,6,5.5,4,7.5,5.5 · sem: 3.5,11.5,3,12,7,5.5,7.5,5,7,6.5,6,6,5.5,4,10). TV no celular: selo na linha de baixo do cartão. Diário de bordo (tela): coluna "Frete" depois de "Motorista · cliente" (colspan 16).
+- testes/teste-tvfrete.js (8). Todos os teste-tv* iguais ao de antes (tvmelhor 1 falha antiga); teste-bordo 53/56 (as 3 de antes).

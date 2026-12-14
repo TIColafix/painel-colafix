@@ -1,0 +1,27 @@
+/* 14/12/2026 · Coluna "Frete" (CIF/FOB do Focco) do lado do Motorista, na TV do diário e no Diário de bordo. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T=m=>new Date(Date.now()-m*60000).toISOString();
+ const cg=(n,cli,fr)=>({dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',frete:fr,peds:[{n,cli,it:[{c:'AC0003',d:'ARG',um:'SC',q:10,at:0}]}]});
+ D['cargasfocco/gerenciar']={lido:T(5),em:T(5),cargas:{'1312260001':cg('500001','CLI A','CIF - Por conta do emitente'),'1312260002':cg('500002','CLI B','FOB - Por conta do destinatário'),'1312260003':cg('500003','CLI C','')}};
+ ['1','2','3'].forEach(i=>{ D['agendamentos/g'+i]={pedido:'50000'+i,carga:'131226000'+i,empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI '+'ABC'[i-1],status:'agendado',aberto:true,data:HJ,hist:[],itens:[]};
+   D['bordo/b'+i]={dia:HJ,ord:+i,placa:'AAA1A1'+i,mot:'MOTORISTA '+i,cli:'CLI '+'ABC'[i-1],peds:['50000'+i],agIds:['g'+i],cheg:T(90-i*10),et:{},tipo:'carrega'}; });
+ D['bordo/b4']={dia:HJ,ord:4,placa:'DDD4D44',mot:'MOTORISTA 4',cli:'CLI D',peds:[],cheg:T(20),et:{},tipo:'carrega'};
+ const B=await H.abrir({viewport:{width:1920,height:1080}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE+'?tv=bordo'); await H.entrar(p,'iasmyn','senha123'); await H.dorme(4000);
+ const tv=await p.evaluate(()=>{ const th=[...document.querySelectorAll('.bd-tvtab thead th')].map(x=>x.innerText.trim().toUpperCase()); const rs=[...document.querySelectorAll('.bd-tvtab tbody tr')].map(r=>{ const i=th.indexOf('FRETE'); return r.querySelector('td.mo').innerText.trim()+'='+r.children[i].innerText.trim(); });
+   const w=[...document.querySelectorAll('.bd-tvtab colgroup col')].reduce((a,c)=>a+parseFloat(c.style.width),0); return {th:th.slice(0,4),rs,w,n:th.length,nc:document.querySelectorAll('.bd-tvtab colgroup col').length}; });
+ ok('TV: coluna Frete logo depois do Motorista', tv.th[1]==='MOTORISTA'&&tv.th[2]==='FRETE', tv.th.join('|'));
+ ok('TV: CIF, FOB e vazio (sem o campo / sem carga)', tv.rs.join()==='MOTORISTA 1=CIF,MOTORISTA 2=FOB,MOTORISTA 3=,MOTORISTA 4=', tv.rs.join());
+ ok('TV: larguras somam 100% e batem com as colunas', Math.abs(tv.w-100)<0.01&&tv.nc===tv.n, JSON.stringify(tv));
+ const cortado=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvtab td.fre .bd-fre')].some(s=>s.scrollWidth>s.parentElement.clientWidth+1));
+ ok('TV: o selo cabe na coluna', !cortado);
+ ok('TV: o selo explica (title) CIF = a Colafix paga', await p.evaluate(()=>/Colafix paga/.test((document.querySelector('.bd-fre.cif')||{}).title||'')));
+ await p.screenshot({path:'/home/claude/shots/tv-frete.png',clip:{x:0,y:0,width:1920,height:420}});
+ await p.goto(H.BASE); await H.dorme(2500); await p.evaluate(()=>__T.go('bordo')); await H.dorme(1500);
+ const db=await p.evaluate(()=>{ const th=[...document.querySelectorAll('.bd-tab thead th')].map(x=>x.innerText.trim()); const i=th.indexOf('Frete'); return {th:th.slice(0,4),v:[...document.querySelectorAll('.bd-tab tbody tr')].map(r=>(r.children[i]||{}).innerText||'')}; });
+ ok('Diário de bordo: coluna Frete depois de Motorista · cliente', db.th[1]==='Motorista · cliente'&&db.th[2]==='Frete'&&db.v.filter(Boolean).sort().join()==='CIF,FOB', JSON.stringify(db));
+ await p.setViewportSize({width:390,height:844}); await p.goto(H.BASE+'?tv=bordo'); await H.dorme(3000);
+ ok('TV no celular: o selo aparece no cartão', await p.evaluate(()=>[...document.querySelectorAll('.bd-mc .bd-fre')].map(x=>x.innerText).sort().join()==='CIF,FOB'));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

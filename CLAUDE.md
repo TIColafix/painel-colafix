@@ -1326,3 +1326,13 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - modulos/bordo.js: no Controle PCP o rodapé recebe .pcp e só o botão do tema aparece (CSS em 99d).
 - modulos/visual-fat.js: TV escura — tabelas dentro de .bd-tvitb (janela da carga, totais…) com cabeçalho escuro, linhas sem fundo claro e o código em azul-claro (antes cabeçalho e linhas pares claros com letra clara).
 - teste-tvpcp 18 (dias, ranchos, silos, rodapé).
+
+## v441 (14/12/2026) — Controle PCP: rancho de amanhã
+- Pedido (foto do quadro só com hoje): "não está aparecendo o rancho de amanhã".
+- js/99d-tv-pcp.js tpcAlmox(l,X): segue o filtro de dias — Hoje = hoje + próximo dia útil; um dia = esse dia; "Até" = os 3; cada dia com título e "N de M entregues" (corLista(l,dia) + tvnRanSit).
+- teste-tvpcp 18 (ordem 6003 no próximo dia útil aparece com o título do dia).
+
+## v442 (14/12/2026) — Controle PCP: data da entrega do rancho
+- Pedido: "e a data da entrega também é importante".
+- js/99d-tv-pcp.js tpcAlmox: entregue → "Entregue · em dd/mm hh:mm" (rdb.ent); não entregue → situação + "entregar até dd/mm <dbHoraEnt>" (dia da ordem; atrasada de antes = hoje).
+- teste-tvpcp 18 (6003 do próximo dia já entregue hoje mostra o dia e a hora).

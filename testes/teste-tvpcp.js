@@ -13,6 +13,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  D['agendamentos/a2']={pedido:'2',carga:'0712202602',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI B',status:'agendado',aberto:true,data:ut[1],itens:[it('AC0005',200),it('AC0009',96)],hist:[]};
  D['ordens/6001']={num:'6001',produto:'AC0003 - '+IT.AC0003.d,linha:'Linha 1',data:HJ,turno:'Dia todo',total:1000,status:'aberta',criadaEm:t};
  D['ordens/6002']={num:'6002',produto:'AC0005 - '+IT.AC0005.d,linha:'Linha 2',data:ut[1],turno:'Dia todo',total:300,status:'aberta',criadaEm:t};
+ D['ordens/6003']={num:'6003',produto:'AC0003 - '+IT.AC0003.d,linha:'Linha 1',data:ut[1],turno:'Dia todo',total:500,status:'aberta',criadaEm:t,rancho:'R1',rdb:{ent:{em:new Date(Date.now()-1800e3).toISOString()}}};
  D['entregas/e1']={ordem:'6001',num:'6001',linha:'Linha 1',em:new Date(Date.now()-3600e3).toISOString(),por:'uDONA',qtd:400};
  d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'Fátima'}; D['perfis/uFAT']={nome:'Fátima',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
  const B=await H.abrir({viewport:{width:1920,height:1080}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
@@ -33,7 +34,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Linha 2 hoje: AC0005 −200 já hoje (saldo 100, sai 300), a OP 6002 cobre', l2.fl.length===1&&/AC0005.*−200.*já hoje.*OP 6002.*cobre/.test(l2.fl[0])&&!/cobre \d/.test(l2.fl[0]), l2.fl.join(' | '));
  await p.click('.tpc-lsel [data-v="Linha 1"]'); await H.dorme(500);
  const alx=await p.evaluate(()=>{ const a=document.querySelector('.tpc-g .tpc-alx'); return a?a.innerText.replace(/\s+/g,' '):''; });
- ok('Linha 1: ranchos do almoxarifado (OP 6001 e a situação do rancho)', /Almoxarifado · ranchos/i.test(alx)&&/6001/.test(alx)&&/sem rancho|anexado|enviado|separado|entregue|atrasado/i.test(alx), alx);
+ ok('Linha 1: ranchos de hoje (OP 6001) e do próximo dia (OP 6003 já entregue, com dia e hora)', /Almoxarifado · ranchos/i.test(alx)&&/Hoje.*6001.*entregar até \d\d\/\d\d \d\d:\d\d.*(Amanhã|seg|ter|qua|qui|sex).*6003.*Entregue em \d\d\/\d\d \d\d:\d\d/i.test(alx)&&/sem rancho|anexado|enviado|separado|entregue|atrasado/i.test(alx), alx);
  await p.click('.tpc-lsel [data-v="Linha 2"]'); await H.dorme(500);
  ok('Silos desenhados embaixo das cargas (linha sem silo marcado: todos)', l2.sil===4, l2.sil);
  const rs=await p.evaluate(()=>document.querySelector('.tpc-res').innerText.replace(/\s+/g,' '));

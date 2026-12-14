@@ -1,0 +1,45 @@
+/* 14/12/2026 · TV do diário: 3ª aba "Controle PCP" (só a administradora) — por linha: agora/ordens de hoje, cargas hoje e amanhã, falta produzir com a ordem. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,400):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, now=new Date(), t=now.toISOString(), HJ=ymd(now);
+ const ut=[HJ]; let x=new Date(now); while(ut.length<3){ x=new Date(x.getTime()+864e5); if(![0,6].includes(x.getDay())) ut.push(ymd(x)); }
+ Object.keys(D).filter(k=>k.startsWith('ordens/')||k.startsWith('agendamentos/')).forEach(k=>delete D[k]);
+ const IT={AC0005:{d:'ARGAMASSA AC3 20 KG',a3:100,ln:['Linha 2']},AC0003:{d:'ARGAMASSA AC2 20 KG',a3:5000,ln:['Linha 1']},AC0009:{d:'ARGAMASSA PIC 20 KG',a3:0,ln:['Linha 1']}};
+ const l={}; for(const c in IT){ l[c]={sal:1,a30:0,d:IT[c].d,a3:IT[c].a3,seg:0}; D['itens/'+c]={codigo:c,descricao:IT[c].d,linhas:IT[c].ln,ativo:true}; }
+ D['pcpbase/itens']={l,atual:{SALDO:t},em:t}; D['pcpbase/meta']={em:t,hist:[]}; D['pcpbase/vendas']={mensal:{}};
+ D['config/agendamentos']={transps:[],pp:{AC0005:96,AC0003:96,AC0009:96}};
+ const it=(c,q)=>({cod:c,desc:IT[c].d,un:'SC',qtd:q,pend:q});
+ D['agendamentos/a1']={pedido:'1',carga:'0712202601',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI A',status:'agendado',aberto:true,data:HJ,itens:[it('AC0005',300),it('AC0003',192)],hist:[]};
+ D['agendamentos/a2']={pedido:'2',carga:'0712202602',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI B',status:'agendado',aberto:true,data:ut[1],itens:[it('AC0005',200),it('AC0009',96)],hist:[]};
+ D['ordens/6001']={num:'6001',produto:'AC0003 - '+IT.AC0003.d,linha:'Linha 1',data:HJ,turno:'Dia todo',total:1000,status:'aberta',criadaEm:t};
+ D['ordens/6002']={num:'6002',produto:'AC0005 - '+IT.AC0005.d,linha:'Linha 2',data:ut[1],turno:'Dia todo',total:300,status:'aberta',criadaEm:t};
+ D['entregas/e1']={ordem:'6001',num:'6001',linha:'Linha 1',em:new Date(Date.now()-3600e3).toISOString(),por:'uDONA',qtd:400};
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'Fátima'}; D['perfis/uFAT']={nome:'Fátima',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1920,height:1080}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE+'?tv=bordo'); await H.entrar(p,'iasmyn','senha123'); await H.dorme(4000);
+ const abas=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvt button')].map(b=>b.innerText.trim()));
+ ok('TV da administradora: abas Diário de bordo · Agendados · Controle PCP', abas.join('|')==='Diário de bordo|Agendados|Controle PCP', abas.join('|'));
+ await p.click('.bd-tvt [data-v="pcp"]'); await H.dorme(1500);
+ const L=await p.evaluate(()=>[...document.querySelectorAll('.tpc-l')].map(c=>({l:c.querySelector('h3').innerText,st:(c.querySelector('.tpc-st')||{}).innerText||'',ops:[...c.querySelectorAll('.tpc-op')].map(o=>o.innerText.replace(/\s+/g,' ')),cg:[...c.querySelectorAll('.tpc-cg')].map(o=>o.innerText.replace(/\s+/g,' ')),fl:[...c.querySelectorAll('.tpc-fl')].map(o=>o.innerText.replace(/\s+/g,' '))})));
+ const l1=L.find(x=>x.l==='Linha 1')||{}, l2=L.find(x=>x.l==='Linha 2')||{};
+ ok('Um cartão por linha (Linha 1, Linha 2, Fixcol)', L.map(x=>x.l).join()==='Linha 1,Linha 2,Fixcol', L.map(x=>x.l).join());
+ ok('Linha 1: produzindo a OP 6001, 400/1.000 feito', /PRODUZINDO/i.test(l1.st)&&/6001.*400\/1\.000/.test((l1.ops||[]).join()), JSON.stringify(l1));
+ ok('Linha 1: cargas hoje 2 pal. (192 sc) e amanhã 1 pal. (96 sc)', /Hoje.*2 pal\..*192 sc/i.test(l1.cg[0])&&/Amanhã.*1 pal\..*96 sc/i.test(l1.cg[1]), (l1.cg||[]).join(' | '));
+ ok('Linha 1: falta produzir AC0009 −96 amanhã, sem ordem', (l1.fl||[]).length===1&&/AC0009.*−96.*amanhã.*sem ordem/.test(l1.fl[0]), (l1.fl||[]).join(' | '));
+ ok('Linha 2: AC0005 −400, já hoje, a OP 6002 cobre 300 de 400', (l2.fl||[]).length===1&&/AC0005.*−400.*já hoje.*OP 6002.*cobre 300 de 400/.test(l2.fl[0]), (l2.fl||[]).join(' | '));
+ const rs=await p.evaluate(()=>document.querySelector('.tpc-res').innerText.replace(/\s+/g,' '));
+ ok('Resumo: sem saldo hoje 1, sem ordem 1, feito hoje 400 sc', /Sem saldo para hoje 1/i.test(rs)&&/Sem ordem aberta 1/i.test(rs)&&/Feito hoje 400 sc/i.test(rs), rs);
+ await p.screenshot({path:'/home/claude/shots/tv-pcp.png'});
+ await p.click('.tpc-fl[data-c="AC0005"]'); await H.dorme(900);
+ ok('Tocar no material abre a janela das Cargas do dia', await p.evaluate(()=>!!document.querySelector('dialog.pc-jan[open]')&&/AC0005/.test(document.querySelector('dialog.pc-jan[open]').innerText)));
+ await p.keyboard.press('Escape'); await H.dorme(400);
+ await p.evaluate(()=>{ window.__aba=null; }); await H.dorme(3500);
+ ok('Controle PCP não troca de aba sozinho', await p.evaluate(()=>!!document.querySelector('.tpc')));
+ await p.setViewportSize({width:1280,height:800}); await H.dorme(800);
+ ok('Cabe numa tela de 1280 sem rolar para o lado', await p.evaluate(()=>document.documentElement.scrollWidth<=1282));
+ await B.browser.close();
+ const B2=await H.abrir({viewport:{width:1600,height:900}}); const q=B2.page; await H.preparar(q,d); await q.goto(H.BASE+'?tv=bordo'); await H.entrar(q,'fat','fat123'); await H.dorme(3500);
+ ok('Faturamento não tem a aba Controle PCP', await q.evaluate(()=>!document.querySelector('.bd-tvt [data-v="pcp"]')&&document.querySelectorAll('.bd-tvt button').length===2));
+ await B2.browser.close();
+ ok('Sem erros', !er.length, er.join('|'));
+ const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

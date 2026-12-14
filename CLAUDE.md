@@ -1270,3 +1270,16 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - modulos/bordo.js: freteDe(e,cg) lê `B.ger.cargas[nº].frete` (o "Tipo de frete" que o robô já lia no Gerenciar cargas; ou de `outras`) das cargas de cargaDaEnt(e); normaliza FOB/CIF (freteN). Selo pequeno `.bd-fre` (CIF azul, FOB laranja; title explica quem paga). Vazio quando não há carga do Focco, carga fora do Focco, descarga ou o campo vem vazio.
 - TV do diário: coluna "Frete" (3%) depois do Motorista; colgroups refeitos (com Separ.: 3.5,10.5,3,10.5,7,5,7.5,5,7,6.5,6,6,5.5,4,7.5,5.5 · sem: 3.5,11.5,3,12,7,5.5,7.5,5,7,6.5,6,6,5.5,4,10). TV no celular: selo na linha de baixo do cartão. Diário de bordo (tela): coluna "Frete" depois de "Motorista · cliente" (colspan 16).
 - testes/teste-tvfrete.js (8). Todos os teste-tv* iguais ao de antes (tvmelhor 1 falha antiga); teste-bordo 53/56 (as 3 de antes).
+
+## v432 (14/12/2026) — Cargas do dia: sem vermelho, filtro por linha e aba no Diário da administradora
+- Pedido (Pedidos de ajuste): "tirar o vermelho dos itens em falta, e incluir filtro por linha; possibilidade de criar uma aba a mais no diário do meu login com essa informação".
+- js/99b-cargas-dia.js: o "sem saldo" continua (quadro, filtro "Só sem saldo", "−400"), mas sem vermelho na lista (.cgd-neg só negrito, sem a faixa da linha), no quadro de faltas e na janela do material (.cgw-fx.neg / .cgw-t.neg / barra cinza). PDF também sem o vermelho.
+  Filtro "Linha" (S.cgd.lin; '_sem' = Sem linha): linha do material = cadastro de Itens (linhas) ou, sem isso, as linhas das ordens do código (cgdLinhas). A linha aparece embaixo do código; o PDF respeita o filtro (nome e subtítulo).
+  Aba no Diário de bordo: tela `bordocgd` (registrada em modulos/bordo.js, BD_SIDE "Cargas do dia"), render = Painel.cargasDiaTela (mesma tela + janela do item da Análise); viewOk('bordocgd') só para a administradora.
+- testes/teste-cgdlinha.js (11); teste-cgd 21/21 e teste-cgdjan 10/10 seguem.
+
+## v433 (14/12/2026) — TV do diário: aba "Controle PCP" (só a administradora)
+- Pedido: "vai ser uma aba só pra mim na TV do diário, assim como do Diário de bordo e Agendados, vai ser uma tela de controle PCP" — escolhas: cargas por linha, falta produzir, produção de hoje ("uma tela de controle com tudo o que preciso"); hoje e amanhã; tocar abre os detalhes; tirar a aba "Cargas do dia" do menu lateral do Diário (v432).
+- js/99d-tv-pcp.js (parte nova do núcleo; carregar.js e sw.js): window.Painel.tvPcp() → {k,h}. Faixa de resumo (carregar hoje/amanhã em paletes, sem saldo para hoje, sem ordem aberta, feito hoje) + um cartão por linha (linhasOrd; "Sem linha" se houver): situação agora (gxLinhaAgora), ordens de hoje (ateIni) com feito/total (toque = anl-ordem), cargas hoje e amanhã (cgdDados: sacos, paletes via agSomaItens, nº de cargas), falta produzir até amanhã (saldo da base − hoje − amanhã < 0) com a OP aberta que cobre / cobre parte / "sem ordem" (toque = cgdAbre). Linha do material = cgdLinhas (1ª de linhasOrd).
+- modulos/bordo.js: aba "Controle PCP" (B.tv.aba='pcp') só com P.dono(); não troca de aba sozinha; sem os filtros Todas/Colafix/Fixcol/Pendentes no rodapé. Saiu a tela bordocgd e o item do menu lateral (e Painel.cargasDiaTela).
+- testes/teste-tvpcp.js (12); teste-cgdlinha agora 7 (sem a parte da aba).

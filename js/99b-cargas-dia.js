@@ -10,7 +10,11 @@
      e o estoque do Focco (robô, só informação); dali dá para abrir a janela completa do item da Análise.
    Usa os agendamentos que o módulo Agendamentos já escuta (window.__agend) e os paletes cadastrados (Painel.agSomaItens). */
 "use strict";
-S.cgd=Object.assign({d:0,q:'',emp:'',so:false,it:null},S.cgd||{});
+S.cgd=Object.assign({d:0,q:'',emp:'',lin:'',so:false,it:null},S.cgd||{});
+/* 14/12/2026 (pedido: "tirar o vermelho dos itens em falta e incluir filtro por linha"): a linha de cada material vem do cadastro de Itens
+   (Linhas); sem linha no cadastro, das ordens desse código; sem nenhuma, "Sem linha". O "sem saldo" continua (filtro e quadro), sem o vermelho. */
+function cgdLinhas(c){ const it=itemDe(c); let ls=((it&&it.linhas)||[]).filter(Boolean); if(!ls.length) ls=[...new Set((S.ordens||[]).filter(o=>o.linha&&codigoDe(o)===c).map(o=>o.linha))]; return ls; }
+const cgdLinOk=(i,F)=>!F.lin||(F.lin==='_sem'?!cgdLinhas(i.c).length:cgdLinhas(i.c).includes(F.lin));
 function cgdOn(){ const A=window.__agend; return !!(A&&A.lido&&A.lido.a); }
 const cgdNomeD=(k,ds)=>k==='ac'?'Hoje até '+AGP_DS[new Date(ds[ds.length-1]+'T12:00:00').getDay()]+' '+dm(ds[ds.length-1]):(k===0?'Hoje · ':'')+AGP_DS[new Date(ds[k]+'T12:00:00').getDay()]+' '+dm(ds[k]);
 const cgdN=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?0:d});
@@ -47,12 +51,14 @@ function vCgd(){
     return `<span class="cgd-em"><i class="cgd-tg ${/fixcol/i.test(em)?'fx':/colafix/i.test(em)?'cf':''}">${esc(em)}</i><b class="num">${f}</b> palete${f===1?'':'s'} fechado${f===1?'':'s'}${r?` + <b class="num">${cgdN(r)}</b> sc soltos`:''}</span>`; };
   const falta=xs.filter(i=>i.dep!=null&&i.dep<0).sort((a,b)=>a.dep-b.dep), semBase=xs.filter(i=>i.saldo==null).length;
   const qn=agpNorm(F.q).split(/\s+/).filter(Boolean);
-  const vis=xs.filter(i=>(!F.emp||i.pe[F.emp])&&(!F.so||(i.dep!=null&&i.dep<0)));
+  const vis=xs.filter(i=>(!F.emp||i.pe[F.emp])&&(!F.so||(i.dep!=null&&i.dep<0))&&cgdLinOk(i,F));
+  const linsTem=new Set(xs.flatMap(i=>cgdLinhas(i.c))), lins=linhasOrd().filter(l=>linsTem.has(l)).concat([...linsTem].filter(l=>!linhasOrd().includes(l)).sort()), semLin=xs.some(i=>!cgdLinhas(i.c).length);
+  if(F.lin&&F.lin!=='_sem'&&!lins.includes(F.lin)) F.lin='';
   const dB=k=>`<button type="button" class="cgd-dia ${F.d===k?'on':''}" data-act="cgd-d" data-v="${k}" aria-pressed="${F.d===k}">${esc(cgdNomeD(k,ds))}<small>${(k==='ac'?new Set([...L.D.cargas[0],...L.D.cargas[1],...L.D.cargas[2]]).size:L.D.cargas[k].size)} cargas</small></button>`;
   const chip=(v,t,cls)=>`<div class="cgd-k ${cls||''}"><b class="num">${v}</b><span>${t}</span></div>`;
   const head=`<section class="card cgd-top">
     <div class="cgd-tt"><div><h2>${ic('caminhao',20,2)}Cargas do dia</h2><p class="sub">O que ainda falta carregar nas cargas agendadas, com os paletes e o saldo de cada material. Toque no material para ver as cargas e as ordens.</p></div></div>
-    <div class="cgd-dbar"><nav class="cgd-dias" aria-label="Dia">${[0,1,2].map(dB).join('')}${dB('ac')}</nav>${xs.length?`<button type="button" class="cgd-pdf" data-act="cgdpdf" title="PDF do que está na tela: o dia escolhido e os filtros de empresa, sem saldo e busca">${ic('baixar',16,2)} PDF ${F.emp||F.so||F.q?'deste filtro':'do dia'}</button>`:''}</div>
+    <div class="cgd-dbar"><nav class="cgd-dias" aria-label="Dia">${[0,1,2].map(dB).join('')}${dB('ac')}</nav>${xs.length?`<button type="button" class="cgd-pdf" data-act="cgdpdf" title="PDF do que está na tela: o dia escolhido e os filtros de linha, empresa, sem saldo e busca">${ic('baixar',16,2)} PDF ${F.emp||F.so||F.q||F.lin?'deste filtro':'do dia'}</button>`:''}</div>
     ${xs.length?`<div class="cgd-ks">${chip(L.S_&&L.S_.pal>0?String(pf):'—','paletes fechados','pri')}${chip(cgdN(sol),'sacos soltos','lt')}${chip(cgdN(tsc),'sacos no total')}${L.S_&&L.S_.pal>0?chip(cgdN(L.S_.pal,2),'paletes (com os soltos)'):''}${L.S_&&L.S_.kg?chip(cgdN(L.S_.kg/1000,1)+' t','peso'):''}${chip(xs.length,xs.length===1?'material':'materiais')}${chip(L.nCg,L.nCg===1?'carga':'cargas')}</div>
     ${emps.length&&!(emps.length===1&&emps[0]==='Sem empresa')?`<div class="cgd-emps">${emps.map(resE).join('<i class="cgd-sep"></i>')}</div>`:''}
     ${falta.length?`<div class="cgd-fal"><b>${falta.length} sem saldo suficiente${F.d==='ac'?' até '+esc(dm(ds[2])):''}</b>${falta.slice(0,10).map(i=>`<button type="button" data-act="cgd-it" data-c="${esc(i.c)}" title="${esc(i.d)}">${esc(i.c)} <i>−${cgdN(-i.dep)}</i></button>`).join('')}${falta.length>10?`<button type="button" data-act="cgd-so" data-v="1">+${falta.length-10}</button>`:''}</div>`:`<p class="cgd-ok">✓ O saldo da base cobre todos os materiais${F.d==='ac'?' até '+esc(dm(ds[2])):''}.</p>`}`:''}
@@ -60,12 +66,13 @@ function vCgd(){
   if(!xs.length) return head+`<section class="card"><div class="empty">Nenhuma carga agendada com itens para carregar em ${esc(cgdNomeD(F.d,ds).replace(/^Hoje · /,'hoje, '))}.</div></section>`;
   const fil=`<section class="card cgd-fil"><label class="agp-q">${ic('lupa',16,2)}<input type="search" id="cgd-q" placeholder="Procurar código, material ou cliente" value="${esc(F.q)}" autocomplete="off" aria-label="Procurar"></label>
     ${multi?`<div class="agp-grp"><span class="agp-gl">Empresa</span><button type="button" class="agp-ch ${!F.emp?'on':''}" data-act="cgd-emp" data-v="">Todas</button>${emps.map(em=>`<button type="button" class="agp-ch ${F.emp===em?'on':''}" data-act="cgd-emp" data-v="${esc(em)}">${esc(em)}</button>`).join('')}</div>`:''}
+    ${lins.length+(semLin?1:0)>1||F.lin?`<div class="agp-grp"><span class="agp-gl">Linha</span><button type="button" class="agp-ch ${!F.lin?'on':''}" data-act="cgd-lin" data-v="">Todas</button>${lins.map(l=>`<button type="button" class="agp-ch ${F.lin===l?'on':''}" data-act="cgd-lin" data-v="${esc(l)}">${esc(l)} <small>${xs.filter(i=>cgdLinhas(i.c).includes(l)).length}</small></button>`).join('')}${semLin?`<button type="button" class="agp-ch ${F.lin==='_sem'?'on':''}" data-act="cgd-lin" data-v="_sem">Sem linha <small>${xs.filter(i=>!cgdLinhas(i.c).length).length}</small></button>`:''}</div>`:''}
     <div class="agp-grp"><button type="button" class="agp-ch ${F.so?'on':''}" data-act="cgd-so" data-v="${F.so?'':'1'}" aria-pressed="${F.so}">Só sem saldo (${falta.length})</button></div><span class="agp-cnt" id="cgd-cnt"></span></section>`;
   const un=i=>esc(String(i.un||'').toLowerCase());
   const celE=(i,em)=>{ const q=i.pe[em]||0; if(!q) return '<td class="nr t-mut">—</td>'; const z=cgdPal(q,i.pp); return `<td class="nr num">${z?(z.f?`<b>${z.f}</b> <small class="in">pal.</small>${z.r?`<small>+ ${cgdN(z.r)} ${un(i)}</small>`:''}`:`${cgdN(z.r)} <small class="in">${un(i)}</small>`):`${cgdN(q)} <small class="in">${un(i)}</small>`}</td>`; };
   const tr=i=>{ const b=agpNorm([i.c,i.d,i.cs.map(z=>z.cli+' '+z.carga).join(' ')].join(' ')), neg=i.dep!=null&&i.dep<0;
     return `<tr class="cgd-r ${neg?'neg':''}" data-act="cgd-it" data-c="${esc(i.c)}" data-b="${esc(b)}" tabindex="0" title="Ver detalhes">
-      <td class="cgd-cd"><b>${esc(i.c)}</b></td><td class="cgd-ds">${esc(i.d)}</td>
+      <td class="cgd-cd"><b>${esc(i.c)}</b>${cgdLinhas(i.c).length?`<small class="cgd-lt">${esc(cgdLinhas(i.c).join(' · '))}</small>`:''}</td><td class="cgd-ds">${esc(i.d)}</td>
       <td class="nr num"><b>${cgdN(i.q,1)}</b> <small class="in">${un(i)}</small></td>
       <td class="nr num">${i.z?(i.z.f?`<b>${i.z.f}</b>`:'—'):'—'}</td><td class="nr num">${i.z?(i.z.r?cgdN(i.z.r,1)+' <small class="in">'+un(i)+'</small>':'—'):'<small>sem palete</small>'}</td>
       ${multi?emps.map(em=>celE(i,em)).join(''):''}
@@ -133,6 +140,7 @@ document.addEventListener('input',e=>{ if(e.target&&e.target.id==='cgd-q'){ S.cg
 document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="cgd-"]'); if(!b) return; const a=b.dataset.act, v=b.dataset.v;
   if(a==='cgd-d'){ S.cgd.d=v==='ac'?'ac':+v; render(); }
   else if(a==='cgd-emp'){ S.cgd.emp=v||''; render(); }
+  else if(a==='cgd-lin'){ S.cgd.lin=v||''; render(); }
   else if(a==='cgd-so'){ S.cgd.so=!!v; render(); }
   else if(a==='cgd-it'){ cgdAbre(b.dataset.c); }
   else if(a==='cgd-abre'){ ev.preventDefault(); ev.stopPropagation(); cgdAbre(b.dataset.c,{id:b.dataset.ag||'',q:+b.dataset.q||0,un:b.dataset.un||'',dt:b.dataset.dt||'',st:b.dataset.st||'',cg:b.dataset.cg||'',d:b.dataset.d||''}); }
@@ -161,29 +169,29 @@ document.head.insertAdjacentHTML('beforeend',`<style id="cgd-css">
 .cgd-sep{width:1px;height:22px;background:var(--line)}
 .cgd-tg{font-style:normal;font-size:12px;font-weight:700;border-radius:6px;padding:2px 8px;background:var(--surface-2);color:var(--muted);margin-right:4px}
 .cgd-tg.cf{background:#E6F0F8;color:#1F5F99}.cgd-tg.fx{background:#EEF0F2;color:#4A5560}
-.cgd-fal{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cgd-fal b{color:#8E332C;font-size:15px;margin-right:6px}
-.cgd-fal button{font:inherit;font-size:13px;font-weight:600;border:0;border-radius:8px;padding:5px 10px;background:#FBE9E7;color:#5A2420;cursor:pointer}.cgd-fal button i{font-style:normal;color:#B3261E;font-weight:800}
+.cgd-fal{display:flex;gap:6px;flex-wrap:wrap;align-items:center}.cgd-fal b{color:var(--text,#1d2b33);font-size:15px;margin-right:6px}
+.cgd-fal button{font:inherit;font-size:13px;font-weight:600;border:1px solid var(--line);border-radius:8px;padding:5px 10px;background:var(--surface-2,#f2f4f6);color:inherit;cursor:pointer}.cgd-fal button i{font-style:normal;font-weight:800}
 .cgd-ok{margin:0;color:#2E6B4F;font-weight:600;font-size:14px}
 .cgd-fil{display:flex;flex-wrap:wrap;gap:10px 18px;align-items:center;padding:14px 18px}
 .cgd-lst{padding:6px 8px 8px}.cgd-t td small.in{display:inline;margin:0}
 .cgd-r{cursor:pointer}.cgd-r:hover td{background:var(--surface-2)}.cgd-r:focus-visible{outline:2px solid var(--teal-strong);outline-offset:-2px}
 .cgd-cd b{color:var(--teal-strong);font-size:15px;white-space:nowrap}.cgd-ds{min-width:220px;font-size:13.5px}
-.cgd-r.neg td:first-child{box-shadow:inset 4px 0 0 var(--crit)}.cgd-neg{color:#B3261E;font-weight:800;background:#FBE9E7;border-radius:6px;padding:2px 6px}
+.cgd-neg{font-weight:800}.cgd-lt{display:block;font-size:11.5px;font-weight:600;color:var(--muted);white-space:nowrap}
 dialog#cgd-jan{max-width:1060px}.cgw{display:flex;flex-direction:column;gap:14px}
 .cgw-fx{border-radius:12px;padding:12px 16px;display:flex;flex-direction:column;gap:2px;border:1px solid}.cgw-fx b{font-size:16px}.cgw-fx span{font-size:13.5px}
-.cgw-fx.neg{background:#FDF1EF;border-color:#F2C4BE;color:#7A2A24}.cgw-fx.ok{background:#EEF7F1;border-color:#BFE0CB;color:#1F5C40}.cgw-fx.neu{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
+.cgw-fx.neg{background:var(--surface-2);border-color:var(--line);color:var(--ink)}.cgw-fx.ok{background:#EEF7F1;border-color:#BFE0CB;color:#1F5C40}.cgw-fx.neu{background:var(--surface-2);border-color:var(--line);color:var(--ink)}
 .cgw-ep{display:flex;gap:16px;align-items:center;flex-wrap:wrap;border:1.5px solid var(--teal-strong);border-radius:12px;padding:10px 16px;background:color-mix(in srgb,var(--teal-strong) 5%,var(--surface))}
 .cgw-ep>div{display:flex;flex-direction:column;min-width:150px}.cgw-ep small{font-size:11.5px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--teal-strong)}.cgw-ep>div b{font-size:22px}.cgw-ep>div span{font-size:12.5px;color:var(--muted)}.cgw-ep p{margin:0;flex:1;min-width:240px;font-size:14px}
 .cgw-ts{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
 .cgw-t{border:1px solid var(--line);border-top:3px solid var(--teal-strong);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:2px;background:var(--surface)}
 .cgw-t small{font-size:12px;color:var(--muted);font-weight:700}.cgw-t b{font-size:24px;line-height:1.15}.cgw-t b i{font-style:normal;font-size:.6em;color:var(--muted);font-weight:600}.cgw-t span{font-size:12px;color:var(--muted)}
-.cgw-t.neg{border-top-color:#B3261E;background:#FDF1EF}.cgw-t.neg b{color:#B3261E}.cgw-t.ok{border-top-color:#2E7D5B}.cgw-t.fc{border-top-color:#8A9AA3}
+.cgw-t.neg{border-top-color:#5b6b73}.cgw-t.neg b{color:inherit}.cgw-t.ok{border-top-color:#2E7D5B}.cgw-t.fc{border-top-color:#8A9AA3}
 .cgw-h{margin:2px 0 0;font-size:13px;font-weight:800;text-transform:uppercase;letter-spacing:.05em;color:var(--teal-strong);display:flex;gap:8px;align-items:baseline;flex-wrap:wrap}.cgw-h small{font-weight:500;text-transform:none;letter-spacing:0;color:var(--muted);font-size:12.5px}
 .cgw-ds{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}
 .cgw-d{border:1px solid var(--line);border-radius:12px;padding:10px 14px;display:flex;flex-direction:column;gap:5px}.cgw-d.on{border-color:var(--teal-strong);box-shadow:0 0 0 1px var(--teal-strong)}
 .cgw-dh{font-weight:800;font-size:13.5px;color:var(--teal-strong)}.cgw-dr{display:flex;justify-content:space-between;gap:8px;align-items:baseline}.cgw-dr small{color:var(--muted);font-size:12.5px}.cgw-dr b{font-size:15px}.cgw-dr span{font-size:13px}
-.cgw-bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}.cgw-bar i{display:block;height:100%;border-radius:3px}.cgw-bar i.p{background:#2E7D5B}.cgw-bar i.n{background:#B3261E}
-.cgw-n{color:#B3261E}.cgw-p{color:#2E7D5B}
+.cgw-bar{height:6px;border-radius:3px;background:var(--surface-2);overflow:hidden}.cgw-bar i{display:block;height:100%;border-radius:3px}.cgw-bar i.p{background:#2E7D5B}.cgw-bar i.n{background:#8a979e}
+.cgw-n{font-weight:700}.cgw-p{color:#2E7D5B}
 .cgw-2{display:grid;grid-template-columns:1.5fr 1fr;gap:18px}.cgw-2 section{display:flex;flex-direction:column;gap:8px;min-width:0}
 .cgw-cl,.cgw-ol{display:flex;flex-direction:column;border:1px solid var(--line);border-radius:12px;overflow:hidden}
 .cgw-gh{display:flex;justify-content:space-between;gap:8px;flex-wrap:wrap;background:var(--surface-2);padding:7px 12px;font-size:13px}.cgw-gh b{color:var(--teal-strong)}.cgw-gh span{color:var(--muted)}
@@ -207,7 +215,7 @@ async function cgdPdf(){ const PP=window.Painel&&window.Painel.pdf; if(!PP||!PP.
   if(!(window.jspdf&&window.jspdf.jsPDF)) return toast('O gerador de PDF não carregou. Confira a internet e tente de novo.');
   const L=cgdLista(), F=S.cgd, ds=L.D.ds, qn=agpNorm(F.q).split(/\s+/).filter(Boolean);
   const qOf=i=>F.emp?(i.pe[F.emp]||0):i.q, csOf=i=>F.emp?i.cs.filter(z=>z.emp===F.emp):i.cs;
-  const xs=L.xs.filter(i=>(!F.emp||i.pe[F.emp])&&(!F.so||(i.dep!=null&&i.dep<0))&&qn.every(w=>agpNorm([i.c,i.d,i.cs.map(z=>z.cli+' '+z.carga).join(' ')].join(' ')).includes(w)));
+  const xs=L.xs.filter(i=>(!F.emp||i.pe[F.emp])&&(!F.so||(i.dep!=null&&i.dep<0))&&cgdLinOk(i,F)&&qn.every(w=>agpNorm([i.c,i.d,i.cs.map(z=>z.cli+' '+z.carga).join(' ')].join(' ')).includes(w)));
   if(!xs.length) return toast('Nada para listar neste filtro.');
   const nf=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?1:d}), sc=i=>String(i.un||'').toUpperCase()==='SC', u=i=>String(i.un||'').toLowerCase();
   const palT=(i,q)=>{ const z=cgdPal(q,i.pp); return z?(z.f?z.f+' pal.'+(z.r?' + '+nf(z.r)+' '+u(i):''):nf(z.r)+' '+u(i)):'—'; };
@@ -217,30 +225,30 @@ async function cgdPdf(){ const PP=window.Painel&&window.Painel.pdf; if(!PP||!PP.
   const T=tot(qOf), cgSet=new Set(); xs.forEach(i=>csOf(i).forEach(c=>cgSet.add(c.carga||c.id)));
   let kg=0; try{ const r=window.Painel.agSomaItens(xs.map(i=>({c:i.c,d:i.d,un:i.un,q:qOf(i)}))); kg=r&&r.kg||0; }catch(e){}
   const per=F.d==='ac'?cgdNomeD('ac',ds):cgdNomeD(F.d,ds).replace(/^Hoje · /,'Hoje, ');
-  const filt=[F.emp?'só '+F.emp:'',F.so?'só sem saldo':'',F.q?'busca "'+F.q+'"':''].filter(Boolean).join(' · ');
+  const filt=[F.lin?(F.lin==='_sem'?'sem linha':'só '+F.lin):'',F.emp?'só '+F.emp:'',F.so?'só sem saldo':'',F.q?'busca "'+F.q+'"':''].filter(Boolean).join(' · ');
   const fal=xs.filter(i=>i.dep!=null&&i.dep<0).sort((a,b)=>a.dep-b.dep);
   try{ const img=await PP.imgs(), Q=PP.novo('Cargas do dia · '+per,'O que falta carregar · '+xs.length+' materia'+(xs.length===1?'l':'is')+' · '+cgSet.size+' carga'+(cgSet.size===1?'':'s')+(filt?' · '+filt:''),img); Q.capa();
     Q.secao('Total','saldo = estoque da base da Análise PCP');
     Q.kpis([{t:'Paletes fechados',v:String(T.pf),s:T.sol?'+ '+nf(T.sol,0)+' sc soltos':'sem sacos soltos',c:'pet'},{t:'Sacos no total',v:nf(T.tsc,0)},{t:'Paletes (com os soltos)',v:T.pal?nf(T.pal,2):'—'},{t:'Peso',v:kg?nf(kg/1000,1)+' t':'—'},
-      {t:'Materiais',v:String(xs.length)},{t:'Cargas',v:String(cgSet.size)},{t:'Sem saldo suficiente',v:String(fal.length),s:fal.length?fal.slice(0,3).map(i=>i.c).join(', ')+(fal.length>3?'…':''):'o saldo cobre tudo',c:fal.length?'crit':'ok'},{t:'Dia',v:F.d==='ac'?'até '+dm(ds[2]):dm(ds[F.d]),s:F.d==='ac'?'hoje + 2 dias úteis':F.d===0?'hoje (com os que ficaram)':''}],4);
+      {t:'Materiais',v:String(xs.length)},{t:'Cargas',v:String(cgSet.size)},{t:'Sem saldo suficiente',v:String(fal.length),s:fal.length?fal.slice(0,3).map(i=>i.c).join(', ')+(fal.length>3?'…':''):'o saldo cobre tudo',c:fal.length?'':'ok'},{t:'Dia',v:F.d==='ac'?'até '+dm(ds[2]):dm(ds[F.d]),s:F.d==='ac'?'hoje + 2 dias úteis':F.d===0?'hoje (com os que ficaram)':''}],4);
     if(emps.length&&!(emps.length===1&&emps[0]==='Sem empresa')){ Q.secao('Por empresa');
       Q.tabela([{t:'Empresa',w:34},{t:'Materiais',w:14,al:'r'},{t:'Cargas',w:12,al:'r'},{t:'Paletes fechados',w:22,al:'r'},{t:'Sacos soltos',w:20,al:'r'},{t:'Sacos no total',w:22,al:'r'}],
         emps.map(em=>{ const t=tot(i=>i.pe[em]||0), cg=new Set(); xs.forEach(i=>i.cs.filter(c=>c.emp===em).forEach(c=>cg.add(c.carga||c.id))); return [em,String(xs.filter(i=>i.pe[em]).length),String(cg.size),String(t.pf),nf(t.sol,0),nf(t.tsc,0)]; })); }
     Q.secao('Sem saldo suficiente','saldo depois = saldo − o que sai de hoje até o dia, sem contar a produção');
-    if(fal.length){ const rs=fal.map(i=>{ const r=[i.c,curto(i.d),nf(qOf(i))+' '+u(i),palT(i,qOf(i)),i.saldo==null?'—':nf(i.saldo,0),sd(i)]; r._cor=[null,null,null,null,null,'crit']; return r; });
+    if(fal.length){ const rs=fal.map(i=>{ const r=[i.c,curto(i.d),nf(qOf(i))+' '+u(i),palT(i,qOf(i)),i.saldo==null?'—':nf(i.saldo,0),sd(i)]; return r; });
       Q.tabela([{t:'Código',w:16},{t:'Material',w:50},{t:'Sai',w:20,al:'r'},{t:'Paletes',w:24,al:'r'},{t:'Saldo',w:16,al:'r'},{t:'Saldo depois',w:20,al:'r'}],rs); }
     else Q.vazio('O saldo da base cobre todos os materiais deste filtro.');
     Q.secao('Materiais','quantidade que falta carregar · paletes fechados + soltos');
     const cols=[{t:'Código',w:14},{t:'Material',w:multi?32:54},{t:'Qtd.',w:17,al:'r'},{t:'Paletes',w:12,al:'r'},{t:'Soltos',w:12,al:'r'}].concat(multi?emps.map(em=>({t:String(em).split(/\s+/)[0],w:25,al:'r'})):[]).concat([{t:'Saldo',w:13,al:'r'},{t:'Saldo dep.',w:15,al:'r'},{t:'Cargas',w:11,al:'r'}]);
     const rows=xs.map(i=>{ const q=qOf(i), z=cgdPal(q,i.pp), r=[i.c,curto(i.d),nf(q)+' '+u(i),z?String(z.f||'—'):'—',z?(z.r?nf(z.r)+' '+u(i):'—'):'s/ palete'].concat(multi?emps.map(em=>(i.pe[em]||0)?palT(i,i.pe[em]):'—'):[]).concat([i.saldo==null?'fora da base':nf(i.saldo,0),sd(i),String(new Set(csOf(i).map(c=>c.carga||c.id)).size)]);
-      if(i.dep!=null&&i.dep<0){ r._cor=r.map(()=>null); r._cor[r.length-2]='crit'; } return r; });
+      return r; });
     const tr=['Total','',nf(T.tsc,0)+' sc',String(T.pf),nf(T.sol,0)+' sc'].concat(multi?emps.map(em=>{ const t=tot(i=>i.pe[em]||0); return t.pf+' pal.'+(t.sol?' + '+nf(t.sol,0)+' sc':''); }):[]).concat(['','',String(cgSet.size)]); tr._tot=1; rows.push(tr);
     Q.tabela(cols,rows);
     Q.secao('Cargas por material','dia, carga, cliente e empresa de cada um');
-    const rc=[]; xs.forEach(i=>{ const q=qOf(i), g=[i.c,'',curto(i.d),i.dep!=null&&i.dep<0?'saldo depois '+sd(i):'',nf(q)+' '+u(i),palT(i,q)]; g._tot=1; if(i.dep!=null&&i.dep<0) g._cor=[null,null,null,'crit',null,null]; rc.push(g);
+    const rc=[]; xs.forEach(i=>{ const q=qOf(i), g=[i.c,'',curto(i.d),i.dep!=null&&i.dep<0?'saldo depois '+sd(i):'',nf(q)+' '+u(i),palT(i,q)]; g._tot=1; rc.push(g);
       csOf(i).slice().sort((a,b)=>(a.k-b.k)||b.q-a.q).forEach(c=>rc.push([(c.k===0?'Hoje ':'')+dm(ds[c.k])+(c.atr?' (de '+dm(c.atr)+')':''),c.carga||'—',c.cli||'—',c.emp==='Sem empresa'?'—':c.emp,nf(c.q)+' '+u(i),palT(i,c.q)])); });
     Q.tabela([{t:'Dia',w:20},{t:'Carga',w:20},{t:'Cliente',w:56},{t:'Empresa',w:28},{t:'Quantidade',w:20,al:'r'},{t:'Paletes',w:24,al:'r'}],rc);
-    const nome='cargas-do-dia-'+(F.d==='ac'?'ate-'+ds[2]:ds[F.d])+(F.emp?'-'+agpNorm(F.emp).replace(/[^a-z0-9]+/g,'-'):'')+(F.so?'-sem-saldo':'')+'.pdf';
+    const nome='cargas-do-dia-'+(F.d==='ac'?'ate-'+ds[2]:ds[F.d])+(F.lin?'-'+agpNorm(F.lin==='_sem'?'sem linha':F.lin).replace(/[^a-z0-9]+/g,'-'):'')+(F.emp?'-'+agpNorm(F.emp).replace(/[^a-z0-9]+/g,'-'):'')+(F.so?'-sem-saldo':'')+'.pdf';
     if(window.__cgdPdfTeste) window.__cgdPdfTeste({nome,paginas:Q.doc.getNumberOfPages()});
     Q.fim(nome); toast('PDF baixado.'); }
   catch(e){ console.warn('[cargas do dia] pdf',e); toast('Não foi possível gerar o PDF ('+((e&&e.message)||'erro')+').'); } }

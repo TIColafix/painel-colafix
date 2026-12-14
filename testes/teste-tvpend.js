@@ -1,10 +1,15 @@
-/* 10/12/2026 · "inclua o filtro de pendentes no pesquisar" (TV do diário). Dados inventados. */
+/* 10/12/2026 · "inclua o filtro de pendentes no pesquisar" (TV do diário). 14/12: desistente e quem fica para amanhã saem dos Pendentes e do Buscar item. Dados inventados. */
 const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
 const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 (async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T=m=>new Date(Date.now()-m*60000).toISOString();
  D['bordo/p1']={dia:HJ,ord:1,placa:'AAA1A11',mot:'PENDENTE UM',cli:'CLI A',cheg:T(90),et:{},tipo:'carrega'};
  D['bordo/p2']={dia:HJ,ord:2,placa:'BBB2B22',mot:'FINALIZADO',cli:'CLI B',cheg:T(120),et:{mix:T(100),fat:T(90),carr:T(80),fim:T(70)},tipo:'carrega'};
  D['bordo/p3']={dia:HJ,ord:3,placa:'CCC3C33',mot:'PENDENTE DOIS',cli:'CLI C',cheg:T(60),et:{mix:T(50)},tipo:'carrega'};
+ const gi=c=>({c,d:'PRODUTO '+c,um:'SC',q:96,at:0,sd:96,ca:0,kg:20}), tt=new Date().toISOString(), cg=(n,p)=>({dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',peds:[{n:p,cli:'CLI '+p,it:[gi('AC0001')]}]});
+ D['cargasfocco/gerenciar']={lido:tt,em:tt,cargas:{'1412202601':cg('1412202601','600001'),'1412202605':cg('1412202605','600005'),'1412202606':cg('1412202606','600006')}};
+ D['bordo/p1'].peds=['600001'];
+ D['bordo/p4']={dia:HJ,ord:4,placa:'DDD4D44',mot:'DESISTIU',cli:'CLI D',cheg:T(50),et:{},tipo:'carrega',peds:['600006'],des:{em:T(10),motivo:'teste'}};
+ D['bordo/p5']={dia:HJ,ord:5,placa:'EEE5E55',mot:'AMANHA',cli:'CLI E',cheg:T(40),et:{},tipo:'carrega',peds:['600005'],pern:{em:T(5),ate:new Date(Date.now()+864e5).toISOString()}};
  const B=await H.abrir({viewport:{width:1600,height:900}}); const p=B.page; await H.semMaiusc(p); const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2500);
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200);
@@ -12,10 +17,13 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.click('[data-act="bd-tvq"]'); await H.dorme(300);
  ok('Botão Pendentes no rodapé (fora do Pesquisar)', !!(await p.$('footer.bd-tvf [data-act="bd-tvpend"]'))&&!(await p.$('.bd-tvqb [data-act="bd-tvpend"]')));
  await p.click('[data-act="bd-tvpend"]'); await H.dorme(300);
- let v=await vis(); ok('Só pendentes: some o finalizado', v.length===2&&!v.includes('FINALIZADO'), JSON.stringify(v));
- ok('Contador mostra 2 de 3', /2 de 3/.test(await p.$eval('#bd-tvqn',e=>e.innerText)));
+ let v=await vis(); ok('Só pendentes: somem o finalizado, o desistente e o que fica para amanhã', v.length===2&&!v.includes('FINALIZADO')&&!v.includes('DESISTIU')&&!v.includes('AMANHA'), JSON.stringify(v));
+ ok('Contador mostra 2 de N', /2 de \d/.test(await p.$eval('#bd-tvqn',e=>e.innerText)));
  await p.fill('#bd-tvq','dois'); await H.dorme(500); v=await vis(); ok('Junta com a pesquisa por texto', v.length===1&&v[0]==='PENDENTE DOIS', JSON.stringify(v));
  await p.click('[data-act="bd-tvqx"]'); await H.dorme(400); v=await vis(); ok('Fechar a pesquisa mantém o filtro de pendentes', v.length===2, JSON.stringify(v));
- await p.click('[data-act="bd-tvpend"]'); await H.dorme(400); v=await vis(); ok('Desligar Pendentes volta todos', v.length===3, JSON.stringify(v));
+ await p.click('[data-act="bd-tvpend"]'); await H.dorme(400); v=await vis(); ok('Desligar Pendentes volta todos', v.length>=4&&v.includes('AMANHA'), JSON.stringify(v));
+ await p.click('[data-act="bd-ib"]'); await H.dorme(400); await p.keyboard.type('AC0001'); await H.dorme(600);
+ const ib=await p.evaluate(()=>(document.getElementById('bd-ib-res')||{}).innerText||'');
+ ok('Buscar item: conta só o pendente (nem desistente, nem amanhã)', /PENDENTE UM/.test(ib)&&!/DESISTIU|AMANHA/.test(ib)&&/96/.test(ib), ib.replace(/\s+/g,' ').slice(0,300));
  ok('Sem erros', !er.length, er.join('|'));
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

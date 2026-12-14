@@ -1373,3 +1373,6 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v452 (14/12/2026) — "Carrega amanhã" (pernoite) destacado
 - modulos/visual-fat.js: tr.bd-pn (fica para amanhã) cinza na TV (claro #dfe3e7 / escuro #2a3238), borda esquerda cinza escura, letra um pouco apagada e o AMANHÃ num selo cinza escuro (td.tet.pern>button.bd-tvet); no Diário de bordo também. Cores: verde = finalizado, azul = faturado, cinza = amanhã. teste-tvfataz (8).
+
+## v453 (14/12/2026) — Pendentes e Buscar item sem desistente e sem "para amanhã"
+- modulos/bordo.js: data-pend = st.k==='pend' && !st.pern (TV tabela e cartões); itemBusca pula e.des e emPern(e). teste-tvpend (8).

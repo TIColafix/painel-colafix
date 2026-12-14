@@ -115,9 +115,10 @@ document.head.insertAdjacentHTML('beforeend',`<style id="ar-css">
 </style>`);
 VIEWS.areiaamanha={nome:'Areia de amanhã',ic:'silo',mob:'Areia'}; CRUMB.areiaamanha='Areia de amanhã';
 S.extViews=S.extViews||{}; S.extViews.areiaamanha=vAreia;
-['silocel','silos'].forEach(id=>{ const m=MODS.find(x=>x.id===id); if(m&&!m.views.includes('areiaamanha')) m.views.push('areiaamanha'); });
+/* 14/12 15h11 (foto do acesso do Fernando: cargo "Silos e calendário (só consulta)" = módulos silosver + cal): a aba também fica em "Nível dos silos" */
+['silocel','silos','silosver'].forEach(id=>{ const m=MODS.find(x=>x.id===id); if(m&&!m.views.includes('areiaamanha')) m.views.push('areiaamanha'); });
 { const _vo=viewOk; viewOk=function(v){ if(v==='areiaamanha'){ try{ const p=acsP(); if(p&&!p.tudo&&['silocel','silos','silosver'].some(m=>(p.mods||[]).includes(m))) return true; }catch(e){} } return _vo.apply(this,arguments); }; }
-{ const _md=modDe; modDe=function(v){ if(v==='areiaamanha'){ try{ const p=acsP(); if(p&&!p.tudo&&!(p.mods||[]).includes('silocel')&&(p.mods||[]).includes('silos')) return 'silos'; }catch(e){} return 'silocel'; } return _md.apply(this,arguments); }; }
+{ const _md=modDe; modDe=function(v){ if(v==='areiaamanha'){ try{ const p=acsP(); if(p&&!p.tudo&&!(p.mods||[]).includes('silocel')){ if((p.mods||[]).includes('silos')) return 'silos'; if((p.mods||[]).includes('silosver')) return 'silosver'; } }catch(e){} return 'silocel'; } return _md.apply(this,arguments); }; }
 /* no Início do Celular dos silos: um atalho que já diz quanto de areia vai amanhã e se o silo dá conta */
 function arResumo(){ arAssina(); if(!(S._ordA||(S.ordens||[]).length)) return ''; const h=hojeStr(), d=arPadrao(), L=arLinhas(), ld=L.map(l=>arLinhaDia(l,d)), lh=L.map(l=>arLinhaDia(l,h)), tot=ld.reduce((a,x)=>a+x.t,0);
   const sil=arSilos(d,ld,lh).lista.filter(x=>x.u), sobra=sil.length?sil.reduce((a,x)=>a+x.agora-x.hoje-x.dia,0):null, cap=sil.reduce((a,x)=>a+(+x.s.cap||0),0), nv=sobra!=null&&sobra>=0&&cap?nivel(sobra/cap):null;

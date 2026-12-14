@@ -1,0 +1,36 @@
+/* 14/12/2026 15h11 · o login real do Fernando: cargo "Silos e calendário (só consulta)" (silosver + cal). Mesmo roteiro do teste-areiaamanha.  · Aba "Areia de amanhã" no Celular dos silos (login do Fernando; 14/12: ele usa só o silo, sem a Frota): Linha 1 e 2 do dia seguinte e a areia que vai. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs; const hj=new Date(), am=new Date(Date.now()+864e5), AM=ymd(am);
+ D['config/geral'].siloConsumoAreia={'Linha 1':'a1','Linha 2':'a1'};
+ D['itens/AC3001'].kgAreia=15; D['itens/XX9001']={codigo:'XX9001',desc:'Rejunte novo'};
+ D['silos/a1']={saldoKg:55000,medidoEm:new Date(Date.now()-3600e3).toISOString(),atualizadoEm:new Date(Date.now()-3600e3).toISOString(),origem:'medicao'};
+ D['ordens/5101']={num:'5101',produto:'AC3001 - ARGAMASSA AC3 20KG',linha:'Linha 1',data:AM,turno:'Dia todo',total:1000,status:'aberta',criadaEm:'2026-12-01T10:00:00.000Z'};
+ D['ordens/5102']={num:'5102',produto:'AC3001 - ARGAMASSA AC3 20KG',linha:'Linha 2',data:AM,turno:'Dia todo',total:400,status:'aberta',criadaEm:'2026-12-01T10:00:00.000Z'};
+ D['ordens/5103']={num:'5103',produto:'XX9001 - REJUNTE NOVO',linha:'Linha 2',data:AM,turno:'Dia todo',total:300,status:'aberta',criadaEm:'2026-12-01T10:00:00.000Z'};
+ D['ordens/5104']={num:'5104',produto:'AC3001 - ARGAMASSA AC3 20KG',linha:'Fixcol',data:AM,turno:'Dia todo',total:900,status:'aberta',criadaEm:'2026-12-01T10:00:00.000Z'};
+ d.users['fernando@painel-colafix.app']={uid:'uFER',pass:'fer123',nome:'Fernando Teste'}; D['perfis/uFER']={nome:'Fernando Teste',usuario:'fernando'}; D['acessos/uFER']={perfil:'consulta',mods:['silosver','cal'],locais:[],ativo:true};
+ const B=await H.abrir({viewport:{width:1440,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fernando','fer123'); await H.dorme(3000);
+ ok('Fernando (Silos e calendário) tem a aba "Areia de amanhã" no menu', await p.evaluate(()=>Painel.viewOk('areiaamanha')&&!Painel.viewOk('frota')&&!!document.querySelector('[data-go="areiaamanha"]')));
+ await p.evaluate(()=>__T.go('areiaamanha')); await H.dorme(800); await H.dorme(1500);
+ const t=await p.evaluate(()=>document.getElementById('view').innerText);
+ ok('Abre no dia seguinte', /Areia de amanhã/.test(t)&&/Amanhã/.test(t), t.slice(0,200));
+ ok('Total do dia: Linha 1 15 t + Linha 2 6 t = 21 t (Fixcol fora)', /21,0 t/.test(t)&&!/5104/.test(t), t.slice(0,600));
+ ok('Lista as ordens de cada linha com sacos e areia', /5101[\s\S]*1\.000[\s\S]*15,0 kg[\s\S]*15,0 t/.test(t)&&/5102[\s\S]*400[\s\S]*6,0 t/.test(t));
+ ok('Produto sem kg de areia aparece avisado', /sem cadastro/.test(t)&&/sem "Kg de areia por saco"/.test(t));
+ /* hoje ainda saem 5001 (L1) e 5002 (L2): 2×1.000×15 kg = 30 t; 55 − 30 − 21 = 4 t */
+ ok('O silo dá conta: agora 55 − hoje 30 − amanhã 21 = sobram 4 t', /No silo agora\s*55,0 t/.test(t)&&/Ainda sai hoje\s*− 30,0 t/.test(t)&&/− 21,0 t/.test(t)&&/Sobram 4,0 t/.test(t), (t.match(/O silo dá conta[\s\S]{0,300}/)||[''])[0]);
+ await p.screenshot({path:'/home/claude/shots/areia-amanha.png',fullPage:true});
+ await p.click('[data-act="ar-dia"][data-v="'+ymd(hj)+'"]'); await H.dorme(600);
+ const t2=await p.evaluate(()=>document.getElementById('view').innerText);
+ ok('Troca para hoje: 30 t e sobram 25 t', /Areia de hoje/.test(t2)&&/30,0 t/.test(t2)&&/Sobram 25,0 t/.test(t2), (t2.match(/O silo dá conta[\s\S]{0,200}/)||[''])[0]);
+ await p.click('[data-act="ar-mv"][data-v="1"]'); await H.dorme(400); await p.click('[data-act="ar-mv"][data-v="1"]'); await H.dorme(400);
+ ok('Setas andam pelos dias', /Depois de amanhã/.test(await p.evaluate(()=>document.querySelector('.ar-dt').innerText)));
+ await p.setViewportSize({width:390,height:844}); await p.evaluate(()=>{ document.querySelector('[data-act="ar-dia"][data-v]')&&0; }); await p.click('[data-act="ar-mv"][data-v="-1"]'); await H.dorme(700);
+ const lg=await p.evaluate(()=>document.documentElement.scrollWidth); ok('Cabe no celular sem rolar para o lado', lg<=392, lg);
+ await p.screenshot({path:'/home/claude/shots/areia-cel.png',fullPage:true});
+ ok('No celular, a barra de baixo tem a Areia', await p.evaluate(()=>{ const t=(document.getElementById('bottomnav')||{}).innerText||''; return /Areia/.test(t); }), await p.evaluate(()=>(document.getElementById('bottomnav')||{}).innerText));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close();
+ const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

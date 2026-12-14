@@ -1336,3 +1336,7 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Pedido: "e a data da entrega também é importante".
 - js/99d-tv-pcp.js tpcAlmox: entregue → "Entregue · em dd/mm hh:mm" (rdb.ent); não entregue → situação + "entregar até dd/mm <dbHoraEnt>" (dia da ordem; atrasada de antes = hoje).
 - teste-tvpcp 18 (6003 do próximo dia já entregue hoje mostra o dia e a hora).
+
+## v443 (14/12/2026) — Areia de amanhã no cargo do Fernando ("Silos e calendário (só consulta)")
+- O login real do Fernando é o cargo pronto `consulta` = módulos silosver + cal (foto da Equipe e cargos). viewOk já liberava a tela areiaamanha para silosver, mas ela ficava pendurada no módulo silocel (que ele não tem): agora a aba também está no módulo "Nível dos silos" (MODS silosver.views) e modDe devolve silosver para quem só tem ele. No computador: Nível dos silos › Areia de amanhã; no celular: barra Silos · Areia.
+- testes/teste-areiaconsulta.js (11, o mesmo roteiro do teste-areiaamanha com o cargo consulta).

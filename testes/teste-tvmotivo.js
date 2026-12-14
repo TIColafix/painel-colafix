@@ -11,7 +11,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(800);
  const cel=n=>p.evaluate(n=>{ const r=[...document.querySelectorAll('.bd-tvb .bd-tvtab tbody tr')].find(t=>t.innerText.includes(n)); const c=r&&(r.querySelector('.psep-cc')?r.lastElementChild.previousElementSibling:r.lastElementChild); return c?c.innerText.trim():null; },n);
- ok('Atrasado sem motivo mostra "⚠ Sem motivo" tocável; no prazo mostra "+ motivo"', (await cel('ATRASADO'))==='⚠ Sem motivo'&&(await cel('NO PRAZO'))==='+ motivo'&&await p.$('tr:has-text("ATRASADO") .bd-tvdm'));
+ ok('Atrasado sem motivo mostra "Sem motivo" tocável (o ⚠ sai no visual novo, 13/12); no prazo mostra "+ motivo"', /^(⚠ )?Sem motivo$/.test(await cel('ATRASADO'))&&(await cel('NO PRAZO'))==='+ motivo'&&await p.$('tr:has-text("ATRASADO") .bd-tvdm'));
  await p.click('tr:has-text("ATRASADO") .bd-tvdm'); await H.dorme(600);
  ok('Abre a janela "Por que está demorando?"', await p.$('.bd-ov [data-act="bd-demm"]'));
  await p.click('.bd-ov [data-act="bd-demm"]'); await H.dorme(300); const mot=await p.evaluate(()=>document.querySelector('.bd-ov [data-act="bd-demm"]').dataset.v);

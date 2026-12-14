@@ -1475,3 +1475,35 @@ document.head.insertAdjacentHTML('beforeend',`<style>.aj-sub{display:none}
     const i=h.indexOf('<section'); return i<0?h+av:h.slice(0,i)+av+h.slice(i); }catch(e){ return h; } }; }
 document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="db-cont"]'); if(!b) return; S.dbo.cont=!S.dbo.cont; render(); });
 document.head.insertAdjacentHTML('beforeend','<style id="dbcont-css">.dbcont{font-size:13px;color:var(--muted);background:var(--surface-2);border-radius:10px;padding:8px 12px}.dbcont .lnk{padding:0;margin-left:6px}</style>');
+
+/* 13/12/2026 · foto do produto no cadastro de itens ("pode incluir pra mim a opção da foto do produto no cadastro de itens").
+   A foto fica fora do item, em itemfotos/<código> {f (JPEG em data URL, até 720 px e ~220 KB), em, por}, para a lista de itens que
+   todo mundo recebe não ficar pesada. Cache em S.itFoto[cód]: undefined = não lido, null = sem foto. Usada também no 🏆 Ranking da TV do diário (modulos/bordo.js). */
+S.itFoto=S.itFoto||{};
+function itFotoLe(cod){ cod=String(cod||'').toUpperCase(); if(!cod||S.itFoto[cod]!==undefined||!S.db) return; S.itFoto[cod]=false; /* false = lendo */
+  S.db.doc('itemfotos/'+cod).get().then(g=>{ S.itFoto[cod]=g&&g.exists&&(g.data()||{}).f||null; render(); }).catch(()=>{ S.itFoto[cod]=null; }); }
+async function itFotoComprime(file){ const url=await new Promise((ok,er)=>{ const r=new FileReader(); r.onload=()=>ok(r.result); r.onerror=er; r.readAsDataURL(file); });
+  const img=await new Promise((ok,er)=>{ const i=new Image(); i.onload=()=>ok(i); i.onerror=er; i.src=url; });
+  let w=img.width, h=img.height; const max=720; if(Math.max(w,h)>max){ const k=max/Math.max(w,h); w=Math.round(w*k); h=Math.round(h*k); }
+  const cv=document.createElement('canvas'); cv.width=w; cv.height=h; const cx=cv.getContext('2d'); cx.fillStyle='#fff'; cx.fillRect(0,0,w,h); cx.drawImage(img,0,0,w,h);
+  let q=.8, d=cv.toDataURL('image/jpeg',q); while(d.length>220000&&q>.35){ q-=.1; d=cv.toDataURL('image/jpeg',q); } return d; }
+async function itFotoGrava(cod,f){ cod=String(cod||'').toUpperCase(); if(!cod||!S.db) return false;
+  try{ if(f) await S.db.doc('itemfotos/'+cod).set({f,cod,em:new Date().toISOString(),por:S.uid||''}); else await S.db.doc('itemfotos/'+cod).delete(); S.itFoto[cod]=f||null; return true; }catch(e){ erro(e); return false; } }
+function itFotoCampo(i){ if(!i) return `<div class="it-foto vazio"><span class="it-fph">${ic('caixa',26,1.6)}</span><span class="sub">Cadastre o item para pôr a foto do produto.</span></div>`;
+  const cod=String(i.codigo||i._id).toUpperCase(); itFotoLe(cod); const f=S.itFoto[cod];
+  return `<div class="it-foto">${f?`<img src="${f}" alt="Foto de ${esc(i.descricao||cod)}">`:`<span class="it-fph">${f===false?'…':ic('caixa',26,1.6)}</span>`}
+   <div class="it-fbt"><span class="label">FOTO DO PRODUTO</span><span class="sub">${f?'Aparece no 🏆 Ranking da TV do diário.':'Sem foto. Use uma foto do saco ou da embalagem, de frente.'}</span>
+    <div style="display:flex;gap:8px;flex-wrap:wrap"><label class="btn sec" style="height:38px;cursor:pointer">${ic('baixar',16,2)}${f?'Trocar foto':'Escolher foto'}<input type="file" accept="image/*" class="it-foto-in" data-cod="${esc(cod)}" hidden></label>
+    <label class="btn sec" style="height:38px;cursor:pointer">📷 Tirar foto<input type="file" accept="image/*" capture="environment" class="it-foto-in" data-cod="${esc(cod)}" hidden></label>
+    ${f?`<button type="button" class="eq-lk del" data-act="it-foto-x" data-cod="${esc(cod)}">${ic('lixo',15,2)}Tirar a foto</button>`:''}</div></div></div>`; }
+{ const _if=itemForm; itemForm=function(i){ return itFotoCampo(i)+_if(i); }; }
+document.addEventListener('change',async ev=>{ const t=ev.target; if(!t||!t.classList||!t.classList.contains('it-foto-in')) return; const f=t.files&&t.files[0], cod=t.dataset.cod; t.value=''; if(!f||!cod) return;
+  let d; try{ d=await itFotoComprime(f); }catch(e){ toast('Não consegui ler a foto. Tente outra imagem.'); return; }
+  if(await itFotoGrava(cod,d)){ toast('Foto de '+cod+' salva'); render(); } });
+document.addEventListener('click',async ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="it-foto-x"]'); if(!b) return; ev.preventDefault(); ev.stopPropagation(); const cod=b.dataset.cod;
+  if(!confirm('Tirar a foto de '+cod+'?')) return; if(await itFotoGrava(cod,null)){ toast('Foto tirada'); render(); } },true);
+document.head.insertAdjacentHTML('beforeend',`<style id="it-foto-css">
+.it-foto{display:flex;gap:16px;align-items:center;margin:8px 0 4px;padding:12px;border:1px solid var(--line,#e3e9ed);border-radius:12px;background:var(--surface-2,#f6f8f9)}
+.it-foto img,.it-fph{width:120px;height:120px;border-radius:10px;object-fit:contain;background:#fff;border:1px solid var(--line,#e3e9ed);flex:none}
+.it-fph{display:grid;place-items:center;color:var(--faint,#9aa7ae)}.it-fbt{display:flex;flex-direction:column;gap:6px;min-width:0}.it-foto.vazio{align-items:center}.it-foto.vazio .it-fph{width:64px;height:64px}
+</style>`);

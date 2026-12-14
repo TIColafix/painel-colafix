@@ -1211,3 +1211,18 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - TV do diário sem a coluna Entrada (hora do "Entrou"/"chamado HH:MM"); 14 colunas (15 com Separ.), larguras redistribuídas. O diário do escritório e a TV dos motoristas continuam com a entrada.
 - Login só de olhar: o cargo pronto "TV do diário de bordo" (`tvbordo`, soVer) já existe: entra direto na TV em tela inteira, sem gravar.
 - Testes: teste-tvsepcargo (3, novo); teste-tvcliente sem a Entrada.
+
+## v424 · 13/12/2026 · Ranking dos produtos na TV do diário + foto do produto no cadastro de itens
+- "conseguimos incluir um botão ranking dos produtos, quantidade que está saindo, com a foto do produto; pode incluir a opção da foto do produto no cadastro de itens" → "eu quero dentro da TV do diário, e é um ranking de barra dos caminhões que chegaram hoje" → "está muito infantil o design".
+- Foto (js/02, fim): campo "Foto do produto" no topo do cadastro do item (itemForm envolvida). Escolher foto / Tirar foto (câmera) / Tirar a foto. JPEG até 720 px e ~220 KB em itemfotos/<código> {f,cod,em,por} — fora do item, para a lista de itens não pesar. Cache S.itFoto[cód] (undefined não lido, false lendo, null sem foto). Item novo: só depois de cadastrado.
+- TV do diário (bordo.js): botão "Ranking" no rodapé → janela (B.rk) com os produtos dos caminhões que chegaram hoje (cheg no dia, sem desistentes/descargas/fora; a mesma carga conta uma vez; itens = cargaDaEnt(e).it(), Focco ou PDF). Linha: posição, foto (rkFoto), código/descrição/“≈ paletes · N caminhões”, barra proporcional, valor. Ordena por Quantidade (cada um na sua unidade) ou Paletes (palete do cadastro; sem palete vai no fim). Visual sóbrio (cabeçalho azul da TV, uma cor nas barras, sem emoji/pódio). A TV não troca de aba nem rola com o ranking aberto; fecha sozinho em 5 min.
+- Uma tela separada "Ranking dos produtos" por período (cargasfocco) chegou a ser feita e foi descartada a pedido (ficou fora do pacote).
+- Testes: teste-tvranking (10), teste-itemfoto (5).
+
+## v425 · 13/12/2026 · visual "premium" do faturamento (Diário de bordo, TV, Agendamentos, Comercial)
+- "tem alguma sugestão para deixar todo o módulo do faturamento com design mais premium?" → imagens antes/depois (TV clara e escura) → "tá bom, agora precisamos mudar esses módulos também" (Agendamentos, Comercial, Diário de bordo). Seguida a sugestão: TV escura no aparelho da TV do pátio (login tvbordo ou link ?tv=bordo), clara no computador, com botão "Tela clara/Tela escura" no rodapé da TV (localStorage pfTemaTV).
+- Novo modulos/visual-fat.js, só visual (não mexe em lógica). body.pf nas telas bordo, bordorel, bordosol, bordotv, agsol, agcal, agendamentos e todas as com*; body.bd-prem (+ bd-esc) na TV. A classe entra num MutationObserver antes de a TV medir as células (tvEncolhe), senão a letra muda depois e corta.
+- Regras: cor só para exceção (atraso vermelho, espera âmbar, finalizado cinza); linha sem fundo colorido (faixa vermelha fina à esquerda no atraso); selos viram texto com bolinha; botões, chips, campos e cartões com cantos de 6–8 px, borda fina, sem sombra; quadro dos agendamentos com colunas brancas e faixa de cor em cima; algarismos de largura igual.
+- Emojis de figura (📦 🔎 🔍 🏆 📷 ⏳ ⚠ ⛶ ⏸ ✅ ❌ ⭐) são tirados do texto desenhado nessas telas; ✓ ✕ ↗ ‹ › ficam. Cabeçalho da TV sem font-size !important (o semCorte precisa diminuir o que não cabe).
+- Desligar tudo no aparelho: localStorage pfVisual='0'.
+- teste-agquadro: "Fixcol + Colafix" sem diferenciar maiúscula (o selo da carga ficou em maiúsculas pequenas).

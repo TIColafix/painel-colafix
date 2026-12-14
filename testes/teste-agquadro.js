@@ -15,7 +15,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const cols=await p.evaluate(()=>[...document.querySelectorAll('.bd-col h2')].map(h=>h.innerText));
  ok('5 colunas, a 1ª é "Do Focco, sem agendamento"', cols.length===5&&cols[0]==='Do Focco, sem agendamento', cols.join(' | '));
  const fc=await p.evaluate(()=>{ const c=document.querySelector('.bd-col.focco .bd-cdfoc'); return c?{t:c.innerText.replace(/\s+/g,' '),bt:c.querySelectorAll('[data-act="bd-focag"]').length}:null; });
- ok('Carga 312202312 das duas empresas num cartão só, com os 2 pedidos e um Agendar por empresa', fc&&/Carga 312202312/.test(fc.t)&&/170297/.test(fc.t)&&/146624/.test(fc.t)&&/Fixcol \+ Colafix|Colafix \+ Fixcol/.test(fc.t)&&fc.bt===2, JSON.stringify(fc));
+ ok('Carga 312202312 das duas empresas num cartão só, com os 2 pedidos e um Agendar por empresa', fc&&/Carga 312202312/.test(fc.t)&&/170297/.test(fc.t)&&/146624/.test(fc.t)&&/Fixcol \+ Colafix|Colafix \+ Fixcol/i.test(fc.t)&&fc.bt===2, JSON.stringify(fc));
  const cf=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.bd-col.liberado .bd-cdag')].map(x=>x.innerText.replace(/\s+/g,' ')); return c; });
  ok('Agendamento feito direto aparece em Carga confirmada', cf.some(x=>/CLIENTE DIRETO/.test(x)&&/500777/.test(x)&&/Carga 2122777/.test(x)), JSON.stringify(cf));
  await p.click('.bd-col.focco [data-act="bd-focag"]'); await H.dorme(900);

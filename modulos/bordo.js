@@ -649,6 +649,33 @@
         doc.setFont('helvetica','normal'); doc.setFontSize(8.5); doc.setTextColor(85,102,111); doc.text(ls,Q.M,Q.y+2); Q.y+=ls.length*4+4; }
       Q.fim('transferencia-colafix-fixcol-'+B.diaLive+'.pdf'); P.toast('PDF da transferência baixado.'); }
     catch(e){ console.warn('[bordo] pdf transf',e); P.toast('Não foi possível gerar o PDF ('+((e&&e.message)||'erro')+').'); } }
+  /* 13/12/2026 ("ranking dos produtos, quantidade que está saindo, com a foto do produto" → "eu quero dentro da TV do diário, e é um ranking
+     de barra dos caminhões que chegaram hoje"): botão 🏆 Ranking no rodapé da TV. Soma os itens da carga (cargaDaEnt → it(): Focco ou PDF)
+     de cada caminhão que chegou hoje (sem desistentes e descargas; a mesma carga conta uma vez), em barras, com a foto do produto
+     (itemfotos/<código>, cadastro de itens, cache S.itFoto). Ordena por quantidade (cada um na sua unidade) ou por paletes (cadastro).
+     A TV não troca de aba com o ranking aberto; fecha sozinho em 5 min. */
+  function rkFoto(cod){ const c=String(cod||'').toUpperCase(); S.itFoto=S.itFoto||{}; const f=S.itFoto[c];
+    if(f===undefined&&P.db()){ S.itFoto[c]=false; P.db().doc('itemfotos/'+c).get().then(g=>{ S.itFoto[c]=g&&g.exists&&(g.data()||{}).f||null; if(B.rk) P.rerender(); }).catch(()=>{ S.itFoto[c]=null; }); }
+    return f?`<img class="bd-rkft" src="${f}" alt="">`:'<span class="bd-rkft vz">sem foto</span>'; }
+  function rkDados(){ const h0=B.diaLive, vistos=new Set(), it={}; let nC=0, semIt=0;
+    (B.ent||[]).filter(e=>!e.des&&!e.fora&&!ehDesc(e)&&e.cheg&&diaDe(e.cheg)===h0).forEach(e=>{ nC++; const cg=cargaDaEnt(e); if(!cg){ semIt++; return; }
+      const k=(cg.k||'')+'|'+(cg.num||e._id); if(vistos.has(k)) return; vistos.add(k); let its=[]; try{ its=cg.it()||[]; }catch(er){} if(!its.length){ semIt++; return; }
+      its.forEach(i=>{ const q=+i.q||0; if(!(q>0)) return; const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c||'',d:i.d||'',un:i.un||'',q:0,cam:new Set()}); o.q+=q; o.cam.add(e._id); }); });
+    const L=Object.values(it).map(o=>{ const cad=(S.itens||[]).find(x=>String(x.codigo||x._id).toUpperCase()===String(o.c).toUpperCase()); const pp=cad&&+cad.palete>0?+cad.palete:0;
+      return Object.assign(o,{nm:(cad&&cad.descricao)||o.d,pal:pp?o.q/pp:0,ncam:o.cam.size}); });
+    const k=(B.rk&&B.rk.ord)==='pal'?'pal':'q'; L.sort((a,b)=>b[k]-a[k]||b.q-a.q); return {L,nC,semIt,k}; }
+  function rkHtml(){ if(!B.rk) return ''; const {L,nC,semIt,k}=rkDados(), max=L.length?(L[0][k]||1):1, nfm=(x,dd)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:dd||0});
+    const UNP={SC:['saco','sacos'],FD:['fardo','fardos'],PC:['pacote','pacotes'],PCT:['pacote','pacotes'],CX:['caixa','caixas'],BD:['balde','baldes'],UN:['unidade','unidades'],KG:['kg','kg']};
+    const ut=(u,q)=>{ const x=UNP[String(u||'').toUpperCase()]; return x?(Math.round(q)===1?x[0]:x[1]):String(u||'').toLowerCase(); };
+    const val=o=>k==='pal'?(o.pal?`<b>${nfm(o.pal,1)}</b> palete${Math.round(o.pal*10)/10>1?'s':''}`:'<small>sem palete no cadastro</small>'):`<b>${nfm(o.q)}</b> ${esc(ut(o.un,o.q))}`;
+    const sub=o=>[k==='pal'?nfm(o.q)+' '+ut(o.un,o.q):(o.pal?'≈ '+nfm(o.pal,1)+' palete'+(Math.round(o.pal*10)/10>1?'s':''):''),o.ncam+' caminh'+(o.ncam===1?'ão':'ões')].filter(Boolean).join(' · ');
+    const linha=(o,i)=>`<li class="bd-rkl"><span class="bd-rkn">${i+1}</span>${rkFoto(o.c)}<div class="bd-rkt"><b>${esc(o.c)}</b><span>${esc(o.nm)}</span><small>${esc(sub(o))}</small></div>
+      <div class="bd-rkbar"><i style="width:${o[k]>0?Math.max(1,Math.round(o[k]/max*100)):0}%"></i></div><span class="bd-rkv">${val(o)}</span></li>`;
+    return `<div class="bd-rk" role="dialog" aria-modal="true" aria-label="Ranking dos produtos" data-act="bd-rkx"><div class="bd-rkb" data-act="bd-rkin">
+      <header class="bd-rkh"><div><h2>Ranking dos produtos</h2><p>Caminhões que chegaram hoje (${esc(br(B.diaLive))}) · ${nC} caminh${nC===1?'ão':'ões'} · ${L.length} produto${L.length===1?'':'s'}${semIt?` · ${semIt} sem itens da carga`:''}</p></div>
+        <div class="bd-rkf"><div class="bd-rko" role="group" aria-label="Ordenar">${[['q','Quantidade'],['pal','Paletes']].map(([v,t])=>`<button type="button" data-act="bd-rkord" data-v="${v}" aria-pressed="${k===v}">${t}</button>`).join('')}</div><button type="button" class="bd-rkx" data-act="bd-rkx" aria-label="Fechar">✕</button></div></header>
+      ${L.length?`<ol class="bd-rkls">${L.map(linha).join('')}</ol>`:'<p class="bd-rkvz">Nenhum caminhão de hoje com os itens da carga ainda.</p>'}
+      ${k==='q'?'<p class="bd-rknt">Cada produto na sua unidade (sacos, fardos, baldes). Para comparar unidades diferentes, use Paletes.</p>':''}</div></div>`; }
   function totHtml(){ if(!B.tot) return ''; const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], pat=B.tot.src==='pat', d=pat?h0:(dias.includes(B.tot.dia)||B.tot.dia==='prox')?B.tot.dia:h0, ver=B.tot.ver||'falta', T=pat?totPatio(ver):totDia(d,ver), ls=T.ls;
     const S_=P.agSomaItens&&ls.length?P.agSomaItens(ls.map(i=>({c:i.c,d:i.d,un:i.un,q:i.q}))):null; B.totPdf={ls,S_,ver,pat,dia:d,nC:T.nFal+T.nFoi,nFoi:T.nFoi,nFal:T.nFal}; const n=(x,dd)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:dd==null?2:dd});
     let pf=0, sol=0, sc=0; ls.forEach(i=>{ const u=String(i.un||'').toUpperCase(), pp=S_&&S_.porCod[String(i.c).toUpperCase()]; if(u==='SC') sc+=i.q; if(pp>0){ const z=palSc(i.q,i.q/pp,i.un); pf+=z.f; if(u==='SC') sol+=z.r; } else if(u==='SC') sol+=i.q; });
@@ -749,7 +776,7 @@
       <nav class="bd-tvt" aria-label="Telas da TV"><button type="button" data-act="bd-tvaba" data-v="diario" aria-pressed="${ab==='diario'}">Diário de bordo</button><button type="button" data-act="bd-tvaba" data-v="agend" aria-pressed="${ab==='agend'}">Agendados</button></nav>
       <span class="bd-tvd">${esc(br(B.diaLive))}</span><div class="bd-tvk">${corpo.k}</div><div class="bd-tvc" data-rtv-clk>${rel}</div>${document.fullscreenElement?'':`<button type="button" class="bd-tvfs" data-act="bd-tvcheia" title="Ocupa a tela toda (ou aperte F11). Esc para sair.">⛶ Tela cheia</button>`}</header>
       ${B.tv.qOn?`<div class="bd-tvqb"><span aria-hidden="true">🔎</span><input id="bd-tvq" type="search" autocomplete="off" placeholder="Pesquisar: motorista, cliente, placa, carga, pedido ou nº" value="${esc(B.tv.q||'')}"><span id="bd-tvqn"></span><button type="button" data-act="bd-tvqx">✕ Fechar pesquisa</button></div>`:''}
-      <div class="bd-tvb">${corpo.h}</div>${tvItensHtml()}${tvCliHtml()}${B.ov&&(B.ov.dem||B.ov.f)?ovHtml():''}${itemBuscaHtml()}${totHtml()}<footer class="bd-tvf">${tvFiltros()}<span class="bd-tvmais" hidden></span><span class="r"><button type="button" class="bd-tvcong" data-act="bd-tot" title="Quanto de cada material nas cargas do dia">📦 Totais do dia</button><button type="button" class="bd-tvcong${B.tv.qOn?' on':''}" data-act="bd-tvq" title="Achar um caminhão ou uma carga na tela">🔎 Pesquisar</button><button type="button" class="bd-tvcong" data-act="bd-ib" title="Quanto de cada item nas cargas de hoje">🔍 Buscar item</button> <span class="tvtx" title="${B.tv.cong?'Parada nesta aba':'Troca de aba sozinha a cada '+segTV()+' s'} · atualiza sozinho">${B.tv.cong?'⏸ parada':'↻ '+segTV()+' s'}</span> <button type="button" class="bd-tvcong tvcg${B.tv.cong?' on':''}" data-act="bd-tvcong" title="${B.tv.cong?'Voltar a trocar entre Diário e Agendados':'Deixar esta aba parada na tela'}">${B.tv.cong?'▶ Voltar a trocar':'⏸ Congelar nesta aba'}</button></span></footer>${tvAtu()}</div>`; }
+      <div class="bd-tvb">${corpo.h}</div>${tvItensHtml()}${tvCliHtml()}${B.ov&&(B.ov.dem||B.ov.f)?ovHtml():''}${itemBuscaHtml()}${totHtml()}${rkHtml()}<footer class="bd-tvf">${tvFiltros()}<span class="bd-tvmais" hidden></span><span class="r"><button type="button" class="bd-tvcong" data-act="bd-rk" title="Ranking dos produtos dos caminhões que chegaram hoje">Ranking</button><button type="button" class="bd-tvcong" data-act="bd-tot" title="Quanto de cada material nas cargas do dia">📦 Totais do dia</button><button type="button" class="bd-tvcong${B.tv.qOn?' on':''}" data-act="bd-tvq" title="Achar um caminhão ou uma carga na tela">🔎 Pesquisar</button><button type="button" class="bd-tvcong" data-act="bd-ib" title="Quanto de cada item nas cargas de hoje">🔍 Buscar item</button> <span class="tvtx" title="${B.tv.cong?'Parada nesta aba':'Troca de aba sozinha a cada '+segTV()+' s'} · atualiza sozinho">${B.tv.cong?'⏸ parada':'↻ '+segTV()+' s'}</span> <button type="button" class="bd-tvcong tvcg${B.tv.cong?' on':''}" data-act="bd-tvcong" title="${B.tv.cong?'Voltar a trocar entre Diário e Agendados':'Deixar esta aba parada na tela'}">${B.tv.cong?'▶ Voltar a trocar':'⏸ Congelar nesta aba'}</button></span></footer>${tvAtu()}</div>`; }
   /* 27/11/2026 · TV dos motoristas ("uma tela para deixar lá com os freteiros"): só a fila de hoje, letra grande, sem cliente nem
      representante. Cada caminhão: nº, placa, primeiro nome, em que etapa está (Mix · Faturado · Carregado · Liberado) e há quanto tempo
      espera. Quem mudou de etapa nos últimos 3 minutos pisca em amarelo. Liberado fica 20 minutos com "pode sair" e some.
@@ -847,7 +874,7 @@
   /* rolagem sozinha: espera 5 s no alto, desce devagar até o fim, espera 6 s e volta ao alto. Para 60 s quando alguém rola/toca.
      Com a troca de aba ligada, a velocidade é calculada para chegar ao fim antes de trocar. */
   { let ult=0, fase='alto', fT=Date.now();
-    const parado=()=>Date.now()-(B.tv.mexeu||0)<60000||!!(B.ib||B.tot||B.tv.itens||B.tv.cli||B.tv.qOn||(B.ov&&(B.ov.dem||B.ov.f)));
+    const parado=()=>Date.now()-(B.tv.mexeu||0)<60000||!!(B.ib||B.tot||B.rk||B.tv.itens||B.tv.cli||B.tv.qOn||(B.ov&&(B.ov.dem||B.ov.f)));
     const passo=t=>{ requestAnimationFrame(passo); const dt=Math.min(100,t-(ult||t)); ult=t; if(S.view!=='bordotv'||tvMob()) return; const bx=document.querySelector('.bd-tvb.rola'); if(!bx) return;
       const max=bx.scrollHeight-bx.clientHeight; if(max<4){ fase='alto'; fT=Date.now(); return; } if(parado()){ fT=Date.now(); return; }
       if(B.tv.rolK!==(B.tv.aba||'diario')){ B.tv.rolK=B.tv.aba||'diario'; B.tv.rolY=0; bx.scrollTop=0; fase='alto'; fT=Date.now(); return; }
@@ -1591,6 +1618,10 @@
     if(a==='bd-faltapdf'){ faltaPdf(); return; }
     if(a==='bd-tot'){ B.tot={dia:v||B.diaLive,em:Date.now(),src:v&&B.tot?B.tot.src:(B.tv.aba==='agend'?'ag':'pat')}; B.tv.fixo=Date.now(); P.render(); return; }
     if(a==='bd-totx'){ B.tot=null; P.render(); return; }
+    if(a==='bd-rk'){ B.rk={em:Date.now(),ord:(B.rk&&B.rk.ord)||'q'}; B.tv.fixo=Date.now(); P.render(); return; }
+    if(a==='bd-rkin') return;
+    if(a==='bd-rkx'){ B.rk=null; P.render(); return; }
+    if(a==='bd-rkord'&&B.rk){ B.rk.ord=v; B.rk.em=Date.now(); P.render(); return; }
     if(a==='bd-totin') return;
     if(a==='bd-ib'){ B.ib={q:'',em:Date.now(),src:S.view==='bordotv'&&B.tv.aba==='agend'?'ag':'pat'}; B.tv.fixo=Date.now(); P.render(); setTimeout(()=>{ const i=document.getElementById('bd-ib-q'); if(i) i.focus(); },60); return; }
     if(a==='bd-ibx'){ B.ib=null; P.render(); return; }
@@ -1679,7 +1710,7 @@
     if(a==='bd-rcsv'){ const R=B.rel.d; if(!R) return; baixar('diario-de-bordo-'+B.rel.mes+'.csv',[['Dia','Ordem','Motorista','Cliente','Representante','Pedidos','Placa','Veículo','Chegada','Agenda','Tipo','Mix','Faturado','Carregado','Finalizado','No pátio (min)','Desistente','Motivo','Observação','Motivo da demora','Obs. da demora']].concat(ordena(R.ent).sort((a,b)=>String(a.dia).localeCompare(String(b.dia))).map(e=>[br(e.dia),e.ord,e.mot,e.cli,e.repNome,(e.peds||[]).join(' ')+(e.fora?' ('+e.fora+')':'')+(fjTxt(e)?' + '+fjTxt(e):''),e.placa,veicN(e.veic),hm(e.cheg),agTxt(e),tipoN(e)].concat(ETAPAS.map(([k])=>hm((e.et||{})[k]))).concat([patioMin(e),e.des?hm(e.des.em):'',e.des?e.des.motivo:'',e.obs||'',(e.dem||{}).motivo||'',(e.dem||{}).obs||''])))); return; } });
   /* TV: troca de aba sozinha (tocar numa aba segura ela por 2 min) */
   setInterval(()=>{ if(MTV()) return; if(S.view!=='bordotv'){ if(document.body.classList.contains('bd-tvon')) document.body.classList.remove('bd-tvon'); B.tv.cheia=false; return; }
-    const ag=Date.now(); /* 07/12/2026 ("tirar o fecha sozinha em 1 min da carga, tem momentos que precisa deixar aberto"): a janela dos itens da carga só fecha no X; enquanto aberta, a TV não troca de aba */ if(B.tv.cli&&ag-B.tv.cli.em>60000){ B.tv.cli=null; P.render(); } if(B.tv.qOn&&ag-(B.tv.qEm||0)>180000){ B.tv.qOn=false; B.tv.q=''; P.render(); } if(B.ib&&ag-B.ib.em>180000){ B.ib=null; P.render(); } if(B.tot&&ag-B.tot.em>180000){ B.tot=null; P.render(); } if(tvMob()||B.ib||B.tot||B.tv.itens||B.tv.cli||B.tv.qOn||(B.ov&&(B.ov.dem||B.ov.f))||B.tv.cong||ag-B.tv.fixo<120000) return; if(ag-B.tv.troca>=segTV()*1000){ B.tv.aba=B.tv.aba==='diario'?'agend':'diario'; B.tv.troca=ag; P.render(); } },1000);
+    const ag=Date.now(); /* 07/12/2026 ("tirar o fecha sozinha em 1 min da carga, tem momentos que precisa deixar aberto"): a janela dos itens da carga só fecha no X; enquanto aberta, a TV não troca de aba */ if(B.tv.cli&&ag-B.tv.cli.em>60000){ B.tv.cli=null; P.render(); } if(B.tv.qOn&&ag-(B.tv.qEm||0)>180000){ B.tv.qOn=false; B.tv.q=''; P.render(); } if(B.ib&&ag-B.ib.em>180000){ B.ib=null; P.render(); } if(B.tot&&ag-B.tot.em>180000){ B.tot=null; P.render(); } if(B.rk&&ag-B.rk.em>300000){ B.rk=null; P.render(); } if(tvMob()||B.ib||B.tot||B.rk||B.tv.itens||B.tv.cli||B.tv.qOn||(B.ov&&(B.ov.dem||B.ov.f))||B.tv.cong||ag-B.tv.fixo<120000) return; if(ag-B.tv.troca>=segTV()*1000){ B.tv.aba=B.tv.aba==='diario'?'agend':'diario'; B.tv.troca=ag; P.render(); } },1000);
   /* 27/11/2026: o navegador só deixa ocupar a tela toda depois de um clique: na TV sozinha, o primeiro clique em qualquer lugar já põe em tela cheia */
   document.addEventListener('click',ev=>{ try{ if((S.view!=='bordotv'&&!MTV())||document.fullscreenElement||!document.body.classList.contains('bd-tvon')) return; if(ev.target.closest&&ev.target.closest('[data-act]')) return;
     document.documentElement.requestFullscreen&&document.documentElement.requestFullscreen().then(()=>P.render()).catch(()=>{}); }catch(e){} },true);
@@ -2018,6 +2049,23 @@
   .bd-tvtab thead tr{font-size:.64em!important}.bd-tvtab thead th{font-weight:800;letter-spacing:.02em}
   .bd-tvtab.pad td{line-height:1.12}
   .bd-tvb .bd-tvtab tbody button{text-transform:inherit}
+  /* 13/12 20h10 ("está muito infantil o design"): visual sóbrio, igual ao resto da TV — sem emoji, sem cores de pódio, uma cor só nas barras */
+  .bd-rk{position:fixed;inset:0;z-index:60;background:rgba(8,24,34,.6);display:grid;place-items:center;padding:2.5vh 2.5vw}
+  .bd-rkb{width:100%;max-width:1600px;max-height:95vh;overflow:auto;background:#fff;border-radius:6px;box-shadow:0 16px 48px rgba(0,0,0,.3);font-size:clamp(13px,1.05vw,22px)}
+  .bd-rkh{display:flex;justify-content:space-between;align-items:center;gap:1em;position:sticky;top:0;z-index:1;background:#163c52;color:#fff;padding:.8em 1.3em}
+  .bd-rkh h2{margin:0;font-size:1.45em;font-weight:700;letter-spacing:.01em;color:#fff}.bd-rkh p{margin:.15em 0 0;color:#b9cad4;font-size:.9em}
+  .bd-rkf{display:flex;gap:.8em;align-items:center}.bd-rko{display:flex;border:1px solid rgba(255,255,255,.35);border-radius:4px;overflow:hidden}
+  .bd-rko button{border:0;background:transparent;color:#dce6ec;font:inherit;font-size:.9em;font-weight:600;padding:.4em 1em;cursor:pointer}.bd-rko button[aria-pressed="true"]{background:#fff;color:#163c52}
+  .bd-rkx{width:2.1em;height:2.1em;border-radius:4px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-size:1em;cursor:pointer}
+  .bd-rkls{list-style:none;margin:0;padding:.3em 1.3em .6em}
+  .bd-rkl{display:grid;grid-template-columns:2.2em 3.8em minmax(12em,30%) minmax(0,1fr) 9.5em;gap:.9em;align-items:center;padding:.55em 0;border-bottom:1px solid #e3e9ed}
+  .bd-rkn{font-size:1.25em;font-weight:700;color:#5b6e78;text-align:right;font-variant-numeric:tabular-nums}
+  .bd-rkft{width:3.8em;height:3.8em;border-radius:3px;object-fit:contain;background:#fff;border:1px solid #e3e9ed}.bd-rkft.vz{display:grid;place-items:center;font-size:.62em;color:#9aa7ae;text-align:center;width:6.1em;height:6.1em;background:#f6f8f9}
+  .bd-rkt{display:flex;flex-direction:column;min-width:0;line-height:1.2}.bd-rkt b{font-size:1.1em;color:#163c52}.bd-rkt span{color:#34505f;font-size:.92em;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;text-transform:uppercase}.bd-rkt small{color:#6b7c85;font-size:.78em;margin-top:.15em}
+  .bd-rkbar{height:1.1em;background:#eef2f5;border-radius:2px;overflow:hidden}.bd-rkbar i{display:block;height:100%;background:#2b6c8f}
+  .bd-rkv{text-align:right;white-space:nowrap;color:#34505f;font-size:.95em;font-variant-numeric:tabular-nums}.bd-rkv b{font-size:1.35em;color:#163c52}.bd-rkv small{font-size:.8em;color:#8a99a1}
+  .bd-rkvz{padding:2em;text-align:center;color:#4f616b}.bd-rknt{margin:0;padding:0 1.6em 1em;color:#8a99a1;font-size:.8em}
+  @media (max-width:760px){ .bd-rkb{font-size:14px} .bd-rkh{flex-wrap:wrap} .bd-rkl{grid-template-columns:1.6em 3em minmax(0,1fr) 6.5em} .bd-rkbar{grid-column:3/5} .bd-rkft{width:3em;height:3em} }
   footer.bd-tvf .bd-tvfl{display:flex;align-items:center;gap:.45em;flex:0 1 auto;min-width:0}
   .bd-tvfl .bd-tvcong{margin-left:0}.bd-tvfl .bd-tvcong[aria-pressed="true"]{background:#163c52;color:#fff;border-color:#163c52}
   .bd-tvb.rola .bd-tvtab .cl2{overflow-wrap:normal;word-break:normal}

@@ -108,6 +108,14 @@
   body.bd-prem .bd-tvtab tbody tr.fat td:first-child{border-left:6px solid var(--pfab)!important;color:var(--pfai)!important}
   body.bd-prem .bd-tvtab tbody tr.fat td.tet:not(.atr):not(.pend),body.bd-prem .bd-tvtab tbody tr.fat td.tet:not(.atr):not(.pend) *{color:var(--pfai)!important;font-weight:800!important}
   body.pf #view table.bd-tab tbody tr.fat td{background:#e6effb!important}body.pf #view table.bd-tab tbody tr.fat td:first-child{box-shadow:inset 4px 0 0 #2f6fbf}
+  /* 14/12 17h01 ("o carrega amanhã também está se misturando com os outros"): quem fica para amanhã (pernoite) = linha cinza (14/12 17h03: "fica cinza"),
+     letra apagada e o AMANHÃ num selo cinza escuro; não compete com o azul (faturado) nem com o verde (finalizado) */
+  body.bd-prem{--ppn:#dfe3e7;--ppni:#4b565d;--ppnb:#6b7780}body.bd-prem.bd-esc{--ppn:#2a3238;--ppni:#b9c3ca;--ppnb:#7d8a94}
+  body.bd-prem .bd-tvtab tbody tr.bd-pn,body.bd-prem .bd-tvtab tbody tr.bd-pn:nth-child(even){background:var(--ppn)!important}
+  body.bd-prem .bd-tvtab tbody tr.bd-pn td{opacity:.8}body.bd-prem .bd-tvtab tbody tr.bd-pn td:first-child{opacity:1;border-left:6px solid var(--ppnb)!important;color:var(--ppni)!important}
+  body.bd-prem .bd-tvtab tbody tr.bd-pn td.pern{opacity:1;background:transparent!important;overflow:visible!important;text-overflow:clip!important}html body.bd-prem .bd-tvtab tbody tr td.tet.pern>button.bd-tvet{font-size:.74em!important;letter-spacing:0!important}
+  body.bd-prem .bd-tvtab tbody tr td.tet.pern>*,html body.bd-prem .bd-tvtab tbody tr td.tet.pern>button.bd-tvet{display:inline-block;background:var(--ppnb)!important;color:#fff!important;border-radius:.4em;padding:.1em .35em;font-size:.78em!important;letter-spacing:0!important;font-weight:800!important;max-width:none!important;width:auto!important;min-width:0!important;overflow:visible!important;white-space:nowrap}body.bd-prem .bd-tvtab td.pern>* *{color:#fff!important}
+  body.pf #view table.bd-tab tbody tr.bd-pn td{background:#e6e9ec!important;color:#4b565d}body.pf #view table.bd-tab tbody tr.bd-pn td:first-child{box-shadow:inset 4px 0 0 #6b7780}
   body.bd-prem .bd-tvtab td.tet.atr,body.bd-prem .bd-tvtab td.tet.atr *{color:var(--pa)!important;font-weight:800!important;background:transparent!important}
   body.bd-prem .bd-tvtab td.tet.pend,body.bd-prem .bd-tvtab td.tet.pend *{color:var(--pw)!important;font-weight:700!important;background:transparent!important}
   body.bd-prem .bd-tvtab td.tet button,body.bd-prem .bd-tvtab td.tet .bd-tvet{background:transparent!important;box-shadow:none!important;border:0!important}

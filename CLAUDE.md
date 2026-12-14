@@ -1370,3 +1370,6 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v451 (14/12/2026) — Faturados em azul no Diário (TV e tela)
 - modulos/bordo.js: linha ganha classe `fat` quando estado pend e e.et.fat (faturado, ainda no pátio), na TV e no Diário de bordo. modulos/visual-fat.js: tr.fat azul (claro #dceafb / escuro #12304f, borda esquerda azul, hora do Faturado em azul forte); finalizado continua verde. teste-tvfataz (7). teste-bordo segue 53/56 (as 3 falhas antigas).
+
+## v452 (14/12/2026) — "Carrega amanhã" (pernoite) destacado
+- modulos/visual-fat.js: tr.bd-pn (fica para amanhã) cinza na TV (claro #dfe3e7 / escuro #2a3238), borda esquerda cinza escura, letra um pouco apagada e o AMANHÃ num selo cinza escuro (td.tet.pern>button.bd-tvet); no Diário de bordo também. Cores: verde = finalizado, azul = faturado, cinza = amanhã. teste-tvfataz (8).

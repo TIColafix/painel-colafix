@@ -10,24 +10,34 @@
 "use strict";
 function tpcN(x,d){ return Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?0:d}); }
 function tpcCurto(t){ return String(t||'').replace(/^[A-Z]{1,4}\d{3,6}\s*[-—]\s*/,'').replace(/^ARGAMASSA\s+/i,''); }
-function tpcDados(){ const A=window.__agend; if(!A||!A.lido||!A.lido.a) return null;
+/* 14/12 13h38 ("os dias de hoje e amanhã podem ser filtros de dia, pra gente ver o que falta produzir dos dias"): o Controle PCP por linha
+   tem os dias (Hoje · próximo dia útil · o seguinte · "Até <3º dia>", como nas Cargas do dia). Para o dia escolhido: as cargas desse dia
+   e o que falta produzir para elas = itens que saem nesse dia com saldo da base − tudo que sai de hoje até esse dia < 0 (falta = o que
+   desse dia não está coberto; "já hoje" = já falta para as cargas de hoje). Dia guardado no aparelho (tpcDia). */
+S.tpcDia=(()=>{ try{ const v=localStorage.getItem('tpcDia'); return v==='ac'?'ac':(v!=null&&+v>=0&&+v<=2?+v:0); }catch(e){ return 0; } })();
+function tpcDados(k){ const A=window.__agend; if(!A||!A.lido||!A.lido.a) return null; if(k==null) k=S.tpcDia;
   const D=cgdDados(), R=(()=>{ try{ return anlDados(); }catch(e){ return null; } })(), h=hojeStr(), ds=D.ds, LT=linhasOrd();
   const lin=c=>{ const ls=cgdLinhas(c); return ls.find(l=>LT.includes(l))||ls[0]||''; };
-  const its=Object.values(D.m).map(o=>{ const x=R&&R.por[o.c], saldo=x?Math.max(0,+x.base||0):null, q0=o.q[0]||0, q1=o.q[1]||0;
-    return {o,c:o.c,d:o.d||(x&&x.d)||'',un:o.un,q0,q1,saldo,dep0:saldo==null?null:saldo-q0,dep1:saldo==null?null:saldo-q0-q1,l:lin(o.c)}; }).filter(i=>i.q0||i.q1);
+  const its=Object.values(D.m).map(o=>{ const x=R&&R.por[o.c], saldo=x?Math.max(0,+x.base||0):null, q=[o.q[0]||0,o.q[1]||0,o.q[2]||0];
+    return {o,c:o.c,d:o.d||(x&&x.d)||'',un:o.un,q,q0:q[0],q1:q[1],saldo,l:lin(o.c)}; }).filter(i=>i.q[0]||i.q[1]||i.q[2]);
+  const qd=(i,kk)=>kk==='ac'?i.q[0]+i.q[1]+i.q[2]:i.q[kk], cum=(i,kk)=>kk==='ac'?qd(i,'ac'):i.q.slice(0,kk+1).reduce((a,b)=>a+b,0);
   const pal=xs=>{ try{ const P=window.Painel; return P&&P.agSomaItens?P.agSomaItens(xs):null; }catch(e){ return null; } };
-  const lado=(xs,k)=>{ const q=i=>k?i.q1:i.q0, ys=xs.filter(i=>q(i)>0), r=pal(ys.map(i=>({c:i.c,d:i.d,un:i.un,q:q(i)}))), cg=new Set();
-    ys.forEach(i=>i.o.cargas.filter(z=>z.k===k).forEach(z=>cg.add(z.carga||z.id)));
-    return {sc:ys.filter(i=>String(i.un||'').toUpperCase()==='SC').reduce((a,i)=>a+q(i),0),pal:r&&r.pal>0?r.pal:0,cargas:cg.size,mat:ys.length}; };
+  const lado=(xs,kk)=>{ const ys=xs.filter(i=>qd(i,kk)>0), r=pal(ys.map(i=>({c:i.c,d:i.d,un:i.un,q:qd(i,kk)}))), cg=new Set();
+    ys.forEach(i=>i.o.cargas.filter(z=>kk==='ac'||z.k===kk).forEach(z=>cg.add(z.carga||z.id)));
+    return {sc:ys.filter(i=>String(i.un||'').toUpperCase()==='SC').reduce((a,i)=>a+qd(i,kk),0),pal:r&&r.pal>0?r.pal:0,cargas:cg.size,mat:ys.length}; };
   const abertas=(typeof ordAbertas==='function'?ordAbertas():(S.ordens||[]).filter(o=>o.status==='aberta'));
   const ordDe=c=>abertas.filter(o=>codigoDe(o)===c).map(o=>({o,pend:Math.max(0,(+o.total||0)-entregueDe(o))})).filter(z=>z.pend>0).sort((a,b)=>dataEf(a.o).localeCompare(dataEf(b.o)));
   const feitoHoje=l=>{ let t=0; (S.entregas||[]).forEach(e=>{ if(e.anula||e.anulada||!e.em||hojeStr(new Date(e.em))!==h) return; const o=ordById(e.ordem); if((o&&o.linha||e.linha)===l) t+=+e.qtd||0; }); return t; };
+  const faltaDe=xs=>xs.filter(i=>i.saldo!=null&&qd(i,k)>0&&i.saldo-cum(i,k)<0).map(i=>{ const f=Math.min(qd(i,k),cum(i,k)-i.saldo), os=ordDe(i.c), pend=os.reduce((a,z)=>a+z.pend,0);
+      return Object.assign({},i,{falta:f,hoje:i.saldo-i.q[0]<0,os,pend,cobre:pend>=f}); }).sort((a,b)=>(b.hoje-a.hoje)||b.falta-a.falta);
   const linhas=LT.concat(its.some(i=>!i.l)?['']:[]).map(l=>{ const xs=its.filter(i=>i.l===l);
-    const falta=xs.filter(i=>i.dep1!=null&&i.dep1<0).map(i=>{ const os=ordDe(i.c), pend=os.reduce((a,z)=>a+z.pend,0), f=-i.dep1; return Object.assign({},i,{falta:f,hoje:i.dep0<0,os,pend,cobre:pend>=f}); }).sort((a,b)=>(b.hoje-a.hoje)||b.falta-a.falta);
     const hoje=l?abertas.filter(o=>o.linha===l&&ateIni(o)===h).sort((a,b)=>((+a.seq||1e9)-(+b.seq||1e9))):[];
     let agora=null; try{ if(l&&typeof gxLinhaAgora==='function') agora=gxLinhaAgora(l); }catch(e){}
-    return {l,c0:lado(xs,0),c1:lado(xs,1),falta,hoje,agora,feito:l?feitoHoje(l):0}; }).filter(L=>L.l||L.c0.mat||L.c1.mat||L.falta.length);
-  return {ds,linhas,its}; }
+    const c=lado(xs,k); return {l,c,tem:xs.length>0,falta:faltaDe(xs),hoje,agora,feito:l?feitoHoje(l):0}; }).filter(L=>L.l||L.tem||L.falta.length);
+  const cargasDia=kk=>{ const s0=new Set(); its.forEach(i=>i.o.cargas.filter(z=>kk==='ac'||z.k===kk).forEach(z=>s0.add(z.carga||z.id))); return s0.size; };
+  return {ds,linhas,its,k,lado:kk=>lado(its,kk),cargasDia}; }
+function tpcNomeDia(k,ds){ const h=hojeStr(), d=k==='ac'?ds[2]:ds[k], w=AGP_DS[new Date(d+'T12:00:00').getDay()];
+  return k==='ac'?{t:'Até '+w+' '+dm(d),c:'até '+w+' '+dm(d)}:k===0?{t:'Hoje · '+w+' '+dm(d),c:'hoje'}:d===addDias(h,1)?{t:'Amanhã · '+w+' '+dm(d),c:'amanhã'}:{t:w+' '+dm(d),c:w+' '+dm(d)}; }
 /* 14/12 12h14 ("essa parte é essencial, como podemos incluir?", foto da tela Cargas do dia da Análise): o Controle PCP tem 2 visões —
    "Por linha" (os cartões) e "Cargas do dia" (a tela inteira das Cargas do dia: dias, totais, empresas, sem saldo, filtros de empresa e linha,
    a tabela e o PDF), numa área que rola dentro da TV. A escolha fica guardada no aparelho (tpcVis). */
@@ -38,43 +48,46 @@ function tvPcp(){ const X=tpcDados(); if(!X) return {k:'',h:'<p class="bd-tvvz">
     Promise.resolve().then(tpcCabe); setTimeout(tpcCabe,250);
     const ds=X.ds, cg=k=>{ const s0=new Set(); X.its.forEach(i=>i.o.cargas.filter(z=>z.k===k).forEach(z=>s0.add(z.carga||z.id))); return s0.size; };
     return {k:`<span>Cargas hoje <b>${cg(0)}</b></span><span>Amanhã <b>${cg(1)}</b></span>`,h:`<div class="tpc tpc-cv">${tpcSeg()}<div class="tpc-cgw">${c}</div></div>`}; }
-  const {ds,linhas}=X, nmD=d=>(AGP_DS?AGP_DS[new Date(d+'T12:00:00').getDay()]+' ':'')+dm(d);
-  const tot=k=>linhas.reduce((a,L)=>{ const c=k?L.c1:L.c0; a.pal+=c.pal; a.sc+=c.sc; return a; },{pal:0,sc:0});
-  const cgT=k=>{ const s=new Set(); X.its.forEach(i=>i.o.cargas.filter(z=>z.k===k).forEach(z=>s.add(z.carga||z.id))); return s.size; };
-  const t0=tot(0), t1=tot(1), nf=linhas.reduce((a,L)=>a+L.falta.length,0), nfH=linhas.reduce((a,L)=>a+L.falta.filter(f=>f.hoje).length,0), sem=linhas.reduce((a,L)=>a+L.falta.filter(f=>!f.os.length).length,0), curta=linhas.reduce((a,L)=>a+L.falta.filter(f=>f.os.length&&!f.cobre).length,0), feito=linhas.reduce((a,L)=>a+L.feito,0);
-  const k=`<span>Cargas hoje <b>${cgT(0)}</b></span><span>Amanhã <b>${cgT(1)}</b></span><span>Falta produzir <b>${nf}</b></span><span>Feito hoje <b>${tpcN(feito)} sc</b></span>`;
-  const st=a=>a?`<span class="tpc-st ${a.c}">${esc(a.st)}</span>`:'';
-  const cgTile=(rot,c,d)=>`<div class="tpc-cg${c.mat?'':' vz'}"><small>${esc(rot)} <i>${esc(nmD(d))}</i></small>${c.mat?`<b class="num">${c.pal?tpcN(c.pal,1)+' <em>pal.</em>':tpcN(c.sc)+' <em>sc</em>'}</b><span>${c.pal?tpcN(c.sc)+' sc · ':''}${c.cargas} carga${c.cargas===1?'':'s'} · ${c.mat} ite${c.mat===1?'m':'ns'}</span>`:'<b>—</b><span>nada para carregar</span>'}</div>`;
-  const ordL=o=>{ const f=entregueDe(o), t=+o.total||0, pc=t?Math.min(100,f/t*100):0; return `<button type="button" class="tpc-op" data-act="tpc-op" data-v="${esc(o._id)}" title="${esc(o.produto||'')}"><span class="tpc-on num">${esc(String(o.num))}</span><span class="tpc-od">${esc(tpcCurto(o.produto))}</span><span class="tpc-ob"><i style="width:${pc.toFixed(0)}%"></i></span><span class="tpc-oq num">${tpcN(f)}/${tpcN(t)}</span></button>`; };
-  const falL=f=>`<button type="button" class="tpc-fl${f.hoje?' hj':''}" data-act="cgd-it" data-c="${esc(f.c)}" title="${esc(f.d)}"><span class="tpc-fc"><b>${esc(f.c)}</b><small>${esc(tpcCurto(f.d))}</small></span><span class="tpc-fq num">−${tpcN(f.falta)} <small>${esc(String(f.un||'').toLowerCase())}</small><small class="tpc-fd">${f.hoje?'já hoje':'amanhã'}</small></span>
-    <span class="tpc-fo">${f.os.length?`<b class="${f.cobre?'ok':'pa'}">OP ${esc(f.os.map(z=>z.o.num).slice(0,2).join(', '))}${f.os.length>2?' +'+(f.os.length-2):''}</b><small>${f.cobre?'cobre':'cobre '+tpcN(f.pend)+' de '+tpcN(f.falta)}</small>`:'<b class="sem">sem ordem</b>'}</span></button>`;
-  const card=(L,mx0)=>{ const mx=S.tpcAb&&S.tpcAb[L.l]?99:mx0; return `<section class="tpc-l"><header><h3>${esc(L.l||'Sem linha')}</h3>${st(L.agora)}</header>
-    ${L.l?`<div class="tpc-ag">${L.agora&&L.agora.t?`<p class="tpc-at">${esc(L.agora.t)}${L.agora.s?` <small>${esc(L.agora.s)}</small>`:''}</p>`:''}
-      <div class="tpc-sec"><b>Ordens de hoje</b><span class="num">feito hoje ${tpcN(L.feito)} sc</span></div>${L.hoje.length?L.hoje.slice(0,mx).map(ordL).join('')+(L.hoje.length>mx?`<button type="button" class="tpc-mais" data-act="tpc-mais" data-v="${esc(L.l)}">+${L.hoje.length-mx} ordem${L.hoje.length-mx===1?'':'s'}</button>`:''):'<p class="tpc-vz">Nenhuma ordem para hoje.</p>'}</div>`:''}
-    <div class="tpc-sec"><b>Cargas</b></div><div class="tpc-cgs">${cgTile('Hoje',L.c0,ds[0])}${cgTile('Amanhã',L.c1,ds[1])}</div>
-    <div class="tpc-sec"><b>Falta produzir</b><span>${L.falta.length?L.falta.length+' ite'+(L.falta.length===1?'m':'ns'):''}</span></div>${L.falta.length?L.falta.slice(0,mx+1).map(falL).join('')+(L.falta.length>mx+1?`<button type="button" class="tpc-mais" data-act="tpc-mais" data-v="${esc(L.l)}">+${L.falta.length-mx-1} ite${L.falta.length-mx-1===1?'m':'ns'}</button>`:''):'<p class="tpc-vz ok">✓ O saldo cobre as cargas de hoje e amanhã.</p>'}${mx===99?`<button type="button" class="tpc-mais" data-act="tpc-mais" data-v="${esc(L.l)}">mostrar menos</button>`:''}</section>`; };
-  const res=`<div class="tpc-res"><div><small>Carregar hoje</small><b class="num">${t0.pal?tpcN(t0.pal,1)+' pal.':tpcN(t0.sc)+' sc'}</b><span>${tpcN(t0.sc)} sc · ${cgT(0)} carga${cgT(0)===1?'':'s'}</span></div><div><small>Carregar amanhã</small><b class="num">${t1.pal?tpcN(t1.pal,1)+' pal.':tpcN(t1.sc)+' sc'}</b><span>${tpcN(t1.sc)} sc · ${cgT(1)} carga${cgT(1)===1?'':'s'}</span></div>
-    <div class="${nfH?'at':''}"><small>Sem saldo para hoje</small><b class="num">${nfH}</b><span>${nf} até amanhã</span></div><div class="${sem?'at':''}"><small>Sem ordem aberta</small><b class="num">${sem}</b><span>${sem?'precisa abrir ordem':nf?'todas com ordem':'nada faltando'}${curta?' · '+curta+' com ordem menor':''}</span></div><div><small>Feito hoje</small><b class="num">${tpcN(feito)} sc</b><span>todas as linhas</span></div></div>`;
-  /* 14/12 12h10 ("está cortando as outras linhas"): todas as linhas numa fileira (até 6; mais que isso, 2 fileiras), linha sem nada hoje
-     e amanhã vira só o nome numa faixa, e a tela toda diminui a letra até caber em cima do rodapé (tpcCabe) */
-  const vazia=L=>L.l&&!L.c0.mat&&!L.c1.mat&&!L.falta.length&&!L.hoje.length&&(!L.agora||L.agora.c==='neu');
-  const vis=linhas.filter(L=>!vazia(L)), par=linhas.filter(vazia), n=vis.length, cols=n<=6?n:Math.ceil(n/2), mx=n>4?4:5;
+  const {ds,linhas}=X, k0=X.k, nd=tpcNomeDia(k0,ds), T=X.lado(k0), nC=X.cargasDia(k0);
+  const nf=linhas.reduce((a,L)=>a+L.falta.length,0), nfH=linhas.reduce((a,L)=>a+L.falta.filter(f=>f.hoje).length,0), sem=linhas.reduce((a,L)=>a+L.falta.filter(f=>!f.os.length).length,0), curta=linhas.reduce((a,L)=>a+L.falta.filter(f=>f.os.length&&!f.cobre).length,0), feito=linhas.reduce((a,L)=>a+L.feito,0);
+  const k=`<span>Cargas ${esc(nd.c)} <b>${nC}</b></span><span>Falta produzir <b>${nf}</b></span><span>Feito hoje <b>${tpcN(feito)} sc</b></span>`;
+  const dias=`<nav class="tpc-dias" aria-label="Dia">${[0,1,2,'ac'].map(kk=>`<button type="button" data-act="tpc-dia" data-v="${kk}" aria-pressed="${kk===k0}">${esc(tpcNomeDia(kk,ds).t)}<small>${X.cargasDia(kk)} carga${X.cargasDia(kk)===1?'':'s'}</small></button>`).join('')}</nav>`;
+  const res=`<div class="tpc-res"><div><small>Carregar ${esc(nd.c)}</small><b class="num">${T.pal?tpcN(T.pal,1)+' pal.':tpcN(T.sc)+' sc'}</b><span>${tpcN(T.sc)} sc · ${nC} carga${nC===1?'':'s'}</span></div>
+    <div class="${nf?'at':''}"><small>Sem saldo ${esc(nd.c)}</small><b class="num">${nf}</b><span>${nfH&&k0!==0?nfH+' já faltam hoje':nf?'itens das cargas':'o saldo cobre'}</span></div><div class="${sem?'at':''}"><small>Sem ordem aberta</small><b class="num">${sem}</b><span>${sem?'precisa abrir ordem':nf?'todas com ordem':'nada faltando'}${curta?' · '+curta+' com ordem menor':''}</span></div><div><small>Feito hoje</small><b class="num">${tpcN(feito)} sc</b><span>todas as linhas</span></div></div>`;
+  const vazia=L=>L.l&&!L.c.mat&&!L.falta.length&&!L.hoje.length&&(!L.agora||L.agora.c==='neu');
   Promise.resolve().then(tpcCabe); setTimeout(tpcCabe,250);
-  /* 14/12 12h52 ("ficou muito pequeno, acho que pode ser por linha e eu vou mudando de linha"): uma linha por vez, grande, com os botões
-     das linhas em cima (bolinha = situação, número = itens faltando); ← → também trocam. A linha escolhida fica guardada no aparelho (tpcLin). */
-  const LS=linhas.filter(L=>L.l||!vazia(L)); let sel=LS.find(L=>L.l===S.tpcLin); if(!sel) sel=vis[0]||LS[0];
+  /* 14/12 12h52: uma linha por vez (botões das linhas; ← → trocam; tpcLin guardado no aparelho) */
+  const LS=linhas.filter(L=>L.l||!vazia(L)); let sel=LS.find(L=>L.l===S.tpcLin); if(!sel) sel=LS.find(L=>!vazia(L))||LS[0];
   const chipL=L=>`<button type="button" data-act="tpc-lin" data-v="${esc(L.l)}" aria-pressed="${L===sel}" class="${vazia(L)?'vz':''}"><i class="tpc-dot ${L.agora?L.agora.c:'neu'}"></i>${esc(L.l||'Sem linha')}${L.falta.length?`<small>${L.falta.length}</small>`:''}</button>`;
-  return {k,h:`<div class="tpc">${tpcSeg()}${res}<nav class="tpc-lsel" aria-label="Linha">${LS.map(chipL).join('')}</nav>${sel?cardG(sel):''}</div>`}; }
-function cardG(L){ const st=a=>a?`<span class="tpc-st ${a.c}">${esc(a.st)}</span>`:'';
+  return {k,h:`<div class="tpc"><div class="tpc-top">${tpcSeg()}${dias}</div>${res}<nav class="tpc-lsel" aria-label="Linha">${LS.map(chipL).join('')}</nav>${sel?cardG(sel,X):''}</div>`}; }
+/* 14/12 13h44 ("preciso da informação das ordens do almoxarifado que estão na TV do almox, de forma compacta, para ter tudo na mesma tela"):
+   os ranchos de hoje da linha, como no Monitor do almoxarifado (vTvnMon, js/16): cada OP com a situação do rancho (tvnRanSit) e as 4 etapas
+   (anexado · enviado · separado · entregue), mais os pedidos de material abertos da linha. */
+function tpcAlmox(l){ try{ if(!l||typeof corLista!=='function'||typeof tvnRanSit!=='function') return ''; const h=hojeStr();
+    const rs=corLista(l,h).filter(x=>!x._pv).map(o=>({o,s:tvnRanSit(o)})).sort((a,b)=>(a.s.ent?1:0)-(b.s.ent?1:0)), ne=rs.filter(r=>r.s.ent).length;
+    const peds=(S.pedmat||[]).filter(p=>p.linha===l);
+    if(!rs.length&&!peds.length) return `<div class="tpc-alx"><div class="tpc-sec"><b>Almoxarifado · ranchos</b></div><p class="tpc-vz">Nenhuma ordem com rancho hoje.</p></div>`;
+    return `<div class="tpc-alx"><div class="tpc-sec"><b>Almoxarifado · ranchos</b><span>${ne} de ${rs.length} entregue${rs.length===1?'':'s'}</span></div>
+      ${rs.map(({o,s})=>`<div class="tpc-rc ${s.c}"><span class="tpc-on num">${esc(String(o.num||''))}</span><span class="tpc-od">${esc(codigoDe(o))}</span><span class="tpc-et">${[0,1,2,3].map(i=>`<i class="${i<s.n?'on':''}"></i>`).join('')}</span><b>${esc(s.t)}</b></div>`).join('')}
+      ${peds.map(p=>`<div class="tpc-rc ${p.urgente?'crit':'warn'}"><span class="tpc-on">${p.urgente?'URGENTE':'Pedido'}</span><span class="tpc-od">${esc(p.item||p.descricao||p.codigo||'material')} · ${esc(String(p.qtd||''))} ${esc(p.un||'')}</span><b>há ${esc(typeof pmIdade==='function'?pmIdade(p.em):'')}</b></div>`).join('')}</div>`; }catch(e){ console.warn('[tv pcp] almox',e); return ''; } }
+/* 14/12 13h41 ("no espaço que está sobrando no Controle PCP pode colocar os desenhos dos silos?"): embaixo das cargas, os silos da linha
+   (cimento e areia de Ajustes → Silos de cada linha), desenhados como na tela dos silos, com o nível de agora; linha sem silo marcado
+   mostra todos os silos. */
+function tpcSilos(l){ try{ const sal=saldoPorSilo(), todos=S.cfg.silos||[]; if(!todos.length) return '';
+    const ids=l?[...new Set(smSilos('siloConsumo',l).concat(smSilos('siloConsumoAreia',l)).map(x=>x.sid))]:[]; const ss=(ids.length?todos.filter(x=>ids.includes(x.id)):todos);
+    if(!ss.length) return '';
+    return `<div class="tpc-sw"><div class="tpc-sec"><b>Silos${ids.length?' da linha':''}</b></div><div class="tpc-sils">${ss.map(x=>{ const u=sal[x.id], cap=+x.cap||0, pc=u&&cap?u.q/cap:0, nv=nivel(pc);
+      return `<div class="tpc-sil" title="${esc(x.nome)}${u?' · '+f1(u.q)+' t de '+cap+' t':''}">${tankSvg(u?pc:0,u?nv.fill:'var(--ok)',46,96,1.5)}<b>${esc(x.nome)}</b><small>${esc(x.grupo||'')}</small><span class="num" style="color:${u?nv.ink:'inherit'}">${u?f1(u.q)+' t':'—'}</span><small class="num">${u&&cap?f1(Math.min(9.99,pc)*100)+'%':'sem medição'}</small></div>`; }).join('')}</div></div>`; }catch(e){ return ''; } }
+function cardG(L,X){ const st=a=>a?`<span class="tpc-st ${a.c}">${esc(a.st)}</span>`:'';
   const ordL=o=>{ const f=entregueDe(o), t=+o.total||0, pc=t?Math.min(100,f/t*100):0; return `<button type="button" class="tpc-op" data-act="tpc-op" data-v="${esc(o._id)}" title="${esc(o.produto||'')}"><span class="tpc-on num">${esc(String(o.num))}</span><span class="tpc-od">${esc(tpcCurto(o.produto))}</span><span class="tpc-ob"><i style="width:${pc.toFixed(0)}%"></i></span><span class="tpc-oq num">${tpcN(f)}/${tpcN(t)}</span></button>`; };
-  const ds=tpcDados().ds, nmD=d=>(AGP_DS?AGP_DS[new Date(d+'T12:00:00').getDay()]+' ':'')+dm(d);
-  const cgTile=(rot,c,d)=>`<div class="tpc-cg${c.mat?'':' vz'}"><small>${esc(rot)} <i>${esc(nmD(d))}</i></small>${c.mat?`<b class="num">${c.pal?tpcN(c.pal,1)+' <em>pal.</em>':tpcN(c.sc)+' <em>sc</em>'}</b><span>${c.pal?tpcN(c.sc)+' sc · ':''}${c.cargas} carga${c.cargas===1?'':'s'} · ${c.mat} ite${c.mat===1?'m':'ns'}</span>`:'<b>—</b><span>nada para carregar</span>'}</div>`;
-  const falL=f=>`<button type="button" class="tpc-fl${f.hoje?' hj':''}" data-act="cgd-it" data-c="${esc(f.c)}" title="${esc(f.d)}"><span class="tpc-fc"><b>${esc(f.c)}</b><small>${esc(tpcCurto(f.d))}</small></span><span class="tpc-fq num">−${tpcN(f.falta)} <small>${esc(String(f.un||'').toLowerCase())}</small><small class="tpc-fd">${f.hoje?'já hoje':'amanhã'}</small></span>
+  const ds=X.ds, nd=tpcNomeDia(X.k,ds);
+  const cgTile=(rot,c)=>`<div class="tpc-cg${c.mat?'':' vz'}"><small>${esc(rot)}</small>${c.mat?`<b class="num">${c.pal?tpcN(c.pal,1)+' <em>pal.</em>':tpcN(c.sc)+' <em>sc</em>'}</b><span>${c.pal?tpcN(c.sc)+' sc · ':''}${c.cargas} carga${c.cargas===1?'':'s'} · ${c.mat} ite${c.mat===1?'m':'ns'}</span>`:'<b>—</b><span>nada para carregar</span>'}</div>`;
+  const falL=f=>`<button type="button" class="tpc-fl${f.hoje?' hj':''}" data-act="cgd-it" data-c="${esc(f.c)}" title="${esc(f.d)}"><span class="tpc-fc"><b>${esc(f.c)}</b><small>${esc(tpcCurto(f.d))}</small></span><span class="tpc-fq num">−${tpcN(f.falta)} <small>${esc(String(f.un||'').toLowerCase())}</small><small class="tpc-fd">${f.hoje?'já hoje':X.k===0?'hoje':nd.c}</small></span>
     <span class="tpc-fo">${f.os.length?`<b class="${f.cobre?'ok':'pa'}">OP ${esc(f.os.map(z=>z.o.num).slice(0,2).join(', '))}${f.os.length>2?' +'+(f.os.length-2):''}</b><small>${f.cobre?'cobre':'cobre '+tpcN(f.pend)+' de '+tpcN(f.falta)}</small>`:'<b class="sem">sem ordem</b>'}</span></button>`;
   return `<section class="tpc-g"><header><h3>${esc(L.l||'Sem linha')}</h3>${st(L.agora)}${L.agora&&L.agora.t?`<p class="tpc-at">${esc(L.agora.t)}${L.agora.s?` <small>${esc(L.agora.s)}</small>`:''}</p>`:''}</header>
     <div class="tpc-gc"><div class="tpc-gb"><div class="tpc-sec"><b>Ordens de hoje</b><span class="num">feito hoje ${tpcN(L.feito)} sc</span></div>${L.l?(L.hoje.length?L.hoje.map(ordL).join(''):'<p class="tpc-vz">Nenhuma ordem para hoje.</p>'):'<p class="tpc-vz">—</p>'}</div>
-    <div class="tpc-gb"><div class="tpc-sec"><b>Cargas</b></div><div class="tpc-cgs v">${cgTile('Hoje',L.c0,ds[0])}${cgTile('Amanhã',L.c1,ds[1])}</div></div>
-    <div class="tpc-gb"><div class="tpc-sec"><b>Falta produzir</b><span>${L.falta.length?L.falta.length+' ite'+(L.falta.length===1?'m':'ns'):''}</span></div>${L.falta.length?L.falta.map(falL).join(''):'<p class="tpc-vz ok">✓ O saldo cobre as cargas de hoje e amanhã.</p>'}</div></div></section>`; }
+    <div class="tpc-gb"><div class="tpc-sec"><b>Cargas</b></div><div class="tpc-cgs v">${cgTile(nd.t,L.c)}</div></div>
+    <div class="tpc-gb"><div class="tpc-sec"><b>Falta produzir</b><span>${L.falta.length?L.falta.length+' ite'+(L.falta.length===1?'m':'ns'):''}</span></div>${L.falta.length?L.falta.map(falL).join(''):'<p class="tpc-vz ok">✓ O saldo cobre as cargas de hoje e amanhã.</p>'}</div></div><div class="tpc-gs">${tpcAlmox(L.l)}${tpcSilos(L.l)}</div></section>`; }
 S.tpcLin=(()=>{ try{ return localStorage.getItem('tpcLin')||''; }catch(e){ return ''; } })();
 document.addEventListener('keydown',ev=>{ if(!document.querySelector('.tpc-lsel')||document.querySelector('dialog[open]')) return; const a=document.activeElement; if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
   if(ev.key!=='ArrowRight'&&ev.key!=='ArrowLeft') return; const bs=[...document.querySelectorAll('.tpc-lsel button')], i=bs.findIndex(b=>b.getAttribute('aria-pressed')==='true'); if(!bs.length) return; ev.preventDefault();
@@ -107,9 +120,10 @@ function tpcJanZoom(){ let st=document.getElementById('tpc-jan-z'); if(!st){ st=
   const z=innerWidth<760?1:Math.max(1,Math.min(1.7,innerWidth/1150)), css=z>1?`body.bd-tvon dialog.pc-jan:not(.gaveta){zoom:${z.toFixed(2)};max-height:${Math.floor(innerHeight*.94/z)}px}`:''; if(st.textContent!==css) st.textContent=css; }
 tpcJanZoom(); addEventListener('resize',tpcJanZoom);
 S.tpcAb=S.tpcAb||{};
-document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="tpc-op"],[data-act="tpc-mais"],[data-act="tpc-vis"],[data-act="tpc-lin"]'); if(!b) return; ev.preventDefault(); ev.stopPropagation();
+document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="tpc-op"],[data-act="tpc-mais"],[data-act="tpc-vis"],[data-act="tpc-lin"],[data-act="tpc-dia"]'); if(!b) return; ev.preventDefault(); ev.stopPropagation();
   if(b.dataset.act==='tpc-op') tpcOrdem(b.dataset.v);
   else if(b.dataset.act==='tpc-lin'){ S.tpcLin=b.dataset.v; try{ localStorage.setItem('tpcLin',S.tpcLin); }catch(e){} render(); }
+  else if(b.dataset.act==='tpc-dia'){ S.tpcDia=b.dataset.v==='ac'?'ac':+b.dataset.v; try{ localStorage.setItem('tpcDia',String(S.tpcDia)); }catch(e){} render(); }
   else if(b.dataset.act==='tpc-vis'){ S.tpcVis=b.dataset.v==='cgd'?'cgd':'lin'; try{ localStorage.setItem('tpcVis',S.tpcVis); }catch(e){} render(); } else { const l=b.dataset.v; S.tpcAb[l]=!S.tpcAb[l]; render(); } },true);
 try{ window.Painel=window.Painel||{}; window.Painel.tvPcp=()=>{ try{ return tvPcp(); }catch(e){ console.warn('[tv pcp]',e); return {k:'',h:'<p class="bd-tvvz">Não foi possível montar o Controle PCP.</p>'}; } }; }catch(e){}
 document.head.insertAdjacentHTML('beforeend',`<style id="tpc-css">
@@ -137,6 +151,16 @@ document.head.insertAdjacentHTML('beforeend',`<style id="tpc-css">
 @media (max-width:640px){ .tpo-ts{grid-template-columns:1fr 1fr} }
 .tpc-seg{display:flex;gap:.3em;align-self:flex-start;background:rgba(127,140,150,.12);border-radius:999px;padding:.2em}.tpc-seg button{font:inherit;font-size:.85em;font-weight:700;color:inherit;opacity:.75;background:none;border:0;border-radius:999px;padding:.35em 1.1em;cursor:pointer}.tpc-seg button[aria-pressed="true"]{opacity:1;background:#2f6f97;color:#fff}
 .tpc-cgw{overflow-y:auto;overflow-x:hidden;border-radius:.6em;background:#eef2f5;color:#1d2b33;padding:10px;font-size:15px;scrollbar-width:thin}.tpc-cgw .card{margin-bottom:10px}body.bd-tvon [data-act="cgd-anl"]{display:none}.tpc-cgw .cgd-tt .sub{display:none}.tpc-cgw .cgd-top{gap:10px;padding:14px 18px}.tpc-cgw .agp-t thead th{position:sticky;top:0;z-index:1;background:#f4f6f8}
+.tpc-top{display:flex;align-items:center;gap:1em;flex-wrap:wrap}.tpc-dias{display:flex;gap:.4em;flex-wrap:wrap}
+.tpc-dias button{font:inherit;font-size:.95em;font-weight:700;color:inherit;background:rgba(127,140,150,.1);border:1px solid rgba(127,140,150,.3);border-radius:.5em;padding:.3em .8em;cursor:pointer;display:inline-flex;align-items:baseline;gap:.45em}
+.tpc-dias button small{font-size:.75em;font-weight:600;opacity:.75}.tpc-dias button[aria-pressed="true"]{background:#163c52;border-color:#163c52;color:#fff}body.bd-esc .tpc-dias button[aria-pressed="true"]{background:#4fa3d1;border-color:#4fa3d1;color:#06141c}
+.tpc-res{grid-template-columns:repeat(4,minmax(0,1fr))!important}
+.tpc-gs{margin-top:.6em;display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,1.85fr);gap:1.2em;align-items:start}.tpc-gs:empty{display:none}.tpc-gs>:only-child{grid-column:1/-1}
+.tpc-rc{display:grid;grid-template-columns:auto minmax(0,1fr) auto auto;align-items:center;gap:.6em;font-size:.85em;padding:.22em .3em;border-left:3px solid rgba(127,140,150,.4);margin:.15em 0}.tpc-rc.ok{border-left-color:#2e9e5b}.tpc-rc.info{border-left-color:#3d8fbd}.tpc-rc.warn{border-left-color:#d38a12}.tpc-rc.crit{border-left-color:#d64545}
+.tpc-rc>b{font-size:.78em;text-transform:uppercase;letter-spacing:.03em;white-space:nowrap}.tpc-rc.ok>b{color:#2e9e5b}.tpc-rc.info>b{color:#3d8fbd}.tpc-rc.warn>b{color:#d38a12}.tpc-rc.crit>b{color:#e06060}
+.tpc-et{display:inline-flex;gap:.15em}.tpc-et i{width:1.1em;height:.35em;border-radius:.2em;background:rgba(127,140,150,.3)}.tpc-rc.ok .tpc-et i.on{background:#2e9e5b}.tpc-rc.info .tpc-et i.on{background:#3d8fbd}.tpc-rc.warn .tpc-et i.on{background:#d38a12}.tpc-rc.crit .tpc-et i.on{background:#d64545}
+.tpc-sils{display:flex;flex-wrap:wrap;gap:.7em}.tpc-sil{display:flex;flex-direction:column;align-items:center;text-align:center;min-width:6.4em;padding:.5em .6em;border-radius:.6em;background:rgba(127,140,150,.08)}.tpc-sil svg{width:3em;height:6.2em}.tpc-sil b{font-size:.78em;line-height:1.15;margin-top:.2em}.tpc-sil small{font-size:.62em;opacity:.7}.tpc-sil span{font-size:1.05em;font-weight:800}
+.bd-tvf.pcp .r>:not([data-act="pf-tema"]){display:none!important}
 .tpc-lsel{display:flex;flex-wrap:wrap;gap:.4em}.tpc-lsel button{font:inherit;font-size:1em;font-weight:700;color:inherit;background:rgba(127,140,150,.1);border:1px solid rgba(127,140,150,.3);border-radius:999px;padding:.35em .9em;cursor:pointer;display:inline-flex;align-items:center;gap:.4em}
 .tpc-lsel button[aria-pressed="true"]{background:#2f6f97;border-color:#2f6f97;color:#fff}.tpc-lsel button.vz{opacity:.55}.tpc-lsel small{font-size:.75em;font-weight:800;background:#d38a12;color:#fff;border-radius:999px;padding:0 .45em}
 .tpc-dot{width:.6em;height:.6em;border-radius:50%;background:rgba(127,140,150,.6)}.tpc-dot.ok{background:#2e9e5b}.tpc-dot.crit{background:#d38a12}.tpc-dot.info{background:#3d8fbd}

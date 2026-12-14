@@ -1318,3 +1318,11 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Pedido (foto da janela da OP no Controle PCP): "esse está muito pequeno também".
 - js/99d-tv-pcp.js (tpcJanZoom, no carregamento e no resize): na TV (body.bd-tvon) toda janela Painel.ui.janela (dialog.pc-jan, menos gaveta) ganha zoom pela largura (1150px = 1×, até 1,7×; 1920 ≈ 1,67×) e a altura máxima é corrigida (94% da tela ÷ zoom). Vale para a janela da OP e para a do material.
 - teste-tvpcpcabe 7 (janela da OP ≥ 900px de largura, números ≥ 30px, dentro da tela).
+
+## v440 (14/12/2026) — Controle PCP: filtro de dias, silos, ranchos; rodapé limpo; janela da carga na TV escura
+- Pedidos: "dias de hoje e amanhã podem ser filtros de dia pra gente ver o que falta produzir dos dias"; "os filtros de baixo não têm necessidade"; "na tela escura os itens das cargas não aparecem"; "no espaço que está sobrando pode colocar os desenhos dos silos"; "a informação das ordens do almoxarifado que estão na TV do almox, de forma compacta".
+- js/99d-tv-pcp.js: tpcDados(k) por dia (S.tpcDia, localStorage tpcDia: 0 = hoje, 1 e 2 = próximos dias úteis de agpDias, 'ac' = até o 3º): cargas do dia; falta = itens que saem no dia com saldo − (hoje até o dia) < 0, quantidade = min(o que sai no dia, o que falta acumulado); "já hoje" se já falta hoje. Botões dos dias ao lado de Por linha/Cargas do dia (.tpc-dias). Resumo: Carregar <dia>, Sem saldo <dia>, Sem ordem aberta, Feito hoje. Cartão da linha: um quadro de cargas do dia escolhido.
+  Faixa de baixo do cartão (.tpc-gs): "Almoxarifado · ranchos" (tpcAlmox: corLista + tvnRanSit do Monitor do almoxarifado, OP · código · 4 etapas · situação; pedidos de material da linha) e "Silos" (tpcSilos: os silos da linha em Ajustes → Silos de cada linha, cimento e areia; sem silo marcado = todos; tankSvg com o nível de saldoPorSilo).
+- modulos/bordo.js: no Controle PCP o rodapé recebe .pcp e só o botão do tema aparece (CSS em 99d).
+- modulos/visual-fat.js: TV escura — tabelas dentro de .bd-tvitb (janela da carga, totais…) com cabeçalho escuro, linhas sem fundo claro e o código em azul-claro (antes cabeçalho e linhas pares claros com letra clara).
+- teste-tvpcp 18 (dias, ranchos, silos, rodapé).

@@ -122,6 +122,14 @@
   body.bd-prem footer.bd-tvf .tvtx,body.bd-prem .bd-tvat{color:var(--pf)!important}
   body.bd-prem .bd-tvb.rola .bd-tvtab thead th{background-color:var(--pt)!important}
   body.bd-prem.bd-esc .bd-rkb,body.bd-prem.bd-esc .bd-tvitb{background:var(--pt)!important;color:var(--px)!important}
+  /* 14/12 ("na tela escura os itens das cargas não aparecem"): na TV escura, a janela da carga (e as outras janelas com tabela) tinha
+     cabeçalho e linhas pares claros com letra clara, e o código em azul-escuro sobre o fundo escuro */
+  body.bd-prem.bd-esc .bd-tvitb table th{background:#0c2230!important;color:#cfe0ea!important;border-color:var(--pl)!important}
+  body.bd-prem.bd-esc .bd-tvitb table tr,body.bd-prem.bd-esc .bd-tvitb table tbody tr:nth-child(even){background:transparent!important}
+  body.bd-prem.bd-esc .bd-tvitb table td{background:transparent!important;color:var(--px)!important;border-color:var(--pl)!important}
+  body.bd-prem.bd-esc .bd-tvitb table tbody tr:nth-child(even) td{background:rgba(255,255,255,.04)!important}
+  body.bd-prem.bd-esc .bd-tvitb table td small,body.bd-prem.bd-esc .bd-tvitb table td.ps{color:var(--pm)!important}
+  body.bd-prem.bd-esc .bd-tvitb table td.cd,body.bd-prem.bd-esc .bd-tvitb table td.cd *{color:#8fd0f5!important}
   body.bd-prem.bd-esc .bd-rkl{border-color:var(--pl)!important}body.bd-prem.bd-esc .bd-rkt b,body.bd-prem.bd-esc .bd-rkv b{color:var(--px)!important}
   body.bd-prem.bd-esc .bd-rkt span,body.bd-prem.bd-esc .bd-rkv{color:var(--pm)!important}body.bd-prem.bd-esc .bd-rkbar{background:var(--pz)!important}body.bd-prem.bd-esc .bd-rkbar i{background:var(--pk)!important}
   </style>`);

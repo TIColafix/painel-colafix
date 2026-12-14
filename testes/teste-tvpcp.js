@@ -20,9 +20,11 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const abas=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvt button')].map(b=>b.innerText.trim()));
  ok('TV da administradora: abas Diário de bordo · Agendados · Controle PCP', abas.join('|')==='Diário de bordo|Agendados|Controle PCP', abas.join('|'));
  await p.click('.bd-tvt [data-v="pcp"]'); await H.dorme(1500);
- const L=await p.evaluate(()=>[...document.querySelectorAll('.tpc-l')].map(c=>({l:c.querySelector('h3').innerText,st:(c.querySelector('.tpc-st')||{}).innerText||'',ops:[...c.querySelectorAll('.tpc-op')].map(o=>o.innerText.replace(/\s+/g,' ')),cg:[...c.querySelectorAll('.tpc-cg')].map(o=>o.innerText.replace(/\s+/g,' ')),fl:[...c.querySelectorAll('.tpc-fl')].map(o=>o.innerText.replace(/\s+/g,' '))})));
- const l1=L.find(x=>x.l==='Linha 1')||{}, l2=L.find(x=>x.l==='Linha 2')||{};
- ok('Um cartão por linha com movimento (Linha 1, Linha 2); Fixcol sem nada vai para a faixa de baixo', L.map(x=>x.l).join()==='Linha 1,Linha 2'&&await p.evaluate(()=>/Fixcol/.test((document.querySelector('.tpc-par')||{}).innerText||'')), L.map(x=>x.l).join());
+ const lerL=()=>p.evaluate(()=>{ const c=document.querySelector('.tpc-g'); return c?{l:c.querySelector('h3').innerText,st:(c.querySelector('.tpc-st')||{}).innerText||'',ops:[...c.querySelectorAll('.tpc-op')].map(o=>o.innerText.replace(/\s+/g,' ')),cg:[...c.querySelectorAll('.tpc-cg')].map(o=>o.innerText.replace(/\s+/g,' ')),fl:[...c.querySelectorAll('.tpc-fl')].map(o=>o.innerText.replace(/\s+/g,' '))}:{}; });
+ const chips=await p.evaluate(()=>[...document.querySelectorAll('.tpc-lsel button')].map(b=>b.innerText.replace(/\s+/g,' ').trim()+(b.classList.contains('vz')?' (vazia)':'')));
+ await p.click('.tpc-lsel [data-v="Linha 1"]'); await H.dorme(500); const l1=await lerL();
+ await p.click('.tpc-lsel [data-v="Linha 2"]'); await H.dorme(500); const l2=await lerL(); const L=[l1,l2];
+ ok('Uma linha por vez, com os botões das linhas (Fixcol sem nada fica apagado)', chips.join('|')==='Linha 1 1|Linha 2 1|Fixcol (vazia)'&&l1.l==='Linha 1'&&l2.l==='Linha 2', chips.join('|'));
  ok('Linha 1: produzindo a OP 6001, 400/1.000 feito', /PRODUZINDO/i.test(l1.st)&&/6001.*400\/1\.000/.test((l1.ops||[]).join()), JSON.stringify(l1));
  ok('Linha 1: cargas hoje 2 pal. (192 sc) e amanhã 1 pal. (96 sc)', /Hoje.*2 pal\..*192 sc/i.test(l1.cg[0])&&/Amanhã.*1 pal\..*96 sc/i.test(l1.cg[1]), (l1.cg||[]).join(' | '));
  ok('Linha 1: falta produzir AC0009 −96 amanhã, sem ordem', (l1.fl||[]).length===1&&/AC0009.*−96.*amanhã.*sem ordem/.test(l1.fl[0]), (l1.fl||[]).join(' | '));

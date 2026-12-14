@@ -1299,3 +1299,12 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Pedido (foto da TV clara): "os finalizados ficam verdes" — no visual novo (v425) a linha finalizada ficava cinza apagada.
 - modulos/visual-fat.js: TV (bd-prem) tr.fim com fundo verde (--pfv: clara #d4f0de, escura #14382a), faixa verde à esquerda e as horas em verde (--pfvi); Diário de bordo (body.pf .bd-tab tr.fim) fundo #e3f4e9 + faixa verde. O texto não fica mais apagado.
 - testes/teste-tvfimverde.js (4).
+
+## 14/12/2026 — GitHub Pages: build do Jekyll falhou (run #623)
+- O "pages build and deployment" falhou no passo build (Jekyll) depois do upload da v436; enquanto não houver build bom, o site continua na última versão publicada.
+- Correção: arquivo vazio `.nojekyll` na raiz (o painel é estático, não precisa do Jekyll; com ele o Pages só copia os arquivos e não processa o CLAUDE.md nem os .md).
+
+## v437 (14/12/2026) — Controle PCP: uma linha por vez
+- Pedido (foto com 8 linhas em 2 fileiras, letra minúscula): "ficou muito pequeno, acho que pode ser por linha e eu vou mudando de linha". (.nojekyll já está no GitHub: o Pages voltou a publicar.)
+- js/99d-tv-pcp.js, visão "Por linha": botões das linhas (.tpc-lsel: bolinha da situação + nº de itens faltando; linha sem nada apagada) e só a linha escolhida, grande (cardG, .tpc-g: 3 colunas Ordens de hoje · Cargas hoje/amanhã · Falta produzir, todas as ordens e itens). ← → trocam de linha; escolha guardada no aparelho (localStorage tpcLin). O resumo de cima continua com todas as linhas.
+- testes: teste-tvpcp 12 (lê linha a linha), teste-tvpcpcabe 6 (7 linhas, setas).

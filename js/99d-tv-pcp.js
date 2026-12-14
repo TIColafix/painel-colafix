@@ -60,7 +60,25 @@ function tvPcp(){ const X=tpcDados(); if(!X) return {k:'',h:'<p class="bd-tvvz">
   const vazia=L=>L.l&&!L.c0.mat&&!L.c1.mat&&!L.falta.length&&!L.hoje.length&&(!L.agora||L.agora.c==='neu');
   const vis=linhas.filter(L=>!vazia(L)), par=linhas.filter(vazia), n=vis.length, cols=n<=6?n:Math.ceil(n/2), mx=n>4?4:5;
   Promise.resolve().then(tpcCabe); setTimeout(tpcCabe,250);
-  return {k,h:`<div class="tpc">${tpcSeg()}${res}<div class="tpc-ls" style="--n:${Math.max(1,cols)}">${vis.map(L=>card(L,mx)).join('')}</div>${par.length?`<p class="tpc-par">Sem ordem nem carga hoje e amanhã: <b>${par.map(L=>esc(L.l)).join(' · ')}</b></p>`:''}</div>`}; }
+  /* 14/12 12h52 ("ficou muito pequeno, acho que pode ser por linha e eu vou mudando de linha"): uma linha por vez, grande, com os botões
+     das linhas em cima (bolinha = situação, número = itens faltando); ← → também trocam. A linha escolhida fica guardada no aparelho (tpcLin). */
+  const LS=linhas.filter(L=>L.l||!vazia(L)); let sel=LS.find(L=>L.l===S.tpcLin); if(!sel) sel=vis[0]||LS[0];
+  const chipL=L=>`<button type="button" data-act="tpc-lin" data-v="${esc(L.l)}" aria-pressed="${L===sel}" class="${vazia(L)?'vz':''}"><i class="tpc-dot ${L.agora?L.agora.c:'neu'}"></i>${esc(L.l||'Sem linha')}${L.falta.length?`<small>${L.falta.length}</small>`:''}</button>`;
+  return {k,h:`<div class="tpc">${tpcSeg()}${res}<nav class="tpc-lsel" aria-label="Linha">${LS.map(chipL).join('')}</nav>${sel?cardG(sel):''}</div>`}; }
+function cardG(L){ const st=a=>a?`<span class="tpc-st ${a.c}">${esc(a.st)}</span>`:'';
+  const ordL=o=>{ const f=entregueDe(o), t=+o.total||0, pc=t?Math.min(100,f/t*100):0; return `<button type="button" class="tpc-op" data-act="tpc-op" data-v="${esc(o._id)}" title="${esc(o.produto||'')}"><span class="tpc-on num">${esc(String(o.num))}</span><span class="tpc-od">${esc(tpcCurto(o.produto))}</span><span class="tpc-ob"><i style="width:${pc.toFixed(0)}%"></i></span><span class="tpc-oq num">${tpcN(f)}/${tpcN(t)}</span></button>`; };
+  const ds=tpcDados().ds, nmD=d=>(AGP_DS?AGP_DS[new Date(d+'T12:00:00').getDay()]+' ':'')+dm(d);
+  const cgTile=(rot,c,d)=>`<div class="tpc-cg${c.mat?'':' vz'}"><small>${esc(rot)} <i>${esc(nmD(d))}</i></small>${c.mat?`<b class="num">${c.pal?tpcN(c.pal,1)+' <em>pal.</em>':tpcN(c.sc)+' <em>sc</em>'}</b><span>${c.pal?tpcN(c.sc)+' sc · ':''}${c.cargas} carga${c.cargas===1?'':'s'} · ${c.mat} ite${c.mat===1?'m':'ns'}</span>`:'<b>—</b><span>nada para carregar</span>'}</div>`;
+  const falL=f=>`<button type="button" class="tpc-fl${f.hoje?' hj':''}" data-act="cgd-it" data-c="${esc(f.c)}" title="${esc(f.d)}"><span class="tpc-fc"><b>${esc(f.c)}</b><small>${esc(tpcCurto(f.d))}</small></span><span class="tpc-fq num">−${tpcN(f.falta)} <small>${esc(String(f.un||'').toLowerCase())}</small><small class="tpc-fd">${f.hoje?'já hoje':'amanhã'}</small></span>
+    <span class="tpc-fo">${f.os.length?`<b class="${f.cobre?'ok':'pa'}">OP ${esc(f.os.map(z=>z.o.num).slice(0,2).join(', '))}${f.os.length>2?' +'+(f.os.length-2):''}</b><small>${f.cobre?'cobre':'cobre '+tpcN(f.pend)+' de '+tpcN(f.falta)}</small>`:'<b class="sem">sem ordem</b>'}</span></button>`;
+  return `<section class="tpc-g"><header><h3>${esc(L.l||'Sem linha')}</h3>${st(L.agora)}${L.agora&&L.agora.t?`<p class="tpc-at">${esc(L.agora.t)}${L.agora.s?` <small>${esc(L.agora.s)}</small>`:''}</p>`:''}</header>
+    <div class="tpc-gc"><div class="tpc-gb"><div class="tpc-sec"><b>Ordens de hoje</b><span class="num">feito hoje ${tpcN(L.feito)} sc</span></div>${L.l?(L.hoje.length?L.hoje.map(ordL).join(''):'<p class="tpc-vz">Nenhuma ordem para hoje.</p>'):'<p class="tpc-vz">—</p>'}</div>
+    <div class="tpc-gb"><div class="tpc-sec"><b>Cargas</b></div><div class="tpc-cgs v">${cgTile('Hoje',L.c0,ds[0])}${cgTile('Amanhã',L.c1,ds[1])}</div></div>
+    <div class="tpc-gb"><div class="tpc-sec"><b>Falta produzir</b><span>${L.falta.length?L.falta.length+' ite'+(L.falta.length===1?'m':'ns'):''}</span></div>${L.falta.length?L.falta.map(falL).join(''):'<p class="tpc-vz ok">✓ O saldo cobre as cargas de hoje e amanhã.</p>'}</div></div></section>`; }
+S.tpcLin=(()=>{ try{ return localStorage.getItem('tpcLin')||''; }catch(e){ return ''; } })();
+document.addEventListener('keydown',ev=>{ if(!document.querySelector('.tpc-lsel')||document.querySelector('dialog[open]')) return; const a=document.activeElement; if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
+  if(ev.key!=='ArrowRight'&&ev.key!=='ArrowLeft') return; const bs=[...document.querySelectorAll('.tpc-lsel button')], i=bs.findIndex(b=>b.getAttribute('aria-pressed')==='true'); if(!bs.length) return; ev.preventDefault();
+  const b=bs[(i+(ev.key==='ArrowRight'?1:-1)+bs.length)%bs.length]; S.tpcLin=b.dataset.v; try{ localStorage.setItem('tpcLin',S.tpcLin); }catch(e){} render(); });
 function tpcCabe(){ let st=document.getElementById('tpc-fit'); if(!st){ st=document.createElement('style'); st.id='tpc-fit'; document.head.appendChild(st); }
   const el=document.querySelector('.tpc'); if(!el||innerWidth<760){ if(st.textContent) st.textContent=''; return; }
   const ftp=document.querySelector('.bd-tvf'), lim0=innerHeight-(ftp?ftp.offsetHeight:0)-24; /* pela altura da janela: o rodapé desce junto se a lista crescer */
@@ -83,8 +101,9 @@ function tpcOrdem(id){ const o=ordById(id), P=window.Painel; if(!o||!P||!P.ui||!
     <h3>Últimos apontamentos</h3>${es.length?`<div class="tpo-es">${es.slice(0,8).map(e=>`<div><span>${esc(dm(hojeStr(new Date(e.em))))} ${esc(new Date(e.em).toTimeString().slice(0,5))}</span><b class="num">${tpcN(e.qtd)} ${esc(un)}</b></div>`).join('')}</div>`:'<p class="tpc-vz">Nenhum apontamento ainda.</p>'}</div>`;
   tpcJan=P.ui.janela({id:'tpc-jan',tit:'OP '+o.num+' · '+tpcCurto(o.produto),sub:cod,corpo,foco:false,aoFechar:()=>{ tpcJan=null; }}); }
 S.tpcAb=S.tpcAb||{};
-document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="tpc-op"],[data-act="tpc-mais"],[data-act="tpc-vis"]'); if(!b) return; ev.preventDefault(); ev.stopPropagation();
+document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="tpc-op"],[data-act="tpc-mais"],[data-act="tpc-vis"],[data-act="tpc-lin"]'); if(!b) return; ev.preventDefault(); ev.stopPropagation();
   if(b.dataset.act==='tpc-op') tpcOrdem(b.dataset.v);
+  else if(b.dataset.act==='tpc-lin'){ S.tpcLin=b.dataset.v; try{ localStorage.setItem('tpcLin',S.tpcLin); }catch(e){} render(); }
   else if(b.dataset.act==='tpc-vis'){ S.tpcVis=b.dataset.v==='cgd'?'cgd':'lin'; try{ localStorage.setItem('tpcVis',S.tpcVis); }catch(e){} render(); } else { const l=b.dataset.v; S.tpcAb[l]=!S.tpcAb[l]; render(); } },true);
 try{ window.Painel=window.Painel||{}; window.Painel.tvPcp=()=>{ try{ return tvPcp(); }catch(e){ console.warn('[tv pcp]',e); return {k:'',h:'<p class="bd-tvvz">Não foi possível montar o Controle PCP.</p>'}; } }; }catch(e){}
 document.head.insertAdjacentHTML('beforeend',`<style id="tpc-css">
@@ -112,6 +131,14 @@ document.head.insertAdjacentHTML('beforeend',`<style id="tpc-css">
 @media (max-width:640px){ .tpo-ts{grid-template-columns:1fr 1fr} }
 .tpc-seg{display:flex;gap:.3em;align-self:flex-start;background:rgba(127,140,150,.12);border-radius:999px;padding:.2em}.tpc-seg button{font:inherit;font-size:.85em;font-weight:700;color:inherit;opacity:.75;background:none;border:0;border-radius:999px;padding:.35em 1.1em;cursor:pointer}.tpc-seg button[aria-pressed="true"]{opacity:1;background:#2f6f97;color:#fff}
 .tpc-cgw{overflow-y:auto;overflow-x:hidden;border-radius:.6em;background:#eef2f5;color:#1d2b33;padding:10px;font-size:15px;scrollbar-width:thin}.tpc-cgw .card{margin-bottom:10px}body.bd-tvon [data-act="cgd-anl"]{display:none}
+.tpc-lsel{display:flex;flex-wrap:wrap;gap:.4em}.tpc-lsel button{font:inherit;font-size:1em;font-weight:700;color:inherit;background:rgba(127,140,150,.1);border:1px solid rgba(127,140,150,.3);border-radius:999px;padding:.35em .9em;cursor:pointer;display:inline-flex;align-items:center;gap:.4em}
+.tpc-lsel button[aria-pressed="true"]{background:#2f6f97;border-color:#2f6f97;color:#fff}.tpc-lsel button.vz{opacity:.55}.tpc-lsel small{font-size:.75em;font-weight:800;background:#d38a12;color:#fff;border-radius:999px;padding:0 .45em}
+.tpc-dot{width:.6em;height:.6em;border-radius:50%;background:rgba(127,140,150,.6)}.tpc-dot.ok{background:#2e9e5b}.tpc-dot.crit{background:#d38a12}.tpc-dot.info{background:#3d8fbd}
+.tpc-g{border:1px solid rgba(127,140,150,.28);border-radius:.8em;padding:.9em 1.1em;background:rgba(127,140,150,.06);font-size:1.25em}
+.tpc-g header{display:flex;align-items:center;gap:.7em;flex-wrap:wrap}.tpc-g h3{margin:0;font-size:1.5em;font-weight:800}.tpc-g header .tpc-at{flex-basis:100%;font-size:.95em;white-space:normal}
+.tpc-gc{display:grid;grid-template-columns:minmax(0,1.15fr) minmax(0,.6fr) minmax(0,1.25fr);gap:1.2em;margin-top:.4em}.tpc-gb{min-width:0}.tpc-cgs.v{grid-template-columns:1fr;gap:.5em}.tpc-cgs.v .tpc-cg b{font-size:1.6em}
+@media (max-width:1100px){ .tpc-gc{grid-template-columns:1fr 1fr} .tpc-gb:last-child{grid-column:1/-1} }
+@media (max-width:760px){ .tpc-gc{grid-template-columns:1fr} .tpc-g{font-size:1em} }
 .tpc-par{margin:0;font-size:.8em;opacity:.75}.tpc-mais{font:inherit;color:inherit;background:none;border:0;cursor:pointer;text-decoration:underline}
 .tpc-vz{margin:.2em 0;font-size:.8em;opacity:.65}.tpc-vz.ok{color:#2e9e5b;opacity:1;font-weight:600}.tpc-mais{font-size:.75em;opacity:.7;padding-left:.3em}
 @media (max-width:1100px){ .tpc-ls{grid-template-columns:repeat(2,minmax(0,1fr))} .tpc-res{grid-template-columns:repeat(3,minmax(0,1fr))} }

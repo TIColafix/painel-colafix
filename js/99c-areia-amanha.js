@@ -95,13 +95,13 @@ function arHome(){ arAssina(); if(!(S._ordA||(S.ordens||[]).length)) return `<se
   const h=hojeStr(), d=arPadrao(), nm=arDiaNome(d), L=arLinhas(), ld=L.map(l=>arLinhaDia(l,d)), lh=L.map(l=>arLinhaDia(l,h)), tot=ld.reduce((a,x)=>a+x.t,0);
   const sil=arSilos(d,ld,lh).lista.filter(x=>x.u), sobra=sil.length?sil.reduce((a,x)=>a+x.agora-x.hoje-x.dia,0):null;
   const quando=nm.rel?nm.rel.charAt(0).toUpperCase()+nm.rel.slice(1):dm(d);
-  const linha=x=>`<div class="arh-l"><h3>${esc(x.l)}</h3>${x.os.length?x.os.map(r=>`<div class="arh-i"><span class="arh-p">${esc(String(r.o.produto||'').replace(/^[A-Z]{1,4}\d{3,6}\s*[-—]\s*/,''))}</span><span class="arh-q num">${arN(r.q)} <small>sacos</small></span><b class="num">${r.sem?'?':arT(r.t)+' t'}</b></div>`).join(''):'<p class="arh-vz">Nada para produzir.</p>'}</div>`;
+  const linha=x=>`<div class="arh-l"><h3>${esc(x.l)}</h3>${x.os.length?x.os.map(r=>`<div class="arh-i"><span class="arh-p">${esc(String(r.o.produto||'').replace(/^[A-Z]{1,4}\d{3,6}\s*[-—]\s*/,''))}</span><span class="arh-q num">${arN(r.q)} <small>${esc(cpsUn(r.o))}</small></span><b class="num">${r.sem?'?':arT(r.t)+' t'}</b></div>`).join(''):'<p class="arh-vz">Nada para produzir.</p>'}</div>`;
   return `<button type="button" class="card arh" data-go="areiaamanha"><div class="arh-t"><span class="arh-ic" aria-hidden="true">${arMonte()}</span><div><b>Areia ${esc(nm.rel==='amanhã'?'de amanhã':nm.rel==='hoje'?'de hoje':'para '+nm.sem)}</b><span>${esc(quando)} · ${esc(nm.sem)}, ${esc(dm(d))}</span></div></div>
     ${ld.map(linha).join('')}
     <div class="arh-tot"><span>Total de areia</span><b class="num">${arT(tot)} t</b></div>
     ${sobra==null?'':sobra<0?`<div class="arh-s crit">Falta <b>${arT(-sobra)} t</b> no silo</div>`:`<div class="arh-s ok">O silo dá conta: sobram <b>${arT(sobra)} t</b></div>`}
     <span class="arh-ver">Ver tudo da areia ›</span></button>`; }
-{ const _vp=vPainel; vPainel=function(){ const h=_vp.apply(this,arguments); try{ if(S.acs&&!S.acs.dono&&viewOk('areiaamanha')){ const c=arHome(); const i=h.indexOf('<section'); return i<0?h+c:h.slice(0,i)+c+h.slice(i); } }catch(e){ console.warn('[areia] meu painel',e); } return h; }; }
+{ const _vp=vPainel; vPainel=function(){ const h=_vp.apply(this,arguments); try{ if(S.acs&&!S.acs.dono&&viewOk('areiaamanha')){ let c=arHome(); try{ if(cpsSimples()&&viewOk('silosver')) c+=cpsSilos(); }catch(e){ console.warn('[cps] silos',e); } try{ if(cpsSimples()&&viewOk('calendario')) c+=cpsHome(); }catch(e){ console.warn('[cps] meu painel',e); } const i=h.indexOf('<section'); return i<0?h+c:h.slice(0,i)+c+h.slice(i); } }catch(e){ console.warn('[areia] meu painel',e); } return h; }; }
 document.head.insertAdjacentHTML('beforeend',`<style id="arh-css">
 .arh{display:flex;flex-direction:column;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:20px;border:2px solid #E7D6B5;background:#FFFCF6;margin-bottom:16px}
 .arh-t{display:flex;align-items:center;gap:14px}.arh-ic{width:60px;height:46px;border-radius:12px;background:#F6EEDF;display:grid;place-items:center;flex:none}.arh-t b{display:block;font-size:24px;color:${AR_ESC}}.arh-t span{font-size:16px;color:var(--muted)}
@@ -154,4 +154,66 @@ function arResumo(){ arAssina(); if(!(S._ordA||(S.ordens||[]).length)) return ''
 document.head.insertAdjacentHTML('beforeend',`<style id="ar-atl-css">.ar-atl{display:flex;align-items:center;gap:14px;width:100%;text-align:left}.ar-atl>i{width:52px;height:52px;border-radius:12px;background:#F6EEDF;display:grid;place-items:center;flex:none}.ar-atl>i svg{width:40px;height:28px}
 .ar-atl>div{flex:1;min-width:0}.ar-atl b{display:block;font-size:17px}.ar-atl span{font-size:13px;color:var(--muted)}.ar-atl em{font-style:normal;font-weight:800;font-size:14px;padding:6px 10px;border-radius:10px;white-space:nowrap}
 .ar-atl em.ok{background:var(--ok-bg,#E6F2EA);color:var(--ok-ink)}.ar-atl em.warn{background:var(--warn-bg,#FBF0DA);color:var(--warn-ink)}.ar-atl em.crit{background:var(--crit-bg,#F8E1DE);color:var(--crit-ink)}</style>`);
+/* 14/12 15h52 ("o Calendário ele usa, mas fica muito difícil dele visualizar; poderia fazer que nem a areia"): no cargo `consulta`
+   (Silos e calendário, só consulta) o Calendário vira uma tela simples como a da areia: um dia por vez (Hoje, Amanhã e os próximos dias
+   úteis; setas), um quadro por linha com cada ordem em letra grande (produto sem o código, quantidade, situação: produzindo agora /
+   feito X de Y / atrasada / programada). Embaixo, "Ver o calendário completo" abre o de sempre. Usa as mesmas leituras da areia. */
+S.cps={completo:false};
+const cpsSimples=()=>{ try{ return !!(S.acs&&!S.acs.dono&&((S.acs.doc||{}).perfil==='consulta')); }catch(e){ return false; } };
+function cpsDias(){ const h=hojeStr(), xs=[h]; let d=h; for(let g=0;g<14&&xs.length<6;g++){ d=addDias(d,1); const w=new Date(d+'T12:00:00').getDay(); if(w===0) continue; if(w===6&&!(S.ordens||[]).some(o=>o.status==='aberta'&&ateIni(o)===d)) continue; xs.push(d); } return xs; }
+function cpsUn(o){ let u='sc'; try{ u=uA(o)||'sc'; }catch(e){} return {sc:'sacos','un.':'unidades',un:'unidades',cx:'caixas',fd:'fardos',bd:'baldes',gl:'galões'}[String(u).toLowerCase()]||u; }
+function cpsTitDia(d){ const h=hojeStr(), n=arDiaNome(d); const t=d===h?'Hoje':n.rel==='amanhã'?'Amanhã':n.sem.split('-')[0]; return t.charAt(0).toUpperCase()+t.slice(1); }
+function cpsCard(l,d){ const h=hojeStr(), os=(S.ordens||[]).filter(o=>o.linha===l&&o.status==='aberta'&&ateIni(o)===d).sort((a,b)=>((+a.seq||1e9)-(+b.seq||1e9)));
+  let roda=null; try{ roda=d===h?ordemRodando(l):null; }catch(e){}
+  const linha=o=>{ const t=+o.total||0, f=entregueDe(o), un=(u=>({sc:'sacos','un.':'unidades',un:'unidades',cx:'caixas',fd:'fardos',bd:'baldes',gl:'galões'}[String(u).toLowerCase()]||u))((()=>{ try{ return uA(o); }catch(e){ return 'sc'; } })()), atr=dataEf(o)<h;
+    const st=roda&&roda._id===o._id?['ok','Produzindo agora']:f>0?['and','Feito '+arN(f)+' de '+arN(t)]:atr?['atr','Atrasada · era '+dm(dataEf(o))]:['','Programada'];
+    return `<div class="cps-o"><div class="cps-p"><b>${esc(String(o.produto||'').replace(/^[A-Z]{1,4}\d{3,6}\s*[-—]\s*/,''))}</b><span class="num">${arN(Math.max(0,t-f))} ${esc(un)}${f>0?` <small>de ${arN(t)}</small>`:''}</span></div><span class="cps-st ${st[0]}">${esc(st[1])}</span>${f>0&&t?`<span class="cps-bar"><i style="width:${Math.min(100,f/t*100).toFixed(0)}%"></i></span>`:''}</div>`; };
+  return `<section class="card cps-l${os.length?'':' vz'}"><h2>${esc(l)}</h2>${os.length?os.map(linha).join(''):'<p class="cps-vz">Nada programado.</p>'}</section>`; }
+/* um dia inteiro: faixa com o nome do dia e, embaixo, um quadro por linha */
+function cpsDia(d){ const L=linhasOrd(), tem=l=>(S.ordens||[]).some(o=>o.linha===l&&o.status==='aberta'&&ateIni(o)===d), com=L.filter(tem), sem=L.filter(l=>!tem(l));
+  /* organizado: linha sem nada não ganha quadro vazio; vira uma linha só embaixo ("Sem produção: Fixcol"); dia todo vazio vira uma faixa fina */
+  const cab=`<h2 class="cps-dh${com.length?'':' vz'}"><b>${esc(cpsTitDia(d))}</b> <span>${esc(arDiaNome(d).sem)}, ${esc(dm(d))}</span>${com.length?'':'<em>Nada programado</em>'}</h2>`;
+  return `<div class="cps-d" id="cps-${d}">${cab}${com.length?`<div class="cps-ls">${com.map(l=>cpsCard(l,d)).join('')}</div>${sem.length?`<p class="cps-sem">Sem produção: <b>${esc(sem.join(', '))}</b></p>`:''}`:''}</div>`; }
+/* 14/12 15h55 ("pode tudo ficar na mesma tela, quanto menos cliques melhor, mas tem que ficar organizado"): sem escolher dia. A tela
+   mostra todos os dias em sequência (Hoje, Amanhã e os próximos dias úteis), cada um com sua faixa; os botões de cima só rolam até o dia.
+   No Meu painel dele, logo abaixo da areia, já vêm Hoje e Amanhã da produção, sem tocar em nada. */
+function vCalSimples(){ arAssina(); const DS=cpsDias(), carregou=!!(S._ordA||(S.ordens||[]).length);
+  return `<div class="head"><div><div class="eyebrow">PRODUÇÃO</div><h1>Programação das linhas</h1><div class="sub">O que cada linha vai produzir, dia por dia. Só consulta.</div></div></div>
+    <nav class="cps-chips" aria-label="Ir para o dia">${DS.map(x=>`<button class="chip" data-act="cps-ir" data-v="${x}">${esc(cpsTitDia(x))} <small>${dm(x)}</small></button>`).join('')}</nav>
+    ${carregou?DS.map(cpsDia).join(''):'<div class="banner">A programação ainda está carregando…</div>'}
+    <p class="cps-full"><button class="lnk" data-act="cps-completo">Ver o calendário completo ›</button></p>`; }
+/* 14/12 15h58 ("os silos também aparecem na tela principal"): no Meu painel dele, entre a areia e a produção, os tanques de cada grupo
+   (cimento, areia) em tamanho de celular, com as toneladas e o nível. Tocar abre o Nível dos silos. */
+function cpsSilos(){ const todos=S.cfg.silos||[]; if(!todos.length) return ''; const sal=saldoPorSilo(), gs=[...new Set(todos.map(x=>x.grupo||''))];
+  const agora=Date.now(), velho=u=>u&&agora-new Date(u.em).getTime()>24*36e5;
+  const quando=u=>{ try{ const d=dia(u.em); return (u.origem==='consumo'||u.origem==='estorno'?'calculado ':'medido ')+(d==='Hoje'?'hoje '+hora(u.em):d.toLowerCase()+' '+hora(u.em)); }catch(e){ return ''; } };
+  const tk=x=>{ const u=sal[x.id], cap=+x.cap||0, pc=u&&cap?u.q/cap:0, nv=nivel(pc), v=velho(u);
+    return `<div class="cpsk-t ${u?nv.c:''}${v?' vel':''}">${tankSvg(u?pc:0,u?nv.fill:'var(--ok)',50,104,1.5)}<b>${esc(x.nome)}</b><span class="num" style="color:${u?nv.ink:'inherit'}">${u?f1(u.q)+' t':'—'}</span><small class="num">${cap?'de '+cap+' t':''}</small><small class="num cpsk-pc">${u&&cap?f1(Math.min(9.99,pc)*100)+'% · '+nv.n:'sem medição'}</small>${u?`<small class="cpsk-h${v?' vel':''}">${v?'⚠ ':''}${esc(quando(u))}</small>`:''}</div>`; };
+  const grp=g=>{ const ss=todos.filter(x=>(x.grupo||'')===g), tot=ss.reduce((a,x)=>a+(sal[x.id]?sal[x.id].q:0),0), cap=ss.reduce((a,x)=>a+(+x.cap||0),0), nv=nivel(cap?tot/cap:0);
+    return `<div class="cpsk-g"><div class="cpsk-gh"><h3>${esc(g||'Silos')}</h3>${!ss.some(x=>sal[x.id])?'<span>sem medição</span>':cap?`<span class="num"><b style="color:${nv.ink}">${f1(tot)} t</b> de ${cap} t</span>`:''}</div><div class="cpsk-ts">${ss.map(tk).join('')}</div></div>`; };
+  const nv=todos.filter(x=>velho(sal[x.id])).map(x=>x.nome);
+  return `<button type="button" class="card cpsk" data-go="silosver"><div class="cps-ht"><b>Nível dos silos</b><span class="lnk">Ver maior ›</span></div>
+    ${nv.length?`<div class="cpsk-av">⚠ ${esc(nv.join(', '))}: sem atualizar há mais de 24 horas. O número pode não ser o real.</div>`:''}
+    ${gs.map(grp).join('')}</button>`; }
+function cpsHome(){ if(!(S._ordA||(S.ordens||[]).length)) return ''; const h=hojeStr(), DS=cpsDias();
+  return `<div class="cps-home"><div class="cps-ht"><b>O que as linhas vão produzir</b><button class="lnk" data-go="calendario">Ver os próximos dias ›</button></div>${[h,DS[1]].filter(Boolean).map(cpsDia).join('')}</div>`; }
+{ const ant=S.extViews&&S.extViews.calendario; S.extViews=S.extViews||{};
+  S.extViews.calendario=function(){ if(cpsSimples()&&!S.cps.completo) return vCalSimples(); return ant?ant.apply(this,arguments):vCalendario(); }; }
+document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="cps-"]'); if(!b) return; ev.preventDefault(); const a=b.dataset.act;
+  if(a==='cps-ir'){ const el=document.getElementById('cps-'+b.dataset.v); if(el) el.scrollIntoView({behavior:'smooth',block:'start'}); return; }
+  if(a==='cps-completo'){ S.cps.completo=true; render(); } });
+{ const _go=go; go=function(v){ if(v!=='calendario'&&S.cps) S.cps.completo=false; return _go.apply(this,arguments); }; }
+document.head.insertAdjacentHTML('beforeend',`<style id="cps-css">
+.cps-chips{display:flex;gap:8px;flex-wrap:wrap;margin:0 0 6px;position:sticky;top:0;z-index:3;background:var(--bg,#f2f4f6);padding:8px 0}
+.cps-d{margin:14px 0 22px;scroll-margin-top:64px}#view .cps-dh{display:flex;align-items:baseline;gap:10px;margin:0 0 10px;padding:10px 16px;border-radius:12px;background:var(--teal-strong,#163c52);color:#fff;font-size:22px}#view .cps-dh b{font-weight:800}#view .cps-dh span{font-size:16px;font-weight:500;opacity:.85}
+.cps-d:has(.cps-dh.vz){margin:6px 0}#view .cps-dh.vz{font-size:19px;margin:0;background:var(--surface-2,#e4e9ed);color:inherit;flex-wrap:wrap}#view .cps-dh em{margin-left:auto;font-style:normal;font-size:16px;font-weight:600;color:var(--muted)}.cps-sem{margin:10px 4px 0;font-size:16px;color:var(--muted)}.cps-sem b{color:var(--ink,#1c2830)}
+.cps-home{margin:0 0 18px}.cpsk{display:block;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:16px 18px;margin:0 0 16px}.cpsk .cps-ht{margin:0 0 6px}.cpsk-gh{display:flex;justify-content:space-between;align-items:baseline;gap:8px;margin:10px 0 6px}.cpsk-gh span{font-size:15px;color:var(--muted)}.cpsk-gh b{font-size:18px}.cpsk-av{background:var(--crit-bg,#F8E1DE);color:var(--crit-ink);border-radius:10px;padding:10px 12px;font-size:16px;font-weight:700;margin:4px 0 4px}.cpsk-h{margin-top:3px;line-height:1.2}.cpsk-h.vel{color:var(--crit-ink)!important;font-weight:800}.cpsk-t.vel{border-color:var(--crit)}.cpsk-pc{font-weight:700}.cpsk-g h3{margin:0;font-size:15px;letter-spacing:.06em;text-transform:uppercase;color:var(--muted)}.cpsk-ts{display:grid;grid-template-columns:repeat(auto-fill,minmax(96px,1fr));gap:10px}.cpsk-t{display:flex;flex-direction:column;align-items:center;text-align:center;gap:1px;padding:10px 4px;border-radius:12px;background:var(--surface-2);border:1px solid var(--line)}.cpsk-t.crit{border-color:var(--crit);background:var(--crit-tint)}.cpsk-t b{font-size:15px;margin-top:4px}.cpsk-t span{font-size:20px;font-weight:800}.cpsk-t small{font-size:12.5px;color:var(--muted)}.cps-ht{display:flex;justify-content:space-between;align-items:baseline;gap:10px;margin:6px 2px 4px}.cps-ht b{font-size:21px}.cps-ht .lnk{font-size:16px;font-weight:700}.cps-chips .chip{font-size:16px;min-height:42px}.cps-chips small{font-size:13px;opacity:.75}
+.cps-ls{display:grid;grid-template-columns:repeat(auto-fit,minmax(360px,1fr));gap:16px}#view .cps-l h2{margin:0 0 8px;font-size:23px;font-weight:800;color:var(--teal-strong,#163c52)}
+.cps-o{display:grid;grid-template-columns:minmax(0,1fr) auto;gap:4px 12px;align-items:center;padding:12px 0;border-bottom:1px solid var(--line)}.cps-o:last-child{border-bottom:0}
+.cps-p b{display:block;font-size:19px;line-height:1.25}.cps-p span{font-size:18px;font-weight:700}.cps-p small{font-size:14px;font-weight:500;color:var(--muted)}
+.cps-st{font-size:14px;font-weight:800;padding:6px 10px;border-radius:999px;background:var(--surface-2,#eef1f3);white-space:nowrap;text-align:center}.cps-st.ok{background:var(--ok-bg,#E6F2EA);color:var(--ok-ink)}.cps-st.and{background:#e3eefb;color:#1d4f91}.cps-st.atr{background:var(--warn-bg,#FBF0DA);color:var(--warn-ink)}
+.cps-bar{grid-column:1/-1;height:8px;border-radius:4px;background:var(--line);overflow:hidden}.cps-bar i{display:block;height:100%;background:var(--ok)}
+.cps-vz{color:var(--muted);font-size:17px;margin:6px 0}.cps-full{text-align:center;margin:18px 0 6px}.cps-full .lnk{font-size:16px}
+@media (max-width:600px){ .cps-ls{grid-template-columns:1fr} .cps-o{grid-template-columns:1fr} .cps-st{justify-self:start} #view .cps-dh{font-size:20px;flex-wrap:wrap} .cps-ht{flex-direction:column;gap:2px} }
+</style>`);
 try{ window.Painel=window.Painel||{}; window.Painel.areia={render:()=>vAreia(),linhaDia:(l,d)=>arLinhaDia(l,d),padrao:()=>arPadrao()}; }catch(e){}

@@ -37,6 +37,26 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const lg=await p.evaluate(()=>document.documentElement.scrollWidth); ok('Cabe no celular sem rolar para o lado', lg<=392, lg);
  await p.screenshot({path:'/home/claude/shots/areia-cel.png',fullPage:true});
  ok('No celular, a barra de baixo tem a Areia', await p.evaluate(()=>{ const t=(document.getElementById('bottomnav')||{}).innerText||''; return /Areia/.test(t); }), await p.evaluate(()=>(document.getElementById('bottomnav')||{}).innerText));
+ { const B4=await H.abrir({viewport:{width:390,height:844},isMobile:true,hasTouch:true}); const q=B4.page; const e4=[]; q.on('pageerror',e=>e4.push(e.message)); await H.preparar(q,d); await q.goto(H.BASE); await H.entrar(q,'fernando','fer123'); await H.dorme(3500);
+   const hm=await q.evaluate(()=>({t:(document.querySelector('.cps-home')||{}).innerText||'',ord:(()=>{ const a=document.querySelector('.arh'), c=document.querySelector('.cps-home'); return !!(a&&c&&(a.compareDocumentPosition(c)&Node.DOCUMENT_POSITION_FOLLOWING)); })(),dias:[...document.querySelectorAll('.cps-home .cps-dh b')].map(x=>x.innerText),w:document.documentElement.scrollWidth}));
+   ok('Meu painel: logo abaixo da areia, Hoje e Amanhã da produção sem tocar em nada', hm.ord&&hm.dias.join(',')==='Hoje,Amanhã'&&/Produzindo agora/.test(hm.t)&&/REJUNTE NOVO/.test(hm.t)&&hm.w<=392, JSON.stringify(hm).slice(0,400));
+   const sk=await q.evaluate(()=>{ const a=document.querySelector('.arh'), k=document.querySelector('.cpsk'), c=document.querySelector('.cps-home'); return {ord:!!(a&&k&&c&&(a.compareDocumentPosition(k)&4)&&(k.compareDocumentPosition(c)&4)),n:document.querySelectorAll('.cpsk .cpsk-t svg').length,t:k?k.innerText.replace(/\s+/g,' '):''}; });
+   ok('Silos com capacidade, total do grupo e hora da medição', /de \d+ t/.test(sk.t)&&/(medido|calculado) /.test(sk.t)&&/AREIA|Areia/.test(sk.t), sk.t.slice(0,300));
+   ok('Meu painel: os silos (tanques) entre a areia e a produção', sk.ord&&sk.n>=2&&/ t/.test(sk.t), JSON.stringify(sk).slice(0,300));
+   await q.screenshot({path:'/home/claude/shots/fer-home.png',fullPage:true});
+   await q.click('.cpsk'); await H.dorme(900);
+   ok('Tocar nos silos abre o Nível dos silos', await q.evaluate(()=>/Nível dos silos/.test((document.querySelector('#view h1')||{}).innerText||'')));
+   await q.evaluate(()=>__T.go('calendario')); await H.dorme(1200);
+   const c=await q.evaluate(()=>({h1:(document.querySelector('#view h1')||{}).innerText,dias:[...document.querySelectorAll('.cps-d .cps-dh b')].map(x=>x.innerText),am:[...document.querySelectorAll('.cps-d')][1]?[...[...document.querySelectorAll('.cps-d')][1].querySelectorAll('.cps-l')].map(x=>x.innerText.replace(/\s+/g,' ')):[],w:document.documentElement.scrollWidth}));
+   ok('Programação: todos os dias na mesma tela (Hoje, Amanhã e próximos), Amanhã com Linha 1 = ARGAMASSA AC3 20KG 1.000 sacos', /^Programação das linhas/.test(c.h1)&&c.dias.length>=3&&c.dias[0]==='Hoje'&&c.dias[1]==='Amanhã'&&/Linha 1 ARGAMASSA AC3 20KG 1\.000 sacos Programada/.test(c.am[0]||'')&&/REJUNTE NOVO 300/.test(c.am[1]||'')&&c.w<=392, JSON.stringify(c).slice(0,500));
+   await q.screenshot({path:'/home/claude/shots/fer-cal.png',fullPage:true});
+   const y0=await q.evaluate(()=>scrollY); await q.click('[data-act="cps-ir"]:nth-child(3)'); await H.dorme(900);
+   ok('Botão do dia só rola a tela até ele (sem trocar de tela)', await q.evaluate(y=>scrollY>y&&!!document.querySelector('.cps-d'),y0));
+   await q.click('[data-act="cps-completo"]'); await H.dorme(1200);
+   ok('"Ver o calendário completo" abre o calendário de sempre', await q.evaluate(()=>!document.querySelector('.cps-ls')&&/Calendário/.test((document.querySelector('#view h1')||{}).innerText||'')));
+   ok('Sem erros (celular)', !e4.length, e4.join('|')); await B4.browser.close(); }
+ { const B3=await H.abrir({viewport:{width:390,height:844},isMobile:true}); const q=B3.page; await q.addInitScript(()=>{ window.__evaTeste=true; }); await H.preparar(q,d); await q.goto(H.BASE); await H.entrar(q,'fernando','fer123'); await H.dorme(3500);
+   ok('Sem a EVA no login dele', await q.evaluate(()=>!document.querySelector('[class*="eva-"],#eva,#eva-bt')||![...document.querySelectorAll('[class*="eva-"],#eva,#eva-bt')].some(e=>e.offsetParent))); await B3.browser.close(); }
  ok('Sem erros', !er.length, er.join('|'));
  await B.browser.close();
  const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

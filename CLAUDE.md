@@ -1345,3 +1345,19 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Pedido (foto do celular dele no Meu painel, só com os atalhos Calendário e Nível dos silos): "tem que ficar o mais fácil possível, é um senhor de idade; fica aqui o atalho para a areia, e a informação de que material e quanto tem que aparecer primeiro".
 - js/99c-areia-amanha.js: arHome() — quadro grande no topo do Meu painel (vPainel embrulhado) de quem vê a areia e não é a administradora: dia (arPadrao), por linha cada material (nome sem o código) com os sacos e a areia, total de areia, "O silo dá conta: sobram X t" / "Falta X t no silo"; o quadro inteiro é o atalho para a Areia de amanhã. Na tela Areia de amanhã os materiais das linhas passaram para antes do "O silo dá conta?".
 - testes/teste-areiaconsulta.js 14 (Fernando com o bloco Atalhos no painel próprio).
+
+## v445 (14/12/2026) — Sem a EVA no login do Fernando
+- Pedido: "pode tirar a EVA" (login do Fernando, cargo pronto `consulta` = Silos e calendário, só consulta).
+- modulos/eva.js pode(): não aparece para quem não é a administradora e tem o perfil 'consulta'.
+- teste-areiaconsulta 15; teste-eva 29 segue.
+
+## v446 (14/12/2026) — Fernando: Calendário simples, tudo na mesma tela
+- js/99c: no cargo `consulta` (não dono) o Calendário vira "Programação das linhas" (vCalSimples): todos os dias em sequência (Hoje, Amanhã e próximos dias úteis; sábado só se tiver ordem), cada dia com faixa escura, um quadro por linha com produto sem código, quantidade em letra grande (sacos/unidades) e situação (Produzindo agora / Feito X de Y / Atrasada · era dd/mm / Programada). Linha sem ordem vira "Sem produção: X"; dia vazio vira faixa fina "Nada programado". Botões de dia só rolam (cps-ir). "Ver o calendário completo" abre o de sempre (S.cps.completo, zera ao sair).
+- Meu painel dele: abaixo do quadro da areia, "O que as linhas vão produzir" com Hoje e Amanhã (cpsHome), sem cliques. Quadro da areia mostra a unidade certa (cpsUn).
+- teste-areiaconsulta (20).
+
+## v447 (14/12/2026) — Fernando: silos no Meu painel
+- js/99c cpsSilos(): no Meu painel do cargo `consulta`, entre a areia e a produção, os tanques por grupo (cimento, areia) com t, % e nível; tocar abre silosver. teste-areiaconsulta (22).
+
+## v448 (14/12/2026) — Fernando: silos completos no Meu painel
+- cpsSilos: capacidade ("de X t"), total do grupo (ou "sem medição"), hora da última medição (medido/calculado hoje hh:mm) e aviso vermelho quando algum silo está há mais de 24 h sem atualizar (faixa no topo + tanque com borda vermelha). teste-areiaconsulta (23).

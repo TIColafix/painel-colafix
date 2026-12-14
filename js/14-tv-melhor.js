@@ -40,7 +40,7 @@ document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.clo
 document.addEventListener('keydown',ev=>{ if(!document.body.classList.contains('tv')||ev.ctrlKey||ev.altKey||ev.metaKey) return; if(ev.key!=='m'&&ev.key!=='M') return; const a=document.activeElement; if(a&&/INPUT|TEXTAREA|SELECT/.test(a.tagName)) return;
   const L=[0,2,4,6], v=L[(L.indexOf(tvMargem())+1)%L.length]; tvMargemMuda(v); toast('Margem da TV: '+v+'% (tecla M troca)'); });
 /* começar a passar sozinha neste aparelho */
-function aprAuto(){ try{ return localStorage.getItem('colafix.apresAuto')==='1'; }catch(e){ return false; } }
+function aprAuto(){ if(EMB_IF) return false; try{ return localStorage.getItem('colafix.apresAuto')==='1'; }catch(e){ return false; } }
 document.addEventListener('change',ev=>{ const t=ev.target; if(!(t.dataset&&t.dataset.act==='apr-auto')) return; try{ localStorage.setItem('colafix.apresAuto',t.checked?'1':'0'); }catch(e){} toast(t.checked?'Este aparelho vai começar a passar as telas sozinho.':'Este aparelho não vai mais começar sozinho.'); });
 { let feito=false; const t=setInterval(()=>{ if(feito) return clearInterval(t); try{ if(!S.acs||!S.acs.pronto||!S.db||!acsP()) return; feito=true; clearInterval(t);
     if(!aprAuto()||S.apres.on) return; const lista=aprTelas().filter(aprSel); if(lista.length) setTimeout(()=>aprIniciar(lista),1500); }catch(e){} },500); }

@@ -541,7 +541,7 @@ document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.clo
   if(a==='sp-lay'){ S.split.lay=b.dataset.v; spSalva(); render(); return; } if(a==='sp-abrir'){ spAbrir(); return; } if(a==='sp-sair'){ spSair(); return; } });
 document.addEventListener('change',ev=>{ const t=ev.target; if(t.dataset&&t.dataset.spSlot!=null){ S.split.slots[+t.dataset.spSlot]=t.value; spSalva(); } if(t.id==='sp-auto'){ S.split.auto=!!t.checked; spSalva(); toast(t.checked?'Esta TV vai abrir direto na tela dividida.':'Esta TV abre normalmente.'); } });
 /* TV ligada: abre direto na tela dividida (se marcado neste aparelho) */
-(function(){ let n=0; const t=setInterval(()=>{ if(++n>60){ clearInterval(t); return; } try{ if(S.acs&&S.acs.pronto&&acsP()){ clearInterval(t); if(S.split.auto&&viewOk('tvsplit')) go('tvsplit'); } }catch(e){} },500); })();
+(function(){ let n=0; const t=setInterval(()=>{ if(++n>60){ clearInterval(t); return; } try{ if(S.acs&&S.acs.pronto&&acsP()){ clearInterval(t); if(S.split.auto&&!EMB_IF&&viewOk('tvsplit')) go('tvsplit'); } }catch(e){} },500); })();
 /* login da TV começa pelas Telas de TV */
 { const _pv=primeiraView; primeiraView=function(){ try{ if(S.acs&&!S.acs.dono&&S.acs.doc&&S.acs.doc.perfil==='tvtodas') return S.split.auto?'tvsplit':'tvapres'; }catch(e){} return _pv(); }; }
 document.head.insertAdjacentHTML('beforeend',`<style id="sp-css">
@@ -1418,3 +1418,31 @@ document.head.insertAdjacentHTML('beforeend',`<style id="pc-css">
 .tt-ep{display:block;width:100%;text-align:center;padding:12px 0;font-size:16px}
 </style>`);
 /* ===FIM QUANTIDADE PARCIAL=== */
+/* ===TV DO DIÁRIO NA TELA DIVIDIDA=== 14/12/2026 ("não precisa desse módulo de tela dividida, pode só incluir o diário aqui").
+   A TV do diário (modulos/bordo.js) entra na lista das Telas de TV (só para quem tem a TV do diário: hoje, a administradora).
+   Na tela dividida ela não é redesenhada aqui dentro (perderia o ajuste de colunas, a rolagem e o ranking, que só rodam na própria
+   TV): roda inteira num iframe (?emb=1&tv=bordo, o mesmo link da TV sozinha), reduzido para caber como as outras partes.
+   O iframe fica FORA do #view (camada fixa por cima da parte), para os redesenhos da tela dividida não recarregarem a TV. */
+APR_TELAS.push({k:'diariotv',v:'bordotv',nome:'TV do diário',d:'Diário de bordo da expedição: caminhões do dia, etapas, agendados, totais e ranking.',cor:'#163C52',on:false});
+if(EMB_IF){ document.documentElement.classList.add('emb-if');
+  document.head.insertAdjacentHTML('beforeend',`<style id="emb-if-css">html.emb-if nav.side,html.emb-if header.top,html.emb-if nav.bottomnav,html.emb-if #apr-bar{display:none!important}
+    html.emb-if .main{margin-left:0!important;padding-left:0!important;width:100%!important}html.emb-if .app{grid-template-columns:1fr!important;padding-left:0!important}</style>`);
+  /* Esc e o mexer do mouse dentro da TV valem para a tela dividida de fora (sair / mostrar o botão Sair) */
+  let ult=0; addEventListener('pointermove',()=>{ const a=Date.now(); if(a-ult<500) return; ult=a; try{ parent.document.dispatchEvent(new Event('pointermove')); }catch(e){} });
+  addEventListener('keydown',ev=>{ if(ev.key!=='Escape') return; try{ parent.document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape'})); }catch(e){} }); }
+const SPF_SRC={diariotv:'./?emb=1&tv=bordo'};
+{ const _sc=spConteudo; spConteudo=function(k){ if(SPF_SRC[k]){ const t=spTelas().find(x=>x.k===k); if(!t) return '<div class="sp-vz">Tela indisponível neste login</div>'; return `<div class="spf-ph" data-k="${esc(k)}"></div>`; } return _sc.apply(this,arguments); }; }
+const SPF={};
+function spfSync(){ const vivos=new Set();
+  if(S.view==='tvsplit') document.querySelectorAll('#view .sp-p').forEach(p=>{ const ph=p.querySelector('.spf-ph'); if(!ph) return; const k=ph.dataset.k, chave=p.dataset.i+'|'+k; vivos.add(chave);
+    let o=SPF[chave]; if(!o){ const box=document.createElement('div'); box.className='spf'; const t=spTelas().find(x=>x.k===k)||{};
+      box.innerHTML=`<iframe src="${SPF_SRC[k]}" title="${esc(t.nome||k)}"></iframe><span class="sp-tag" style="--c:${t.cor||'#163C52'}">${esc(t.nome||'')}</span>`; document.body.appendChild(box); o=SPF[chave]={box,ifr:box.firstChild}; }
+    const r=p.getBoundingClientRect(), W=Math.max(1024,innerWidth), H=Math.max(600,innerHeight), q=Math.min(r.width/W,r.height/H);
+    Object.assign(o.box.style,{left:r.left+'px',top:r.top+'px',width:r.width+'px',height:r.height+'px'});
+    Object.assign(o.ifr.style,{width:W+'px',height:H+'px',transform:`scale(${q})`,left:((r.width-W*q)/2)+'px',top:((r.height-H*q)/2)+'px'}); });
+  for(const c in SPF) if(!vivos.has(c)){ SPF[c].box.remove(); delete SPF[c]; } }
+{ const _r=render; render=function(){ const x=_r.apply(this,arguments); try{ spfSync(); }catch(e){} return x; }; }
+addEventListener('resize',()=>{ try{ spfSync(); }catch(e){} });
+document.addEventListener('fullscreenchange',()=>setTimeout(()=>{ try{ spfSync(); }catch(e){} },120));
+document.head.insertAdjacentHTML('beforeend',`<style id="spf-css">.spf{position:fixed;z-index:55;overflow:hidden;background:#0E1B24}.spf iframe{position:absolute;border:0;transform-origin:0 0;background:#0E1B24}.spf .sp-tag{z-index:1}</style>`);
+/* ===FIM TV DO DIÁRIO NA TELA DIVIDIDA=== */

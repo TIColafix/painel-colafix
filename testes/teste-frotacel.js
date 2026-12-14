@@ -1,0 +1,41 @@
+/* 14/12/2026 · Login do Fernando no celular (390px): Frota sem rolar para o lado, tabelas viram cartões, formulário atrás de botão, filtros recolhidos. Dados inventados. */
+const H=require('./harness'); const {seedManut}=require('./manut-seed'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+(async()=>{ const {d}=seedManut(); const D=d.docs; const ymd=x=>x.toISOString().slice(0,10), dd=n=>ymd(new Date(Date.now()-n*864e5));
+ d.users['fernando@painel-colafix.app']={uid:'uFER',pass:'fer123',nome:'Fernando Teste'}; D['perfis/uFER']={nome:'Fernando Teste',usuario:'fernando'}; D['acessos/uFER']={perfil:'outro',mods:['frota'],locais:[],ativo:true};
+ D['frota/dados/caminhoes/i1']={placa:'AAA1A11',modelo:'Volvo FH 540',localConsumo:'COLAFIX',status:'Ativo',kmAtual:'180000'}; D['frota/dados/motoristas/m1']={nome:'João Pereira',status:'Ativo'}; D['frota/dados/abastecedores/b1']={nome:'Abastecedor Um',status:'Ativo'};
+ D['frota/dados/compras/c1']={data:dd(10),litrosCaminhoes:5000,litrosTratores:1000,observacao:'Pedido 1'};
+ D['frota/dados/abastecimentos/a1']={data:dd(0),hora:'08:00',caminhaoId:'i1',placa:'AAA1A11',motorista:'João Pereira',abastecedor:'Abastecedor Um',kmCaminhao:'180500',litros:'200',totalizador:'1200',requisicao:'9',tipoUso:'Caminhao',turno:'Manha'};
+ D['frota/dados/abastecimentos/a2']={data:dd(1),hora:'09:00',caminhaoId:'i1',placa:'AAA1A11',motorista:'João Pereira',abastecedor:'Abastecedor Um',kmCaminhao:'180000',litros:'150',totalizador:'1000',requisicao:'8',tipoUso:'Caminhao',turno:'Manha'};
+ D['frota/dados/manutencoes/x1']={caminhaoId:'i1',caminhao:'AAA1A11 - Volvo FH 540',km:'180100',servico:'Pneus',observacao:'-',data:dd(2)};
+ const B=await H.abrir({viewport:{width:390,height:844},isMobile:true,hasTouch:true}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fernando','fer123'); await H.dorme(3500);
+ const largos=[]; for(const v of ['frota','frotaabs','frotatq','frotacam','frotaman','frotarel','frotacad']){ await p.evaluate(v=>__T.go(v),v); await H.dorme(900); const w=await p.evaluate(()=>document.documentElement.scrollWidth); if(w>392) largos.push(v+':'+w); }
+ ok('Nenhuma tela da Frota rola para o lado no celular', !largos.length, largos.join(','));
+ await p.evaluate(()=>__T.go('frotaabs')); await H.dorme(800);
+ const a=await p.evaluate(()=>({tab:!!document.querySelector('.fr-t')&&getComputedStyle(document.querySelector('.fr-tw.fr-dk')).display, cards:[...document.querySelectorAll('.fr-ml .fr-mc')].filter(e=>e.offsetParent).length, dias:[...document.querySelectorAll('.fr-mdia b')].map(b=>b.textContent), form:getComputedStyle(document.querySelector('.fr-form')).display, bt:(document.querySelector('.fr-mnovo')||{}).innerText||''}));
+ ok('Abastecimentos: tabela escondida, cartões por dia (Hoje, Ontem)', a.tab==='none'&&a.cards===2&&a.dias.join()==='Hoje,Ontem', JSON.stringify(a));
+ ok('Formulário fechado, com o botão "+ Lançar abastecimento"', a.form==='none'&&/Lançar abastecimento/.test(a.bt), JSON.stringify(a));
+ await p.click('.fr-mnovo'); await H.dorme(500);
+ ok('Tocar no botão abre o formulário', await p.evaluate(()=>getComputedStyle(document.querySelector('.fr-form')).display!=='none'&&/Fechar/.test(document.querySelector('.fr-mnovo').innerText)));
+ await p.screenshot({path:'/home/claude/shots/frcel-form.png'});
+ await p.click('.fr-mnovo'); await H.dorme(400);
+ const f1=await p.evaluate(()=>[...document.querySelectorAll('.fr-fil .fr-f')].filter(e=>e.offsetParent).length);
+ await p.click('[data-act="fr-mfil"]'); await H.dorme(400);
+ const f2=await p.evaluate(()=>[...document.querySelectorAll('.fr-fil .fr-f')].filter(e=>e.offsetParent).length);
+ ok('Filtros: só a pesquisa; "Filtros" mostra o resto', f1===1&&f2===3, f1+' → '+f2);
+ await p.fill('#fr-qa','zzz'); await H.dorme(500); ok('Pesquisa continua funcionando no celular', await p.evaluate(()=>/Nenhum abastecimento/.test(document.getElementById('view').innerText)));
+ await p.evaluate(()=>__T.go('frotacam')); await H.dorme(700);
+ ok('Caminhões em cartão com km, média e diesel', await p.evaluate(()=>{ const c=document.querySelector('.fr-ml .fr-mc'); return !!c&&/AAA1A11/.test(c.innerText)&&/Km atual/.test(c.innerText)&&/Média/.test(c.innerText); }));
+ await p.evaluate(()=>__T.go('frotatq')); await H.dorme(700);
+ ok('Tanque: extrato em cartões com o saldo', await p.evaluate(()=>[...document.querySelectorAll('.fr-ml .fr-mc')].filter(e=>e.offsetParent&&/saldo/.test(e.innerText)).length===3));
+ await p.evaluate(()=>__T.go('frotarel')); await H.dorme(700);
+ ok('Relatórios: período e veículo continuam visíveis', await p.evaluate(()=>{ const f=document.querySelector('.fr-relf'); return !!f&&[...f.querySelectorAll('.fr-f')].every(e=>e.offsetParent); }));
+ ok('Barra de baixo com nomes curtos', await p.evaluate(()=>/Painel[\s\S]*Abastecer/.test((document.getElementById('bottomnav')||{}).innerText||'')));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close();
+ /* no computador continua a tabela */
+ const B2=await H.abrir({viewport:{width:1440,height:900}}); const q=B2.page; await H.preparar(q,d); await q.goto(H.BASE); await H.entrar(q,'fernando','fer123'); await H.dorme(3000);
+ await q.evaluate(()=>__T.go('frotaabs')); await H.dorme(800);
+ ok('Computador: tabela e formulário aberto, sem cartões', await q.evaluate(()=>!!document.querySelector('.fr-t').offsetParent&&!!document.querySelector('.fr-form').offsetParent&&![...document.querySelectorAll('.fr-ml')].some(e=>e.offsetParent)&&!document.querySelector('.fr-mnovo').offsetParent));
+ await B2.browser.close();
+ const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

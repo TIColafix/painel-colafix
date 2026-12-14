@@ -1,0 +1,35 @@
+/* 14/12/2026 · TV do diário dentro da tela dividida das TVs (Telas de TV → Tela dividida). Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date());
+ D['bordo/b1']={dia:HJ,ord:1,placa:'AAA1A11',mot:'MOTORISTA UM',cli:'CLI',cheg:new Date(Date.now()-3600000).toISOString(),et:{},tipo:'carrega'};
+ d.users['tvf@painel-colafix.app']={uid:'uTVF',pass:'tvf123',nome:'TV Fábrica'}; D['perfis/uTVF']={nome:'TV Fábrica',usuario:'tvf'}; D['acessos/uTVF']={perfil:'tvtodas',mods:['tv','telas','cal','analise','producao','silos','manut'],ativo:true};
+ const B=await H.abrir({viewport:{width:1600,height:900}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('tvapres')); await H.dorme(800);
+ const ops=await p.$$eval('select[data-sp-slot="0"] option',os=>os.map(o=>o.value+'='+o.textContent));
+ ok('"TV do diário" aparece nas partes da tela dividida', ops.some(o=>/^diariotv=TV do diário$/.test(o)), ops.join(' | '));
+ await p.selectOption('select[data-sp-slot="0"]','diariotv'); await H.dorme(200);
+ await p.evaluate(()=>{ const b=document.querySelector('[data-act="sp-lay"][data-v="2"]'); b&&b.click(); }); await H.dorme(300);
+ await p.selectOption('select[data-sp-slot="1"]','monitor'); await H.dorme(200);
+ await p.evaluate(()=>document.querySelector('[data-act="sp-abrir"]').click()); await H.dorme(9000);
+ const fr=p.frame({url:u=>/emb=1&tv=bordo/.test(u)});
+ const st=fr?await fr.evaluate(()=>({v:Painel.S.view,so:!!document.querySelector('.bd-tv.so'),side:getComputedStyle(document.querySelector('nav.side')).display,t:document.querySelector('.bd-tvb')?document.querySelector('.bd-tvb').innerText.slice(0,200):''})).catch(e=>String(e)):null;
+ ok('Parte 1 mostra a TV do diário inteira (sozinha, sem menu)', st&&st.v==='bordotv'&&st.so&&st.side==='none'&&/MOTORISTA UM/.test(st.t), JSON.stringify(st));
+ const pos=await p.evaluate(()=>{ const b=document.querySelector('.spf'), s=document.querySelector('#view .sp-p[data-i="0"]'); if(!b||!s) return null; const r1=b.getBoundingClientRect(), r2=s.getBoundingClientRect(); return [r1.left-r2.left,r1.top-r2.top,r1.width-r2.width,r1.height-r2.height].map(Math.round); });
+ ok('A TV fica exatamente em cima da parte 1', pos&&pos.every(x=>Math.abs(x)<=1), JSON.stringify(pos));
+ ok('Parte 2 continua com os ranchos', await p.evaluate(()=>/Ranchos|rancho/i.test(document.querySelector('#view .sp-p[data-i="1"]').innerText)));
+ await fr.evaluate(()=>{ window.__marca=1; });
+ for(let i=0;i<4;i++){ await p.evaluate(()=>Painel.rerender()); await H.dorme(300); }
+ ok('Redesenhos da tela dividida não recarregam a TV do diário', await fr.evaluate(()=>window.__marca===1).catch(()=>false));
+ await p.screenshot({path:'/home/claude/shots/tvsplit-diario.png'});
+ await fr.evaluate(()=>document.dispatchEvent(new KeyboardEvent('keydown',{key:'Escape',bubbles:true}))).catch(()=>{}); await H.dorme(800);
+ ok('Esc dentro da TV sai da tela dividida e a TV some', await p.evaluate(()=>Painel.S.view!=='tvsplit'&&!document.querySelector('.spf')));
+ await B.browser.close();
+ const B2=await H.abrir({viewport:{width:1400,height:900}}); const q=B2.page; await H.preparar(q,d); await q.goto(H.BASE); await H.entrar(q,'tvf','tvf123'); await H.dorme(2500);
+ await q.evaluate(()=>__T.go('tvapres')); await H.dorme(800);
+ const o2=await q.$$eval('select[data-sp-slot="0"] option',os=>os.map(o=>o.value)).catch(()=>[]);
+ ok('Login "TV da fábrica" continua sem a TV do diário', o2.length>0&&!o2.includes('diariotv'), o2.join(','));
+ await B2.browser.close();
+ ok('Sem erros', !er.length, er.join('|'));
+ const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

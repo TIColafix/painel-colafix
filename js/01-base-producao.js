@@ -1,6 +1,8 @@
 /* Painel Colafix · 01-base-producao.js — estado, telas principais, produção e programação.
    Todos os arquivos js/ compartilham o mesmo escopo global, na ordem do index.html. */
 "use strict";
+/* 14/12/2026: painel aberto dentro de outro (a TV do diário na tela dividida das TVs, ?emb=1): sem menu e sem abrir sozinho apresentação/tela dividida */
+const EMB_IF=/[?&]emb=1\b/.test(location.search)&&window.self!==window.top;
 
 // ---------------- ícones ----------------
 const P = {
@@ -841,7 +843,7 @@ function vCimento(){
    jogada fora e redesenhada a cada atualização do banco (~5 mil elementos, ~50 ms parada, piscava a busca e a rolagem voltava).
    viewMorph compara com o que já está na tela e troca só o que mudou: se nada mudou, não mexe; o que não mudou fica (rolagem, foco, iframe).
    Os ganchos que mexem na tela depois de desenhar (busca, posição de janelas) rodam antes de o navegador pintar (microtarefa). */
-const MORPH_VIEWS=new Set(['bordo','bordosol','bordotv','bordorel','bordomot','agsol','agcal','agendamentos','divide']); /* divide (13/12): a tela dividida tem 2 iframes; sem o morph eles recarregariam a cada redesenho */
+const MORPH_VIEWS=new Set(['bordo','bordosol','bordotv','bordorel','bordomot','agsol','agcal','agendamentos']);
 function morphNo(a,b){
   if(a.nodeType!==b.nodeType||(a.nodeType===1&&a.tagName!==b.tagName)){ a.replaceWith(b); return; }
   if(a.nodeType!==1){ if(a.nodeValue!==b.nodeValue) a.nodeValue=b.nodeValue; return; }

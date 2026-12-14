@@ -66,7 +66,7 @@ const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!!c}); console.log((c?'PASSOU '
  await p.click('[data-act="fr-rel-tipo"][data-v="veic"]'); await H.dorme(400); s=await p.evaluate(()=>document.getElementById('view').innerText);
  ok('Consumo por veículo: AAA-1111 com 700 km rodados', /AAA-1111[\s\S]{0,80}700/.test(s), (s.match(/AAA-1111[\s\S]{0,120}/)||[''])[0].replace(/\n/g,' '));
  /* apagar */
- await p.evaluate(()=>__T.go('frotaabs')); await H.dorme(600); await p.click('[data-act="fr-del"][data-v="abastecimentos:i43"]'); await H.dorme(200); await p.click('[data-act="fr-del"][data-v="abastecimentos:i43"]'); await H.dorme(800);
+ await p.evaluate(()=>__T.go('frotaabs')); await H.dorme(600); await p.click('.fr-t [data-act="fr-del"][data-v="abastecimentos:i43"]'); await H.dorme(200); await p.click('.fr-t [data-act="fr-del"][data-v="abastecimentos:i43"]'); await H.dorme(800);
  ds=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs); ok('Apagar (dois toques) marca o abastecimento como removido', ds['frota/dados/abastecimentos/i43'].removido===true);
  console.log('erros:',B.erros.filter(x=>!/404/.test(x))); await B.browser.close();
  const rg=fs.readFileSync(path.join(__dirname,'..','firestore.rules'),'utf8');

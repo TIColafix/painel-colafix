@@ -1233,3 +1233,34 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Com a tela dividida aberta, são duas cópias do painel lendo o banco (leituras dobram enquanto aberta).
 - TVs na tela dividida (pedido "e consigo fazer isso com as tvs?" → "só no meu"): o seletor de cada lado tem o grupo "Telas de TV" (TV do diário ?tv=bordo, motoristas ?tv=motoristas, Comercial ?tv=comercial e as da fábrica por ?tela=<k>, ranchos = tela:monitor). A TV é desenhada com largura mínima de 1280px e reduzida (style #dv-esc-css fora do #view, para o morph não apagar). Botão "Modo TV": tela cheia sem menu nem controles (voltam ao mexer o mouse), Esc ou "Sair da TV". Só o login da administradora; os logins de TV não mudaram.
 - testes/teste-divide.js (14).
+
+## v427 (14/12/2026) — TV do diário na tela dividida das TVs; sai o módulo "Tela dividida" de trabalho
+- Pedido: "não precisa desse módulo de tela dividida, pode só incluir o diário aqui" (Telas de TV → TELA DIVIDIDA).
+- modulos/divide.js saiu de lista.js e do sw.js (o arquivo pode ser apagado do GitHub; não é mais carregado). 'divide' saiu de MORPH_VIEWS.
+- js/08 (fim, bloco "TV DO DIÁRIO NA TELA DIVIDIDA"): APR_TELAS ganhou {k:'diariotv', v:'bordotv'} (só aparece para quem tem a TV do diário: viewOk). Na tela dividida, a parte da TV do diário é um iframe ?emb=1&tv=bordo numa camada fixa (.spf) FORA do #view, posicionada sobre a parte e reduzida como as outras (spfSync no render/resize/fullscreenchange); assim os redesenhos não recarregam a TV e o ajuste de colunas/rolagem/ranking da TV funcionam.
+- js/01: EMB_IF (painel dentro de iframe com ?emb=1): sem menu/topo (css em js/08), sem abrir sozinho a apresentação (aprAuto, js/14) nem a tela dividida (js/08). Esc e mexer o mouse dentro do iframe são repassados para a tela de fora.
+- testes/teste-tvsplitdiario.js (8); teste-tvsplit continua passando.
+
+## v428 (14/12/2026) — Aba "Areia de amanhã" na Frota (login do Fernando)
+- Pedido: "nova aba no login do Fernando para ele ver o que vai ser feito no outro dia na linha 1 e 2 com a quantidade de areia" + "tem que ser didático que nem os silos".
+- js/99c-areia-amanha.js (parte nova do núcleo, em carregar.js e sw.js): vAreia exposto em window.Painel.areia; modulos/frota.js registra a tela frotaareia ("Areia de amanhã", mob "Areia") que chama ele. Quem tem a Frota vê.
+- Conta: ordens abertas da Linha 1/Linha 2 (arLinhas: /^linha 1|2/) com ateIni(o)===dia; quantidade = total − entregueDe; × kgAreia do item (semAreia = não leva; sem kg = aviso "sem cadastro", fica fora). Linha com usaAreiaFab falso = "não usa areia".
+- "O silo dá conta?": silos de areia das linhas (smSilos('siloConsumoAreia'), com %), nível de agora (saldoPorSilo) − o que ainda sai hoje − o dia escolhido = sobra (cor do nível) ou "Falta X t". Desenho do silo: listrado = vai sair, cheio = fica.
+- Dia padrão: amanhã; pula sábado/domingo/feriado sem produção (arPadrao). Chips Hoje/Amanhã/Depois de amanhã e setas.
+- Leitura: a Frota não carrega a produção; ao abrir a aba (arAssina) lê só ordens abertas, itens e entregas dos últimos 2 dias.
+- testes/teste-areiaamanha.js (10). teste-frota segue 22/22.
+
+## v429 (14/12/2026) — Frota (login do Fernando) no celular
+- Pedido: "todo o login do Fernando tem que ser adaptável para celular e com layout fácil e bonito de visualizar".
+- modulos/frota.js, só até 640px (computador igual): toda tabela ganhou a versão em cartões (.fr-ml, helpers mAbs/mCp/mCam/mMan + cartões de pessoas, veículos e do extrato); a tabela fica com .fr-dk (escondida no celular). `tabela(...,{mob:[...]})` e `tab(cols,rows,vz,mob)` nos Relatórios.
+  Abastecimentos separados por dia (mDias: Hoje, Ontem, sexta 11/12… com litros e quantidade). Formulários atrás do botão "+ Lançar abastecimento / Registrar compra de diesel / Cadastrar caminhão / Registrar manutenção / Cadastrar motorista" (mForm, F.mf; editando abre sozinho; "✕ Fechar" cancela a correção). Filtros mostram só a pesquisa + botão "Filtros" (F.fab por tela; o filtro dos Relatórios fica sempre aberto).
+  Números em 2 colunas com o texto à esquerda; quadro "Data e hora" do Painel some (o topo já tem a hora); Tanque com os 4 saldos em 2×2; abas de Relatórios/Cadastros rolam para o lado. Nomes curtos na barra de baixo (Painel, Abastecer, Tanque, Caminhões…).
+- Atenção nos testes: os botões de editar/apagar existem 2 vezes (cartão escondido + tabela); no computador clicar com `.fr-t [data-act=…]`.
+- testes/teste-frotacel.js (12); teste-frota 22/22 (seletor do apagar ajustado).
+
+## v430 (14/12/2026) — "Areia de amanhã" sai da Frota e vai para os silos
+- Pedido: "o do Fernando por enquanto não vai ter os abastecimentos, hoje ele usa só o silo".
+- A tela frotaareia saiu de modulos/frota.js. Agora é a tela do núcleo `areiaamanha` (js/99c: VIEWS/CRUMB/S.extViews), nos módulos silocel (Celular dos silos: Início · Receber · Areia) e silos; viewOk libera para silocel, silos e silosver; modDe dá silocel (ou silos para quem só tem Silos).
+- Início do Celular dos silos ganhou o atalho "Areia amanhã: X t" com "Sobram/Falta X t" (arResumo, entre "Chegou areia ou cimento" e o premix).
+- O celular da Frota (v429) continua para quem usa a Frota.
+- testes: teste-areiaamanha agora com o Fernando no cargo "Celular dos silos" (12); teste-frotacel sem a aba de areia (12); teste-silocel 9/9, teste-silos ok.

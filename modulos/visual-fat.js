@@ -56,7 +56,7 @@
   /* tabela do diário: sem fundo colorido nas linhas; atraso só no número */
   body.pf #view table.bd-tab tbody td{background:transparent!important}
   body.pf #view table.bd-tab tbody tr:nth-child(even) td{background:#fafbfc!important}
-  body.pf #view table.bd-tab tbody tr.fim td,body.pf #view table.bd-tab tbody tr.fim td *{color:var(--pff)!important}
+  body.pf #view table.bd-tab tbody tr.fim td{background:#e3f4e9!important}body.pf #view table.bd-tab tbody tr.fim td:first-child{box-shadow:inset 4px 0 0 var(--pfg)}
   body.pf #view table.bd-tab tbody tr.atr td:first-child{box-shadow:inset 4px 0 0 var(--pfa)!important}
   body.pf #view table.bd-tab tbody tr{border-left:0!important}
   body.pf #view table.bd-tab thead th{background:#fff!important;color:var(--pfm)!important;border-bottom:2px solid var(--pfk)!important}
@@ -97,7 +97,11 @@
   body.bd-prem .bd-tvtab tbody tr:nth-child(even){background:var(--pz)!important}
   body.bd-prem .bd-tvtab tbody tr td:first-child{border-left:4px solid transparent!important;color:var(--pm)!important}
   body.bd-prem .bd-tvtab tbody tr.al td:first-child{border-left-color:var(--pa)!important}
-  body.bd-prem .bd-tvtab tbody tr.fim td,body.bd-prem .bd-tvtab tbody tr.fim td *{color:var(--pf)!important}
+  /* 14/12 ("os finalizados ficam verdes"): finalizado volta a ser a linha verde (antes do visual novo ficava cinza apagado) */
+  body.bd-prem{--pfv:#d4f0de;--pfvi:#1d6b40}body.bd-prem.bd-esc{--pfv:#14382a;--pfvi:#7fdca6}
+  body.bd-prem .bd-tvtab tbody tr.fim,body.bd-prem .bd-tvtab tbody tr.fim:nth-child(even){background:var(--pfv)!important}
+  body.bd-prem .bd-tvtab tbody tr.fim td:first-child{border-left-color:var(--pg)!important;color:var(--pfvi)!important}
+  body.bd-prem .bd-tvtab tbody tr.fim td.tet,body.bd-prem .bd-tvtab tbody tr.fim td.tet *{color:var(--pfvi)!important}
   body.bd-prem .bd-tvtab td.tet.atr,body.bd-prem .bd-tvtab td.tet.atr *{color:var(--pa)!important;font-weight:800!important;background:transparent!important}
   body.bd-prem .bd-tvtab td.tet.pend,body.bd-prem .bd-tvtab td.tet.pend *{color:var(--pw)!important;font-weight:700!important;background:transparent!important}
   body.bd-prem .bd-tvtab td.tet button,body.bd-prem .bd-tvtab td.tet .bd-tvet{background:transparent!important;box-shadow:none!important;border:0!important}

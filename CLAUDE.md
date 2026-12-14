@@ -1283,3 +1283,19 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - js/99d-tv-pcp.js (parte nova do núcleo; carregar.js e sw.js): window.Painel.tvPcp() → {k,h}. Faixa de resumo (carregar hoje/amanhã em paletes, sem saldo para hoje, sem ordem aberta, feito hoje) + um cartão por linha (linhasOrd; "Sem linha" se houver): situação agora (gxLinhaAgora), ordens de hoje (ateIni) com feito/total (toque = anl-ordem), cargas hoje e amanhã (cgdDados: sacos, paletes via agSomaItens, nº de cargas), falta produzir até amanhã (saldo da base − hoje − amanhã < 0) com a OP aberta que cobre / cobre parte / "sem ordem" (toque = cgdAbre). Linha do material = cgdLinhas (1ª de linhasOrd).
 - modulos/bordo.js: aba "Controle PCP" (B.tv.aba='pcp') só com P.dono(); não troca de aba sozinha; sem os filtros Todas/Colafix/Fixcol/Pendentes no rodapé. Saiu a tela bordocgd e o item do menu lateral (e Painel.cargasDiaTela).
 - testes/teste-tvpcp.js (12); teste-cgdlinha agora 7 (sem a parte da aba).
+
+## v434 (14/12/2026) — Controle PCP: cabe na tela e a ordem abre por cima da TV
+- Pedidos: "está cortando as outras linhas" (foto: Linha 1, 2, 3, Área líquida e a fileira de baixo cortada) e "quando eu aperto na ordem sai da tela de TV".
+- js/99d-tv-pcp.js: todas as linhas com movimento numa fileira (até 6; mais = 2 fileiras); linha sem ordem, carga nem falta hoje/amanhã vai para a faixa "Sem ordem nem carga hoje e amanhã: …"; listas com até 4 ordens e 5 itens (5/6 com até 4 linhas) e o botão "+N" abre tudo da linha (S.tpcAb, "mostrar menos"). tpcCabe: diminui a letra da .tpc (style #tpc-fit fora do #view, até .56em) até acabar antes do rodapé; roda a cada desenho e no resize.
+- Ordem: data-act="tpc-op" → tpcOrdem(id): janela (Painel.ui.janela #tpc-jan) com situação, feito/total/falta/feito hoje, o que vai nas cargas e os últimos apontamentos. Não sai da TV (antes era anl-ordem, que ia para a Análise).
+- testes/teste-tvpcpcabe.js (7: 7 linhas, 5 com movimento numa fileira sem corte, janela da OP, +N); teste-tvpcp 12.
+
+## v435 (14/12/2026) — Controle PCP › "Cargas do dia" dentro da TV
+- Pedido (foto da tela Cargas do dia da Análise): "essa parte é essencial, como podemos incluir?".
+- js/99d-tv-pcp.js: o Controle PCP tem duas visões (botões no topo, .tpc-seg): "Por linha" (os cartões) e "Cargas do dia" = vCgd() inteiro (dias, totais, empresas, sem saldo, busca, filtros de empresa/linha, tabela, PDF) numa área clara que rola por dentro (.tpc-cgw; altura = janela − rodapé, calculada no tpcCabe pela altura da janela, não pela posição do rodapé, que desce junto). Escolha guardada no aparelho (localStorage tpcVis). Na TV, a janela do material esconde "Abrir o item completo da Análise" (sairia da TV).
+- testes/teste-tvpcpcgd.js (7).
+
+## v436 (14/12/2026) — Finalizados verdes de novo
+- Pedido (foto da TV clara): "os finalizados ficam verdes" — no visual novo (v425) a linha finalizada ficava cinza apagada.
+- modulos/visual-fat.js: TV (bd-prem) tr.fim com fundo verde (--pfv: clara #d4f0de, escura #14382a), faixa verde à esquerda e as horas em verde (--pfvi); Diário de bordo (body.pf .bd-tab tr.fim) fundo #e3f4e9 + faixa verde. O texto não fica mais apagado.
+- testes/teste-tvfimverde.js (4).

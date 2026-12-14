@@ -1,0 +1,26 @@
+/* 14/12/2026 12h14 · Controle PCP › "Cargas do dia" (a tela inteira das Cargas do dia dentro da TV). Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,400):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, now=new Date(), t=now.toISOString(), HJ=ymd(now);
+ Object.keys(D).filter(k=>k.startsWith('ordens/')||k.startsWith('agendamentos/')).forEach(k=>delete D[k]);
+ const l={}, its=[]; ['Linha 1','Linha 2'].forEach((ln,li)=>{ for(let j=0;j<20;j++){ const c='Y'+li+String(j).padStart(3,'0'); l[c]={sal:1,a30:0,d:'PRODUTO '+c,a3:j%3?99999:5,seg:0}; D['itens/'+c]={codigo:c,descricao:l[c].d,linhas:[ln],ativo:true}; its.push(c); } });
+ D['pcpbase/itens']={l,atual:{SALDO:t},em:t}; D['pcpbase/meta']={em:t,hist:[]}; D['pcpbase/vendas']={mensal:{}};
+ D['agendamentos/a1']={pedido:'1',carga:'0712202601',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI A',status:'agendado',aberto:true,data:HJ,itens:its.map(c=>({cod:c,desc:l[c].d,un:'SC',qtd:100,pend:100})),hist:[]};
+ const B=await H.abrir({viewport:{width:1920,height:1080}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE+'?tv=bordo'); await H.entrar(p,'iasmyn','senha123'); await H.dorme(4000);
+ await p.click('.bd-tvt [data-v="pcp"]'); await H.dorme(1200);
+ ok('Controle PCP tem as visões "Por linha" e "Cargas do dia"', (await p.$$eval('.tpc-seg button',bs=>bs.map(b=>b.innerText))).join('|')==='Por linha|Cargas do dia');
+ await p.click('[data-act="tpc-vis"][data-v="cgd"]'); await H.dorme(1500);
+ const s=await p.evaluate(()=>{ const w=document.querySelector('.tpc-cgw'), ft=document.querySelector('.bd-tvf').getBoundingClientRect().top; return {v:Painel.S.view,rows:w.querySelectorAll('tr.cgd-r').length,dias:w.querySelectorAll('.cgd-dia').length,lin:[...w.querySelectorAll('[data-act="cgd-lin"]')].map(b=>b.innerText.replace(/\s+/g,' ')),rola:w.scrollHeight>w.clientHeight,fim:Math.round(w.getBoundingClientRect().bottom),ft:Math.round(ft)}; });
+ ok('A tela das Cargas do dia aparece inteira dentro da TV (dias, filtros de linha, 40 materiais)', s.v==='bordotv'&&s.rows===40&&s.dias===4&&s.lin.join('|')==='Todas|Linha 1 20|Linha 2 20', JSON.stringify(s));
+ ok('A área rola por dentro e acaba antes do rodapé', s.rola&&s.fim<=s.ft, JSON.stringify(s));
+ await p.screenshot({path:'/home/claude/shots/tv-pcp-cgd.png'});
+ await p.click('.tpc-cgw [data-act="cgd-lin"][data-v="Linha 2"]'); await H.dorme(700);
+ ok('Filtro de linha funciona na TV', await p.evaluate(()=>document.querySelectorAll('.tpc-cgw tr.cgd-r').length===20&&[...document.querySelectorAll('.tpc-cgw tr.cgd-r .cgd-cd b')].every(b=>/^Y1/.test(b.innerText))));
+ await p.click('.tpc-cgw tr.cgd-r'); await H.dorme(800);
+ ok('Tocar no material abre a janela e continua na TV (sem o botão que leva para a Análise)', await p.evaluate(()=>Painel.S.view==='bordotv'&&!!document.querySelector('dialog.pc-jan[open]')&&!document.querySelector('dialog.pc-jan[open] [data-act="cgd-anl"]').offsetParent));
+ await p.keyboard.press('Escape'); await H.dorme(300);
+ await p.reload(); await H.dorme(4500);
+ ok('A visão escolhida fica guardada no aparelho', await p.evaluate(()=>localStorage.getItem('tpcVis')==='cgd'));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

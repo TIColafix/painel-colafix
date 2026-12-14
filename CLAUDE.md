@@ -1340,3 +1340,8 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## v443 (14/12/2026) — Areia de amanhã no cargo do Fernando ("Silos e calendário (só consulta)")
 - O login real do Fernando é o cargo pronto `consulta` = módulos silosver + cal (foto da Equipe e cargos). viewOk já liberava a tela areiaamanha para silosver, mas ela ficava pendurada no módulo silocel (que ele não tem): agora a aba também está no módulo "Nível dos silos" (MODS silosver.views) e modDe devolve silosver para quem só tem ele. No computador: Nível dos silos › Areia de amanhã; no celular: barra Silos · Areia.
 - testes/teste-areiaconsulta.js (11, o mesmo roteiro do teste-areiaamanha com o cargo consulta).
+
+## v444 (14/12/2026) — Fernando: a areia no Meu painel, primeiro
+- Pedido (foto do celular dele no Meu painel, só com os atalhos Calendário e Nível dos silos): "tem que ficar o mais fácil possível, é um senhor de idade; fica aqui o atalho para a areia, e a informação de que material e quanto tem que aparecer primeiro".
+- js/99c-areia-amanha.js: arHome() — quadro grande no topo do Meu painel (vPainel embrulhado) de quem vê a areia e não é a administradora: dia (arPadrao), por linha cada material (nome sem o código) com os sacos e a areia, total de areia, "O silo dá conta: sobram X t" / "Falta X t no silo"; o quadro inteiro é o atalho para a Areia de amanhã. Na tela Areia de amanhã os materiais das linhas passaram para antes do "O silo dá conta?".
+- testes/teste-areiaconsulta.js 14 (Fernando com o bloco Atalhos no painel próprio).

@@ -83,10 +83,35 @@ function vAreia(){ arAssina(); const h=hojeStr(); if(!S.ar.dia) S.ar.dia=arPadra
     ${carregou?'':`<div class="banner">A programação ainda está carregando…</div>`}
     <section class="card ar-hero"><div class="ar-big"><span class="ar-ic" aria-hidden="true">${arMonte()}</span><div><b class="num">${arT(tot)} t</b><span>de areia ${ehHoje?'hoje':esc(nm.rel||'em '+dm(d))} na ${esc(L.join(' e na '))}</span></div></div>
       <div class="ar-hl">${ld.map(x=>`<div class="ar-hr"><span>${esc(x.l)}</span><span class="ar-bar g"><i style="width:${(x.t/max*100).toFixed(1)}%"></i></span><b class="num">${x.usa?arT(x.t)+' t':'—'}</b><small class="num">${x.os.length} ${x.os.length===1?'ordem':'ordens'}</small></div>`).join('')}</div></section>
+    <div class="ar-lins">${ld.map(x=>arLinhaCard(x,max)).join('')}</div>
     ${sil.lista.length?`<section class="card ar-silos"><h2>O silo dá conta?</h2><div class="ar-leg"><span><i class="lis"></i>vai sair</span><span><i class="che"></i>fica no silo</span></div>
       <div class="ar-sils">${sil.lista.map(x=>arSiloCard(x,d,ehHoje)).join('')}</div></section>`:''}
-    ${sil.semSilo.length?`<div class="banner">${esc(sil.semSilo.join(' e '))}: sem silo de areia marcado em Ajustes → Silos de cada linha, então não entra na conta do silo.</div>`:''}
-    <div class="ar-lins">${ld.map(x=>arLinhaCard(x,max)).join('')}</div>`; }
+    ${sil.semSilo.length?`<div class="banner">${esc(sil.semSilo.join(' e '))}: sem silo de areia marcado em Ajustes → Silos de cada linha, então não entra na conta do silo.</div>`:''}`; }
+/* 14/12 15h22 (foto do celular do Fernando no Meu painel: "tem que ficar o mais fácil possível, é um senhor de idade; fica aqui o atalho
+   para a areia, e a informação de que material e quanto tem que aparecer primeiro"): no Meu painel de quem vê a areia (e não é a
+   administradora), logo abaixo do "Boa tarde", um quadro grande: o dia, os materiais de cada linha com os sacos e a areia, o total e se o
+   silo dá conta; tocar abre a Areia de amanhã. */
+function arHome(){ arAssina(); if(!(S._ordA||(S.ordens||[]).length)) return `<section class="card arh"><div class="arh-t"><b>Areia de amanhã</b></div><p class="arh-vz">Carregando a programação…</p></section>`;
+  const h=hojeStr(), d=arPadrao(), nm=arDiaNome(d), L=arLinhas(), ld=L.map(l=>arLinhaDia(l,d)), lh=L.map(l=>arLinhaDia(l,h)), tot=ld.reduce((a,x)=>a+x.t,0);
+  const sil=arSilos(d,ld,lh).lista.filter(x=>x.u), sobra=sil.length?sil.reduce((a,x)=>a+x.agora-x.hoje-x.dia,0):null;
+  const quando=nm.rel?nm.rel.charAt(0).toUpperCase()+nm.rel.slice(1):dm(d);
+  const linha=x=>`<div class="arh-l"><h3>${esc(x.l)}</h3>${x.os.length?x.os.map(r=>`<div class="arh-i"><span class="arh-p">${esc(String(r.o.produto||'').replace(/^[A-Z]{1,4}\d{3,6}\s*[-—]\s*/,''))}</span><span class="arh-q num">${arN(r.q)} <small>sacos</small></span><b class="num">${r.sem?'?':arT(r.t)+' t'}</b></div>`).join(''):'<p class="arh-vz">Nada para produzir.</p>'}</div>`;
+  return `<button type="button" class="card arh" data-go="areiaamanha"><div class="arh-t"><span class="arh-ic" aria-hidden="true">${arMonte()}</span><div><b>Areia ${esc(nm.rel==='amanhã'?'de amanhã':nm.rel==='hoje'?'de hoje':'para '+nm.sem)}</b><span>${esc(quando)} · ${esc(nm.sem)}, ${esc(dm(d))}</span></div></div>
+    ${ld.map(linha).join('')}
+    <div class="arh-tot"><span>Total de areia</span><b class="num">${arT(tot)} t</b></div>
+    ${sobra==null?'':sobra<0?`<div class="arh-s crit">Falta <b>${arT(-sobra)} t</b> no silo</div>`:`<div class="arh-s ok">O silo dá conta: sobram <b>${arT(sobra)} t</b></div>`}
+    <span class="arh-ver">Ver tudo da areia ›</span></button>`; }
+{ const _vp=vPainel; vPainel=function(){ const h=_vp.apply(this,arguments); try{ if(S.acs&&!S.acs.dono&&viewOk('areiaamanha')){ const c=arHome(); const i=h.indexOf('<section'); return i<0?h+c:h.slice(0,i)+c+h.slice(i); } }catch(e){ console.warn('[areia] meu painel',e); } return h; }; }
+document.head.insertAdjacentHTML('beforeend',`<style id="arh-css">
+.arh{display:flex;flex-direction:column;gap:12px;width:100%;text-align:left;font:inherit;color:inherit;cursor:pointer;padding:20px;border:2px solid #E7D6B5;background:#FFFCF6;margin-bottom:16px}
+.arh-t{display:flex;align-items:center;gap:14px}.arh-ic{width:60px;height:46px;border-radius:12px;background:#F6EEDF;display:grid;place-items:center;flex:none}.arh-t b{display:block;font-size:24px;color:${AR_ESC}}.arh-t span{font-size:16px;color:var(--muted)}
+.arh-l h3{margin:6px 0 4px;font-size:18px}.arh-i{display:grid;grid-template-columns:minmax(0,1fr) auto auto;gap:12px;align-items:baseline;padding:8px 0;border-bottom:1px solid var(--line);font-size:18px}
+.arh-p{font-weight:600}.arh-q{white-space:nowrap}.arh-q small{font-size:13px;color:var(--muted)}.arh-i b{font-size:20px;color:${AR_ESC};white-space:nowrap}
+.arh-tot{display:flex;justify-content:space-between;align-items:baseline;font-size:18px;padding-top:4px}.arh-tot b{font-size:30px;color:${AR_ESC}}
+.arh-s{border-radius:12px;padding:12px 14px;font-size:18px}.arh-s.ok{background:var(--ok-bg,#E6F2EA);color:var(--ok-ink)}.arh-s.crit{background:var(--crit-bg,#F8E1DE);color:var(--crit-ink)}
+.arh-ver{align-self:flex-end;font-weight:700;font-size:17px;color:var(--teal-strong,#163c52)}.arh-vz{margin:4px 0;color:var(--muted);font-size:16px}
+@media (max-width:520px){ .arh-i{grid-template-columns:1fr auto;font-size:17px} .arh-i .arh-q{grid-column:1;grid-row:2;font-size:17px;font-weight:700} .arh-i b{grid-row:1/span 2;grid-column:2;align-self:center} }
+</style>`);
 function arMonte(){ return `<svg width="58" height="40" viewBox="0 0 58 40"><path d="M2 38 Q14 8 29 6 Q44 8 56 38 Z" fill="${AR_COR}"/><path d="M10 38 Q18 20 29 16" fill="none" stroke="${AR_ESC}" stroke-width="1.6" stroke-linecap="round" opacity=".5"/><circle cx="20" cy="30" r="1.2" fill="${AR_ESC}"/><circle cx="33" cy="24" r="1.2" fill="${AR_ESC}"/><circle cx="40" cy="32" r="1.2" fill="${AR_ESC}"/><circle cx="27" cy="34" r="1.2" fill="${AR_ESC}"/></svg>`; }
 document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="ar-dia"],[data-act="ar-mv"]'); if(!b) return; ev.preventDefault();
   if(b.dataset.act==='ar-dia') S.ar.dia=b.dataset.v; else S.ar.dia=addDias(S.ar.dia||arPadrao(),+b.dataset.v); render(); });

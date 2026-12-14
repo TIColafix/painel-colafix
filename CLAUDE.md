@@ -1226,3 +1226,10 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Emojis de figura (📦 🔎 🔍 🏆 📷 ⏳ ⚠ ⛶ ⏸ ✅ ❌ ⭐) são tirados do texto desenhado nessas telas; ✓ ✕ ↗ ‹ › ficam. Cabeçalho da TV sem font-size !important (o semCorte precisa diminuir o que não cabe).
 - Desligar tudo no aparelho: localStorage pfVisual='0'.
 - teste-agquadro: "Fixcol + Colafix" sem diferenciar maiúscula (o selo da carga ficou em maiúsculas pequenas).
+
+## v426 (13/12/2026) — Tela dividida
+- modulos/divide.js: view 'divide' (só dono). Duas metades, cada uma um iframe `./?emb=1&v=<tela>` (modo embutido esconde menu e topo). Padrão Diário de bordo + Ranchos; cada lado escolhe qualquer tela permitida, "Abrir só esta", lado a lado/em cima e embaixo, trocar lados, arrastar o meio. Estado em localStorage pfDiv. Botão "DIVIDIR TELA" no topo.
+- js/01: 'divide' entrou em MORPH_VIEWS para os iframes não recarregarem a cada redesenho.
+- Com a tela dividida aberta, são duas cópias do painel lendo o banco (leituras dobram enquanto aberta).
+- TVs na tela dividida (pedido "e consigo fazer isso com as tvs?" → "só no meu"): o seletor de cada lado tem o grupo "Telas de TV" (TV do diário ?tv=bordo, motoristas ?tv=motoristas, Comercial ?tv=comercial e as da fábrica por ?tela=<k>, ranchos = tela:monitor). A TV é desenhada com largura mínima de 1280px e reduzida (style #dv-esc-css fora do #view, para o morph não apagar). Botão "Modo TV": tela cheia sem menu nem controles (voltam ao mexer o mouse), Esc ou "Sair da TV". Só o login da administradora; os logins de TV não mudaram.
+- testes/teste-divide.js (14).

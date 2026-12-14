@@ -102,6 +102,12 @@
   body.bd-prem .bd-tvtab tbody tr.fim,body.bd-prem .bd-tvtab tbody tr.fim:nth-child(even){background:var(--pfv)!important}
   body.bd-prem .bd-tvtab tbody tr.fim td:first-child{border-left-color:var(--pg)!important;color:var(--pfvi)!important}
   body.bd-prem .bd-tvtab tbody tr.fim td.tet,body.bd-prem .bd-tvtab tbody tr.fim td.tet *{color:var(--pfvi)!important}
+  /* 14/12 16h52 ("os faturados não estão se destacando"): faturado e ainda no pátio = linha azul (finalizado continua verde) */
+  body.bd-prem{--pfa:#dceafb;--pfai:#1d4f91;--pfab:#2f6fbf}body.bd-prem.bd-esc{--pfa:#12304f;--pfai:#8cc2ff;--pfab:#4b8fe0}
+  body.bd-prem .bd-tvtab tbody tr.fat,body.bd-prem .bd-tvtab tbody tr.fat:nth-child(even){background:var(--pfa)!important}
+  body.bd-prem .bd-tvtab tbody tr.fat td:first-child{border-left:6px solid var(--pfab)!important;color:var(--pfai)!important}
+  body.bd-prem .bd-tvtab tbody tr.fat td.tet:not(.atr):not(.pend),body.bd-prem .bd-tvtab tbody tr.fat td.tet:not(.atr):not(.pend) *{color:var(--pfai)!important;font-weight:800!important}
+  body.pf #view table.bd-tab tbody tr.fat td{background:#e6effb!important}body.pf #view table.bd-tab tbody tr.fat td:first-child{box-shadow:inset 4px 0 0 #2f6fbf}
   body.bd-prem .bd-tvtab td.tet.atr,body.bd-prem .bd-tvtab td.tet.atr *{color:var(--pa)!important;font-weight:800!important;background:transparent!important}
   body.bd-prem .bd-tvtab td.tet.pend,body.bd-prem .bd-tvtab td.tet.pend *{color:var(--pw)!important;font-weight:700!important;background:transparent!important}
   body.bd-prem .bd-tvtab td.tet button,body.bd-prem .bd-tvtab td.tet .bd-tvet{background:transparent!important;box-shadow:none!important;border:0!important}

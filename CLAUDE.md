@@ -1308,3 +1308,13 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - Pedido (foto com 8 linhas em 2 fileiras, letra minúscula): "ficou muito pequeno, acho que pode ser por linha e eu vou mudando de linha". (.nojekyll já está no GitHub: o Pages voltou a publicar.)
 - js/99d-tv-pcp.js, visão "Por linha": botões das linhas (.tpc-lsel: bolinha da situação + nº de itens faltando; linha sem nada apagada) e só a linha escolhida, grande (cardG, .tpc-g: 3 colunas Ordens de hoje · Cargas hoje/amanhã · Falta produzir, todas as ordens e itens). ← → trocam de linha; escolha guardada no aparelho (localStorage tpcLin). O resumo de cima continua com todas as linhas.
 - testes: teste-tvpcp 12 (lê linha a linha), teste-tvpcpcabe 6 (7 linhas, setas).
+
+## v438 (14/12/2026) — Controle PCP › Cargas do dia maior na TV
+- Pedido: "Cargas do dia também está pequeno" (a tela é feita em px para o computador).
+- js/99d-tv-pcp.js (tpcCabe): `.tpc-cgw>*{zoom: largura/1450}` (1× a 1,6×; 1920 ≈ 1,3×); na TV some a frase de explicação do topo, o quadro de cima fica mais compacto e o cabeçalho da tabela fica preso ao rolar.
+- teste-tvpcpcgd 8 (letra ≥ 17 px efetivos, sem rolar para o lado).
+
+## v439 (14/12/2026) — Janelas maiores na TV
+- Pedido (foto da janela da OP no Controle PCP): "esse está muito pequeno também".
+- js/99d-tv-pcp.js (tpcJanZoom, no carregamento e no resize): na TV (body.bd-tvon) toda janela Painel.ui.janela (dialog.pc-jan, menos gaveta) ganha zoom pela largura (1150px = 1×, até 1,7×; 1920 ≈ 1,67×) e a altura máxima é corrigida (94% da tela ÷ zoom). Vale para a janela da OP e para a do material.
+- teste-tvpcpcabe 7 (janela da OP ≥ 900px de largura, números ≥ 30px, dentro da tela).

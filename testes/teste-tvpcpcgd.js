@@ -15,6 +15,8 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('A tela das Cargas do dia aparece inteira dentro da TV (dias, filtros de linha, 40 materiais)', s.v==='bordotv'&&s.rows===40&&s.dias===4&&s.lin.join('|')==='Todas|Linha 1 20|Linha 2 20', JSON.stringify(s));
  ok('A área rola por dentro e acaba antes do rodapé', s.rola&&s.fim<=s.ft, JSON.stringify(s));
  await p.screenshot({path:'/home/claude/shots/tv-pcp-cgd.png'});
+ const z=await p.evaluate(()=>{ const w=document.querySelector('.tpc-cgw'), td=w.querySelector('tr.cgd-r td'), r=td.getBoundingClientRect(); return {fs:parseFloat(getComputedStyle(td).fontSize)*parseFloat(getComputedStyle(w.firstElementChild).zoom||1),h:r.height,lado:w.scrollWidth>w.clientWidth+1}; });
+ ok('Na TV de 1920 a letra das Cargas do dia fica maior (zoom ~1,3×) e a tabela não rola para o lado', z.fs>=17&&!z.lado, JSON.stringify(z));
  await p.click('.tpc-cgw [data-act="cgd-lin"][data-v="Linha 2"]'); await H.dorme(700);
  ok('Filtro de linha funciona na TV', await p.evaluate(()=>document.querySelectorAll('.tpc-cgw tr.cgd-r').length===20&&[...document.querySelectorAll('.tpc-cgw tr.cgd-r .cgd-cd b')].every(b=>/^Y1/.test(b.innerText))));
  await p.click('.tpc-cgw tr.cgd-r'); await H.dorme(800);

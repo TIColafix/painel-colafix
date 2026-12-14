@@ -22,6 +22,8 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const j=await p.evaluate(()=>({v:Painel.S.view,jan:!!document.querySelector('#tpc-jan[open]'),t:(document.querySelector('#tpc-jan')||{}).innerText||''}));
  ok('Tocar na ordem abre a janela da OP por cima, sem sair da TV', j.v==='bordotv'&&j.jan&&/OP 71000/.test(j.t)&&/Feito/.test(j.t)&&/Falta/.test(j.t), JSON.stringify(j).slice(0,300));
  await p.screenshot({path:'/home/claude/shots/tv-pcp-op.png'});
+ const jz=await p.evaluate(()=>{ const d=document.querySelector('#tpc-jan'), r=d.getBoundingClientRect(), b=d.querySelector('.tpo-t b'); return {w:Math.round(r.width),top:Math.round(r.top),bot:Math.round(r.bottom),fs:parseFloat(getComputedStyle(b).fontSize)*parseFloat(getComputedStyle(d).zoom||1),H:innerHeight}; });
+ ok('Na TV a janela da OP fica grande (zoom) e cabe na tela', jz.w>=900&&jz.fs>=30&&jz.top>=0&&jz.bot<=jz.H, JSON.stringify(jz));
  await p.keyboard.press('Escape'); await H.dorme(400);
  ok('Fechou e continua no Controle PCP', await p.evaluate(()=>Painel.S.view==='bordotv'&&!!document.querySelector('.tpc')&&!document.querySelector('#tpc-jan')));
  ok('Sem erros', !er.length, er.join('|'));

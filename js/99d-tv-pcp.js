@@ -82,7 +82,8 @@ document.addEventListener('keydown',ev=>{ if(!document.querySelector('.tpc-lsel'
 function tpcCabe(){ let st=document.getElementById('tpc-fit'); if(!st){ st=document.createElement('style'); st.id='tpc-fit'; document.head.appendChild(st); }
   const el=document.querySelector('.tpc'); if(!el||innerWidth<760){ if(st.textContent) st.textContent=''; return; }
   const ftp=document.querySelector('.bd-tvf'), lim0=innerHeight-(ftp?ftp.offsetHeight:0)-24; /* pela altura da janela: o rodapé desce junto se a lista crescer */
-  const w=el.querySelector('.tpc-cgw'); if(w){ const css=`.tpc-cgw{height:${Math.max(200,Math.floor(lim0-w.getBoundingClientRect().top))}px}`; if(st.textContent!==css) st.textContent=css; return; }
+  /* 14/12 13h08 ("Cargas do dia também está pequeno"): a tela das Cargas do dia é feita em px para o computador; na TV ganha zoom pela largura da tela (1450px = 1×, até 1,6×; 1920 ≈ 1,3×) */
+  const w=el.querySelector('.tpc-cgw'); if(w){ const z=Math.max(1,Math.min(1.6,innerWidth/1450)).toFixed(2); const css=`.tpc-cgw{height:${Math.max(200,Math.floor(lim0-w.getBoundingClientRect().top))}px}.tpc-cgw>*{zoom:${z}}`; if(st.textContent!==css) st.textContent=css; return; }
   const ft=document.querySelector('.bd-tvf'), lim=(ft?ft.getBoundingClientRect().top:innerHeight)-8; let f=1, css='';
   st.textContent=''; while(el.getBoundingClientRect().bottom>lim&&f>0.56){ f=Math.round((f-0.04)*100)/100; css=`.tpc{font-size:${f}em}`; st.textContent=css; } }
 addEventListener('resize',()=>{ if(document.querySelector('.tpc')) tpcCabe(); });
@@ -100,6 +101,11 @@ function tpcOrdem(id){ const o=ordById(id), P=window.Painel; if(!o||!P||!P.ui||!
     ${it?`<p class="tpo-cg">Nas cargas: <b>${tpcN(it.q0)}</b> hoje e <b>${tpcN(it.q1)}</b> amanhã${it.saldo!=null?` · saldo da base <b>${tpcN(it.saldo)}</b>`:''}${it.dep1!=null&&it.dep1<0?` · <b>falta ${tpcN(-it.dep1)}</b> até amanhã`:''}</p>`:''}
     <h3>Últimos apontamentos</h3>${es.length?`<div class="tpo-es">${es.slice(0,8).map(e=>`<div><span>${esc(dm(hojeStr(new Date(e.em))))} ${esc(new Date(e.em).toTimeString().slice(0,5))}</span><b class="num">${tpcN(e.qtd)} ${esc(un)}</b></div>`).join('')}</div>`:'<p class="tpc-vz">Nenhum apontamento ainda.</p>'}</div>`;
   tpcJan=P.ui.janela({id:'tpc-jan',tit:'OP '+o.num+' · '+tpcCurto(o.produto),sub:cod,corpo,foco:false,aoFechar:()=>{ tpcJan=null; }}); }
+/* 14/12 13h11 ("esse está muito pequeno também", foto da janela da OP): na TV as janelas (da OP e do material) ganham zoom pela largura
+   da tela (1150px = 1×, até 1,7×; 1920 ≈ 1,67×), com a altura máxima corrigida para não passar da tela */
+function tpcJanZoom(){ let st=document.getElementById('tpc-jan-z'); if(!st){ st=document.createElement('style'); st.id='tpc-jan-z'; document.head.appendChild(st); }
+  const z=innerWidth<760?1:Math.max(1,Math.min(1.7,innerWidth/1150)), css=z>1?`body.bd-tvon dialog.pc-jan:not(.gaveta){zoom:${z.toFixed(2)};max-height:${Math.floor(innerHeight*.94/z)}px}`:''; if(st.textContent!==css) st.textContent=css; }
+tpcJanZoom(); addEventListener('resize',tpcJanZoom);
 S.tpcAb=S.tpcAb||{};
 document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="tpc-op"],[data-act="tpc-mais"],[data-act="tpc-vis"],[data-act="tpc-lin"]'); if(!b) return; ev.preventDefault(); ev.stopPropagation();
   if(b.dataset.act==='tpc-op') tpcOrdem(b.dataset.v);
@@ -130,7 +136,7 @@ document.head.insertAdjacentHTML('beforeend',`<style id="tpc-css">
 .tpo-cg{margin:0;font-size:14px}.tpo h3{margin:4px 0 0;font-size:13px;text-transform:uppercase;letter-spacing:.05em;color:var(--muted)}.tpo-es div{display:flex;justify-content:space-between;padding:6px 0;border-bottom:1px solid var(--line)}
 @media (max-width:640px){ .tpo-ts{grid-template-columns:1fr 1fr} }
 .tpc-seg{display:flex;gap:.3em;align-self:flex-start;background:rgba(127,140,150,.12);border-radius:999px;padding:.2em}.tpc-seg button{font:inherit;font-size:.85em;font-weight:700;color:inherit;opacity:.75;background:none;border:0;border-radius:999px;padding:.35em 1.1em;cursor:pointer}.tpc-seg button[aria-pressed="true"]{opacity:1;background:#2f6f97;color:#fff}
-.tpc-cgw{overflow-y:auto;overflow-x:hidden;border-radius:.6em;background:#eef2f5;color:#1d2b33;padding:10px;font-size:15px;scrollbar-width:thin}.tpc-cgw .card{margin-bottom:10px}body.bd-tvon [data-act="cgd-anl"]{display:none}
+.tpc-cgw{overflow-y:auto;overflow-x:hidden;border-radius:.6em;background:#eef2f5;color:#1d2b33;padding:10px;font-size:15px;scrollbar-width:thin}.tpc-cgw .card{margin-bottom:10px}body.bd-tvon [data-act="cgd-anl"]{display:none}.tpc-cgw .cgd-tt .sub{display:none}.tpc-cgw .cgd-top{gap:10px;padding:14px 18px}.tpc-cgw .agp-t thead th{position:sticky;top:0;z-index:1;background:#f4f6f8}
 .tpc-lsel{display:flex;flex-wrap:wrap;gap:.4em}.tpc-lsel button{font:inherit;font-size:1em;font-weight:700;color:inherit;background:rgba(127,140,150,.1);border:1px solid rgba(127,140,150,.3);border-radius:999px;padding:.35em .9em;cursor:pointer;display:inline-flex;align-items:center;gap:.4em}
 .tpc-lsel button[aria-pressed="true"]{background:#2f6f97;border-color:#2f6f97;color:#fff}.tpc-lsel button.vz{opacity:.55}.tpc-lsel small{font-size:.75em;font-weight:800;background:#d38a12;color:#fff;border-radius:999px;padding:0 .45em}
 .tpc-dot{width:.6em;height:.6em;border-radius:50%;background:rgba(127,140,150,.6)}.tpc-dot.ok{background:#2e9e5b}.tpc-dot.crit{background:#d38a12}.tpc-dot.info{background:#3d8fbd}

@@ -1409,3 +1409,8 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v462 (15/12/2026) — Controle PCP: "Decisões em destaque" (escolha dela)
 - js/99d-tv-pcp.js cardG: .tpc-g2c = Decisões (1.45fr, letra 1.22em, até 6) | coluna de resumos .tpc-bx: AGORA (OP rodando + barra + nº de ordens + % carga da linha hoje), CARGAS do dia (pal. ou maior unidade, nº itens que faltam), RANCHOS (tpcRanRes: N de M entregues, atrasados, prazo), SILOS (tpcSilRes: % por silo) e PREVISÃO (% atendido, ritmo). Tocar num resumo (data-act tpc-det, data-v prod|cg|alx|sil|pv) abre o detalhe antigo (TPC_DET) em Painel.ui.janela. Testes ajustados: teste-tvpcp (21), teste-tvpcpcabe (7), teste-tvpcpprev (8), teste-tvpcpcgd (8).
+
+## v463 (15/12/2026) — Separação antecipada
+- modulos/bordo.js: cartões dos Agendamentos (Do Focco sem agendamento e agendados com carga, não carregados) ganham "📦 Separar antes" → baixa o PDF "Separação antecipada · Carga N" (itens somados por código, paletes fechados/soltos via agSomaItens+palSc, pedidos, campos de assinatura) e grava sepantes/<nº sem zeros> {num,dia,em,por,porUid,its,cli,fdia,desfeito}. Cartão mostra "✓ Separada antecipadamente dd/mm hh:mm · quem · N itens" + "PDF de novo" + "Desfazer" (marca desfeito). Ouvinte 'sepant' (30 dias). P.sepAntes(num).
+- modulos/separacao.js: coluna de separação do Diário mostra "✓ já separada" e o tablet mostra o aviso na carga.
+- teste-sepantes (8). PDF real só com JSPDF_REAL (node_modules/jspdf não instalado aqui).

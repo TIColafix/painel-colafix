@@ -12,7 +12,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const B=await H.abrir({viewport:{width:1920,height:1080}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE+'?tv=bordo'); await H.entrar(p,'iasmyn','senha123'); await H.dorme(4000);
  await p.click('.bd-tvt [data-v="pcp"]'); await H.dorme(2000);
- const m=await p.evaluate(()=>{ const ft=document.querySelector('.bd-tvf').getBoundingClientRect().top, g=document.querySelector('.tpc-g'); return {chips:[...document.querySelectorAll('.tpc-lsel button')].map(b=>b.dataset.v+(b.classList.contains('vz')?'*':'')),l:g.querySelector('h3').innerText,ops:g.querySelectorAll('.tpc-op').length,fl:g.querySelectorAll('.tpc-fl').length,fim:Math.round(g.getBoundingClientRect().bottom),ft:Math.round(ft),fs:parseFloat(getComputedStyle(g).fontSize)}; });
+ const m=await p.evaluate(()=>{ const ft=document.querySelector('.bd-tvf').getBoundingClientRect().top, g=document.querySelector('.tpc-g'); return {chips:[...document.querySelectorAll('.tpc-lsel button')].map(b=>b.dataset.v+(b.classList.contains('vz')?'*':'')),l:g.querySelector('h3').innerText,ops:g.querySelectorAll('.tpc-op').length,fl:g.querySelectorAll('.tpc-dc').length,fim:Math.round(g.getBoundingClientRect().bottom),ft:Math.round(ft),fs:parseFloat(getComputedStyle(g).fontSize)}; });
  ok('Botões das 7 linhas (as sem nada apagadas) e uma linha por vez', m.chips.join()==='Linha 1,Linha 2,Linha 3,Área líquida,Fixcol,Linha 6*,Linha 7*'&&m.l==='Linha 1', JSON.stringify(m));
  ok('A linha mostra tudo (6 ordens, 6 faltas), grande e sem cortar', m.ops===6&&m.fl===6&&m.fim<=m.ft&&m.fs>=20, JSON.stringify(m));
  await p.keyboard.press('ArrowRight'); await H.dorme(600);

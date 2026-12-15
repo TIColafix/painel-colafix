@@ -1392,3 +1392,12 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v458 (15/12/2026) — PJ: intervalo só quando pegou o horário do almoço
 - modulos/rh-pjpag.js contaDia: desconta do intervalo só a sobreposição de [E,S] com [almIni (h.almIni, padrão 12:00), almIni+intv]; sobreposição ≤ tol não desconta. Retorna ivU (o que descontou); a linha mostra "sem almoço (não pegou o horário do almoço)" ou "almoço: desconta só N min"; o Excel usa ivU na fórmula. Caso real: Carlos 10/12 08:00–12:03 dava 2h51, agora 4h03. Testes atualizados: teste-pjpferpago (3), teste-pjpperdias (9). teste-pjpfech e teste-rhpjpag já falhavam antes (iguais no origin).
+
+## v459 (15/12/2026) — Controle PCP: decisões da linha + estoque de segurança
+- js/99d-tv-pcp.js cardG: 3 colunas (.tpc-gc3 1.35/1/1) — DECISÕES (tpcDecisoes: falta para carga [crit se a OP não cobre], itens da linha da Análise PCP (anlDados: st falta/seg ou saldo<seg) com a 1ª ação (antecipar/programar/nova ordem), e "Linha cheia" quando programado+previsto > capDe nos próximos 5 dias; até 7, ordenadas), PRODUÇÃO (ordens de hoje até 6 + carga da linha 5 dias, tpcCapLinha) e CARGAS (até 6 itens/6 cargas). Resumo do topo ganhou "Abaixo do est. seg." (5 cards). Chip da linha mostra o nº de decisões (vermelho se tem urgente). Testes: teste-tvpcp (20), teste-tvpcpcabe (7), teste-tvpcpcgd (8) — usam .tpc-dc no lugar de .tpc-fl.
+
+## v460 (15/12/2026) — Controle PCP: item em todas as linhas, previsão do mês, layout em painéis
+- tpcDados: item entra em todas as linhas que o fazem (i.ls = cgdLinhas ∩ linhasOrd); totais do topo contam cada código uma vez (FU). Itens de várias linhas mostram "também Linha X" nas Cargas.
+- tpcPrev/tpcPrevHtml: previsão do mês (anlMesDados) por linha — % atendido (faturado/previsto), marca de onde deveria estar (dias úteis), % no ritmo, "Para atender" (prodF); card "Previsão do mês" no topo; decisão "Previsão" (até 3 itens com prodF>0).
+- Decisão "Falta p/ carga" avisa "abaixo do seg. (saldo de seg)". Colunas e Almox/Silos viram painéis do mesmo peso (grid 1fr 1fr embaixo, silos em grade).
+- teste-tvpcpprev (8) novo; teste-tvpcp (20), teste-tvpcpcabe (7), teste-tvpcpcgd (8).

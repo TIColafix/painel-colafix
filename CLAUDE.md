@@ -1386,3 +1386,6 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## v456 (15/12/2026) — Tendência do mês pelo dia real (finalizado no Diário)
 - modulos/bordo.js: marcar('fim') grava e.saiu={em,num,its:[{c,d,un,q}]} (itens de cargaDaEnt) no doc do caminhão.
 - rkMesLer: lê bordo (dia no mês), agendamentos (carregadoEm no mês) e cargasfocco (mês −20 dias). Conta caminhão finalizado no mês (diaDe(et.fim)), sem desistente/descarga/fora; itens: e.saiu → agendamentos ligados (agIds ou pedidos; todos da mesma carga) → carga do Focco pelo nº (atendido, senão q−ca). Mesma carga conta uma vez. rkMesDados usa só dias < hoje ("até ontem"). teste-tvtendencia (9); teste-bordo ganhou a checagem do e.saiu (segue com as 3 falhas antigas).
+
+## v457 (15/12/2026) — Controle PCP: quadro Cargas mais útil
+- js/99d-tv-pcp.js: lado() devolve un (total por unidade), itl (itens do dia: qtd, ok/falta pelo saldo) e cgs (cargas com cliente). cardG/cgTile mostra pal. + total em cada unidade (antes só somava SC → "0 sc" quando os itens eram FD/CX/sem unidade), até 8 itens clicáveis (cgd-it) com ✓ saldo / falta X, e as cargas ("Carga nº" + cliente). Colunas do cardG 1.05/1/1.15. teste-tvpcp (19).

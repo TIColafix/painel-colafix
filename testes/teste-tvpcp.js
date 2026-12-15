@@ -40,6 +40,8 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const rs=await p.evaluate(()=>document.querySelector('.tpc-res').innerText.replace(/\s+/g,' '));
  ok('Resumo de hoje: sem saldo 1, sem ordem 0, feito hoje 400 sc', /Sem saldo hoje 1/i.test(rs)&&/Sem ordem aberta 0/i.test(rs)&&/Feito hoje 400 sc/i.test(rs), rs);
  await p.screenshot({path:'/home/claude/shots/tv-pcp.png'});
+ const cgq=await p.evaluate(()=>{ const c=document.querySelector('.tpc-g .tpc-cg:not(.vz)'); return c?{u:c.querySelector('.tpc-cut').innerText.replace(/\s+/g,' '),it:[...c.querySelectorAll('.tpc-ci li button')].map(b=>b.innerText.replace(/\s+/g,' ')),cg:[...c.querySelectorAll('.tpc-cc')].map(b=>b.innerText.replace(/\s+/g,' '))}:null; });
+ ok('15/12: quadro Cargas mostra total por unidade, os itens (com saldo/falta) e as cargas com cliente', !!cgq&&/sc/.test(cgq.u)&&cgq.it.length>0&&cgq.it.every(x=>/\d/.test(x)&&/(✓ saldo|falta|—)/.test(x))&&cgq.cg.length>0&&cgq.cg.every(x=>/^Carga \d|^Sem nº/.test(x)), JSON.stringify(cgq));
  await dia(1); chips=await chipsDe(); l1=await linha('Linha 1'); l2=await linha('Linha 2');
  ok('Próximo dia: Linha 1 com 1 pal. (96 sc) e AC0009 −96 sem ordem', l1.cg.length===1&&/1 pal\..*96 sc/i.test(l1.cg[0])&&l1.fl.length===1&&/AC0009.*−96.*sem ordem/.test(l1.fl[0]), JSON.stringify(l1));
  ok('Próximo dia: Linha 2 AC0005 −200 (já faltava hoje)', l2.fl.length===1&&/AC0005.*−200.*já hoje/.test(l2.fl[0]), l2.fl.join(' | '));

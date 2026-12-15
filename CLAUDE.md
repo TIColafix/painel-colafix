@@ -1376,3 +1376,6 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v453 (14/12/2026) — Pendentes e Buscar item sem desistente e sem "para amanhã"
 - modulos/bordo.js: data-pend = st.k==='pend' && !st.pern (TV tabela e cartões); itemBusca pula e.des e emPern(e). teste-tvpend (8).
+
+## v454 (15/12/2026) — Ranking conta o caminhão que ficou de ontem
+- modulos/bordo.js rkDados: antes contava só diaDe(e.cheg)===hoje, então o pernoite puxado para hoje (e.dia=hoje, ficouDe, chegada ontem) que carregou hoje ficava de fora (caso real: JOSE FTI1H20, carga 11122602, 18 paletes de AC0005). Agora: e.dia===hoje || chegada hoje, sem desistente, descarga e emPern. Cabeçalho "Caminhões de hoje (dd/mm, com os que ficaram de ontem)". teste-tvrankontem (3), teste-tvranking (10).

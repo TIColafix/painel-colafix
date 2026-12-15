@@ -659,7 +659,10 @@
     if(f===undefined&&P.db()){ S.itFoto[c]=false; P.db().doc('itemfotos/'+c).get().then(g=>{ S.itFoto[c]=g&&g.exists&&(g.data()||{}).f||null; if(B.rk) P.rerender(); }).catch(()=>{ S.itFoto[c]=null; }); }
     return f?`<img class="bd-rkft" src="${f}" alt="">`:'<span class="bd-rkft vz">sem foto</span>'; }
   function rkDados(){ const h0=B.diaLive, vistos=new Set(), it={}; let nC=0, semIt=0;
-    (B.ent||[]).filter(e=>!e.des&&!e.fora&&!ehDesc(e)&&e.cheg&&diaDe(e.cheg)===h0).forEach(e=>{ nC++; const cg=cargaDaEnt(e); if(!cg){ semIt++; return; }
+    /* 15/12 09h32 ("saiu 18 paletes desse caminhão e não está contabilizando"): contava só quem CHEGOU hoje; o caminhão que ficou de ontem
+       (pernoite, puxado para hoje: e.dia = hoje, ficouDe = dia original) carregou hoje e ficava de fora. Agora conta todo caminhão da lista
+       de hoje (e.dia ou chegada hoje), menos desistente, descarga e quem ainda está parado para amanhã. */
+    (B.ent||[]).filter(e=>!e.des&&!e.fora&&!ehDesc(e)&&e.cheg&&(e.dia===h0||diaDe(e.cheg)===h0)&&!emPern(e)).forEach(e=>{ nC++; const cg=cargaDaEnt(e); if(!cg){ semIt++; return; }
       const k=(cg.k||'')+'|'+(cg.num||e._id); if(vistos.has(k)) return; vistos.add(k); let its=[]; try{ its=cg.it()||[]; }catch(er){} if(!its.length){ semIt++; return; }
       its.forEach(i=>{ const q=+i.q||0; if(!(q>0)) return; const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c||'',d:i.d||'',un:i.un||'',q:0,cam:new Set()}); o.q+=q; o.cam.add(e._id); }); });
     const L=Object.values(it).map(o=>{ const cad=(S.itens||[]).find(x=>String(x.codigo||x._id).toUpperCase()===String(o.c).toUpperCase()); const pp=cad&&+cad.palete>0?+cad.palete:0;
@@ -673,7 +676,7 @@
     const linha=(o,i)=>`<li class="bd-rkl"><span class="bd-rkn">${i+1}</span>${rkFoto(o.c)}<div class="bd-rkt"><b>${esc(o.c)}</b><span>${esc(o.nm)}</span><small>${esc(sub(o))}</small></div>
       <div class="bd-rkbar"><i style="width:${o[k]>0?Math.max(1,Math.round(o[k]/max*100)):0}%"></i></div><span class="bd-rkv">${val(o)}</span></li>`;
     return `<div class="bd-rk" role="dialog" aria-modal="true" aria-label="Ranking dos produtos" data-act="bd-rkx"><div class="bd-rkb" data-act="bd-rkin">
-      <header class="bd-rkh"><div><h2>Ranking dos produtos</h2><p>Caminhões que chegaram hoje (${esc(br(B.diaLive))}) · ${nC} caminh${nC===1?'ão':'ões'} · ${L.length} produto${L.length===1?'':'s'}${semIt?` · ${semIt} sem itens da carga`:''}</p></div>
+      <header class="bd-rkh"><div><h2>Ranking dos produtos</h2><p>Caminhões de hoje (${esc(br(B.diaLive))}, com os que ficaram de ontem) · ${nC} caminh${nC===1?'ão':'ões'} · ${L.length} produto${L.length===1?'':'s'}${semIt?` · ${semIt} sem itens da carga`:''}</p></div>
         <div class="bd-rkf"><div class="bd-rko" role="group" aria-label="Ordenar">${[['q','Quantidade'],['pal','Paletes']].map(([v,t])=>`<button type="button" data-act="bd-rkord" data-v="${v}" aria-pressed="${k===v}">${t}</button>`).join('')}</div><button type="button" class="bd-rkx" data-act="bd-rkx" aria-label="Fechar">✕</button></div></header>
       ${L.length?`<ol class="bd-rkls">${L.map(linha).join('')}</ol>`:'<p class="bd-rkvz">Nenhum caminhão de hoje com os itens da carga ainda.</p>'}
       ${k==='q'?'<p class="bd-rknt">Cada produto na sua unidade (sacos, fardos, baldes). Para comparar unidades diferentes, use Paletes.</p>':''}</div></div>`; }

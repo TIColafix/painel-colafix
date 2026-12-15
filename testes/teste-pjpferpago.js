@@ -13,9 +13,9 @@ const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHO
   await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'rh','rh1234'); await H.dorme(3000);
   await p.evaluate(()=>{ const J=window.RHPJPag._J; J.per='2026-11-2'; J.aba='lista'; __T.go('rhpjpag'); window.Painel.render(); }); await H.dorme(2500);
   await p.evaluate(()=>{ const J=window.RHPJPag._J; J.ab='f1'; J.tab='horas'; window.Painel.render(); }); await H.dorme(1200);
-  const dia=async n=>{ const g=await p.evaluate(()=>(document.querySelector('.pjp-g')||{}).innerText||''); return (g.match(new RegExp(n+'[\\s\\S]{0,260}'))||[''])[0].replace(/\n/g,' | '); };
+  const dia=async n=>{ const g=await p.evaluate(()=>(document.querySelector('.pjp-g')||{}).innerText||''); return (g.match(new RegExp(n+'[\\s\\S]{0,400}'))||[''])[0].replace(/\n/g,' | '); };
   let f=await dia('Sex 20/11');
-  ok('Feriado marcado pago e trabalhado: 3h17 × 1,5 = 4h56 (não 13h12)', /4h56/.test(f)&&/3h17 × 1,5/.test(f)&&!/13h12/.test(f), f);
+  ok('Feriado marcado pago e trabalhado: 4h00 × 1,5 = 6h00 (não 13h12; 15/12: saiu 12:29, do almoço só saem 29 min)', /6h00/.test(f)&&/4h00\s*×\s*1,5/.test(f)&&/desconta só 29 min/.test(f)&&!/13h12/.test(f), f);
   ok('Mostra que a marca de pago não vale porque trabalhou', /mas trabalhou/.test(f)&&/tirar a marca/.test(f), f);
   ok('Sem erros', !er.length, er.join(' | '));
   const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); await B.browser.close(); process.exit(fl?1:0); })();

@@ -1389,3 +1389,6 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v457 (15/12/2026) — Controle PCP: quadro Cargas mais útil
 - js/99d-tv-pcp.js: lado() devolve un (total por unidade), itl (itens do dia: qtd, ok/falta pelo saldo) e cgs (cargas com cliente). cardG/cgTile mostra pal. + total em cada unidade (antes só somava SC → "0 sc" quando os itens eram FD/CX/sem unidade), até 8 itens clicáveis (cgd-it) com ✓ saldo / falta X, e as cargas ("Carga nº" + cliente). Colunas do cardG 1.05/1/1.15. teste-tvpcp (19).
+
+## v458 (15/12/2026) — PJ: intervalo só quando pegou o horário do almoço
+- modulos/rh-pjpag.js contaDia: desconta do intervalo só a sobreposição de [E,S] com [almIni (h.almIni, padrão 12:00), almIni+intv]; sobreposição ≤ tol não desconta. Retorna ivU (o que descontou); a linha mostra "sem almoço (não pegou o horário do almoço)" ou "almoço: desconta só N min"; o Excel usa ivU na fórmula. Caso real: Carlos 10/12 08:00–12:03 dava 2h51, agora 4h03. Testes atualizados: teste-pjpferpago (3), teste-pjpperdias (9). teste-pjpfech e teste-rhpjpag já falhavam antes (iguais no origin).

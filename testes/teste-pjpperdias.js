@@ -22,7 +22,7 @@ const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHO
   ok('Grava perAj com o primeiro dia 31/10', aj.de==='2026-10-31'&&aj.ate==='2026-11-15', JSON.stringify(aj));
   const q=await p.evaluate(()=>(document.querySelector('.pjp-q')||{}).innerText||''); ok('Cartão mostra 31/10 a 15/11 e "dias ajustados"', /31\/10 a 15\/11/.test(q)&&/dias ajustados/.test(q), q.replace(/\n/g,' | '));
   g=await gav(); const sab=(g.match(/Sáb 31\/10[\s\S]{0,160}/)||[''])[0];
-  ok('O 31/10 entra na quinzena com as horas do Face ID de outubro (2h48)', /2h48/.test(sab), sab.replace(/\n/g,' | '));
+  ok('O 31/10 entra na quinzena com as horas do Face ID de outubro (4h00: 08:00–12:00, saiu antes do almoço, não desconta intervalo)', /4h00/.test(sab)&&/sem almoço/.test(sab), sab.replace(/\n/g,' | '));
   const ant=await p.evaluate(()=>{ const c=window.RHPJPag._calc; return c.perDe('2026-10-2').curto; }); ok('A 2ª quinzena de outubro passa a terminar em 30/10', /16\/10 a 30\/10/.test(ant), ant);
   await p.evaluate(()=>{ window.RHPJPag._J.ab=''; window.Painel.render(); }); await H.dorme(400);
   await p.click('[data-act=pjp-perdias]'); await H.dorme(500); await p.click('[data-act=pjp-perpad]'); await H.dorme(1500);

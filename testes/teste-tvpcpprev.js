@@ -19,14 +19,15 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const B=await H.abrir({viewport:{width:1920,height:1080}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE+'?tv=bordo'); await H.entrar(p,'iasmyn','senha123'); await H.dorme(4000);
  await p.click('.bd-tvt [data-v="pcp"], .bd-tvt button:nth-child(3)'); await H.dorme(1800);
- const ler=async l=>{ await p.click(`.tpc-lsel [data-v="${l}"]`); await H.dorme(600); return p.evaluate(()=>{ const g=document.querySelector('.tpc-g'); return {cg:(g.querySelector('.tpc-cg')||{}).innerText||'',dec:[...g.querySelectorAll('.tpc-dc')].map(x=>x.innerText.replace(/\s+/g,' ')),pv:(g.querySelector('.tpc-pv')||{}).innerText||'',pvs:[...g.querySelectorAll('.tpc-sec b')].map(b=>b.innerText).join('|')}; }); };
+ const det=async v=>{ await p.click(`.tpc-bx[data-v="${v}"]`); await H.dorme(500); const x=await p.evaluate(()=>(document.querySelector('dialog.pc-jan .tpc-detj')||{}).innerText||''); await p.keyboard.press('Escape'); await H.dorme(300); return x; };
+ const ler=async l=>{ await p.click(`.tpc-lsel [data-v="${l}"]`); await H.dorme(600); const cgd=await det('cg'), pvd=await det('pv').catch(()=>''); const r=await p.evaluate(()=>{ const g=document.querySelector('.tpc-g'); return {pvb:(g.querySelector('.tpc-bx[data-v="pv"]')||{}).innerText||'',dec:[...g.querySelectorAll('.tpc-dc')].map(x=>x.innerText.replace(/\s+/g,' ')),pvs:''}; }); r.cg=cgd; r.pv=pvd; return r; };
  const l2=await ler('Linha 2'), l1=await ler('Linha 1');
  ok('AC0003 (feito na Linha 1 e na Linha 2) aparece nas cargas das duas linhas', /AC0003/.test(l1.cg)&&/AC0003/.test(l2.cg), l2.cg.replace(/\s+/g,' '));
  ok('Na Linha 2 o AC0003 avisa que também é da Linha 1', /AC0003[\s\S]*também Linha 1/i.test(l2.cg), l2.cg.replace(/\s+/g,' '));
  const rs=await p.evaluate(()=>document.querySelector('.tpc-res').innerText.replace(/\s+/g,' '));
  ok('Totais do topo contam o item uma vez (sem saldo 1)', /Sem saldo hoje 1/i.test(rs), rs);
  ok('Linha 2: AC0005 abaixo do estoque de segurança nas Decisões (saldo × seg.)', l2.dec.some(x=>/AC0005/.test(x))&&l2.dec.some(x=>/FALTA P\/ CARGA.*AC0005.*abaixo do seg\. \(100 de 2\.000\)/i.test(x)), JSON.stringify(l2.dec));
- ok('Produção mostra a Previsão do mês com % atendido e ritmo', /PREVIS[ÃA]O DO M[ÊE]S/i.test(l1.pvs)&&/% atendido/.test(l1.pv)&&/% no ritmo/.test(l1.pv), l1.pvs+' | '+l1.pv.replace(/\s+/g,' '));
+ ok('Resumo Previsão do mês (% atendido, no ritmo) e o detalhe ao tocar', /PREVIS[ÃA]O DO M[ÊE]S/i.test(l1.pvb)&&/% atendido/i.test(l1.pvb)&&/no ritmo/i.test(l1.pvb)&&/% atendido/.test(l1.pv)&&/% no ritmo/.test(l1.pv), l1.pvb.replace(/\s+/g,' ')+' | '+l1.pv.replace(/\s+/g,' '));
  ok('Previsão em risco: AC0003 precisa produzir para atender o mês', /Para atender:.*AC0003/.test(l1.pv)||l1.dec.some(x=>/PREVIS[ÃA]O AC0003.*Produzir/i.test(x)), l1.pv.replace(/\s+/g,' ')+' | '+JSON.stringify(l1.dec));
  ok('Resumo do topo tem a Previsão do mês', /Previsão do mês \d+% atendido/i.test(rs), rs);
  await p.screenshot({path:'/home/claude/shots/tv-pcp-prev.png'});

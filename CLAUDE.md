@@ -1401,3 +1401,11 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - tpcPrev/tpcPrevHtml: previsão do mês (anlMesDados) por linha — % atendido (faturado/previsto), marca de onde deveria estar (dias úteis), % no ritmo, "Para atender" (prodF); card "Previsão do mês" no topo; decisão "Previsão" (até 3 itens com prodF>0).
 - Decisão "Falta p/ carga" avisa "abaixo do seg. (saldo de seg)". Colunas e Almox/Silos viram painéis do mesmo peso (grid 1fr 1fr embaixo, silos em grade).
 - teste-tvpcpprev (8) novo; teste-tvpcp (20), teste-tvpcpcabe (7), teste-tvpcpcgd (8).
+
+## v461 (15/12/2026) — Controle PCP mais legível
+- Menos coisa por bloco para a letra não encolher: Decisões até 5, ordens de hoje até 4, Cargas até 4 itens e 4 cargas, ranchos pendentes até 4 (os entregues viram uma linha verde "✓ nº código em dd/mm hh:mm"); tpcCabe não encolhe abaixo de 0,8; letras das decisões maiores; tanques menores.
+- Previsão: só itens com previsto > 0 (antes "0% · 82.932 de 0"); sem previsto → "Sem previsão importada…" e o card do topo some.
+- Testes: teste-tvpcp (20), teste-tvpcpcabe (7), teste-tvpcpprev (8), teste-tvpcpcgd (8).
+
+## v462 (15/12/2026) — Controle PCP: "Decisões em destaque" (escolha dela)
+- js/99d-tv-pcp.js cardG: .tpc-g2c = Decisões (1.45fr, letra 1.22em, até 6) | coluna de resumos .tpc-bx: AGORA (OP rodando + barra + nº de ordens + % carga da linha hoje), CARGAS do dia (pal. ou maior unidade, nº itens que faltam), RANCHOS (tpcRanRes: N de M entregues, atrasados, prazo), SILOS (tpcSilRes: % por silo) e PREVISÃO (% atendido, ritmo). Tocar num resumo (data-act tpc-det, data-v prod|cg|alx|sil|pv) abre o detalhe antigo (TPC_DET) em Painel.ui.janela. Testes ajustados: teste-tvpcp (21), teste-tvpcpcabe (7), teste-tvpcpprev (8), teste-tvpcpcgd (8).

@@ -12,13 +12,13 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const B=await H.abrir({viewport:{width:1920,height:1080}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
  await H.preparar(p,d); await p.goto(H.BASE+'?tv=bordo'); await H.entrar(p,'iasmyn','senha123'); await H.dorme(4000);
  await p.click('.bd-tvt [data-v="pcp"]'); await H.dorme(2000);
- const m=await p.evaluate(()=>{ const ft=document.querySelector('.bd-tvf').getBoundingClientRect().top, g=document.querySelector('.tpc-g'); return {chips:[...document.querySelectorAll('.tpc-lsel button')].map(b=>b.dataset.v+(b.classList.contains('vz')?'*':'')),l:g.querySelector('h3').innerText,ops:g.querySelectorAll('.tpc-op').length,fl:g.querySelectorAll('.tpc-dc').length,fim:Math.round(g.getBoundingClientRect().bottom),ft:Math.round(ft),fs:parseFloat(getComputedStyle(g).fontSize)}; });
+ const m=await p.evaluate(()=>{ const ft=document.querySelector('.bd-tvf').getBoundingClientRect().top, g=document.querySelector('.tpc-g'); return {chips:[...document.querySelectorAll('.tpc-lsel button')].map(b=>b.dataset.v+(b.classList.contains('vz')?'*':'')),l:g.querySelector('h3').innerText,ops:(g.querySelector('.tpc-bx[data-v="prod"]')||{innerText:''}).innerText,fl:g.querySelectorAll('.tpc-dc').length,fim:Math.round(g.getBoundingClientRect().bottom),ft:Math.round(ft),fs:parseFloat(getComputedStyle(g).fontSize)}; });
  ok('Botões das 7 linhas (as sem nada apagadas) e uma linha por vez', m.chips.join()==='Linha 1,Linha 2,Linha 3,Área líquida,Fixcol,Linha 6*,Linha 7*'&&m.l==='Linha 1', JSON.stringify(m));
- ok('A linha mostra tudo (6 ordens, 6 faltas), grande e sem cortar', m.ops===6&&m.fl===6&&m.fim<=m.ft&&m.fs>=20, JSON.stringify(m));
+ ok('15/12 14h: decisões em destaque (6 + "+ N"), resumo Agora com as 6 ordens de hoje, grande e sem cortar', /6 ordens hoje/.test(m.ops)&&m.fl===6&&m.fim<=m.ft&&m.fs>=20, JSON.stringify(m));
  await p.keyboard.press('ArrowRight'); await H.dorme(600);
  ok('Seta → passa para a Linha 2 e fica guardado', await p.evaluate(()=>document.querySelector('.tpc-g h3').innerText==='Linha 2'&&localStorage.getItem('tpcLin')==='Linha 2'));
- await p.screenshot({path:'/home/claude/shots/tv-pcp-cheia.png'});
- await p.click('.tpc-op'); await H.dorme(900);
+ await H.dorme(800); await p.screenshot({path:'/home/claude/shots/tv-pcp-cheia.png'});
+ await p.click('.tpc-bx[data-v="prod"]'); await H.dorme(500); await p.click('dialog.pc-jan .tpc-op'); await H.dorme(900);
  const j=await p.evaluate(()=>({v:Painel.S.view,jan:!!document.querySelector('#tpc-jan[open]'),t:(document.querySelector('#tpc-jan')||{}).innerText||''}));
  ok('Tocar na ordem abre a janela da OP por cima, sem sair da TV', j.v==='bordotv'&&j.jan&&/OP 71000/.test(j.t)&&/Feito/.test(j.t)&&/Falta/.test(j.t), JSON.stringify(j).slice(0,300));
  await p.screenshot({path:'/home/claude/shots/tv-pcp-op.png'});

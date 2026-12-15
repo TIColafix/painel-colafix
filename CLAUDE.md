@@ -1379,3 +1379,10 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 
 ## v454 (15/12/2026) — Ranking conta o caminhão que ficou de ontem
 - modulos/bordo.js rkDados: antes contava só diaDe(e.cheg)===hoje, então o pernoite puxado para hoje (e.dia=hoje, ficouDe, chegada ontem) que carregou hoje ficava de fora (caso real: JOSE FTI1H20, carga 11122602, 18 paletes de AC0005). Agora: e.dia===hoje || chegada hoje, sem desistente, descarga e emPern. Cabeçalho "Caminhões de hoje (dd/mm, com os que ficaram de ontem)". teste-tvrankontem (3), teste-tvranking (10).
+
+## v455 (15/12/2026) — Tendência do mês no Ranking da TV
+- modulos/bordo.js: Ranking com botão Hoje | Tendência do mês (B.rk.per). rkMesLer lê cargasfocco/<dia> do mês e soma o ATENDIDO (i.at>0) por item e dia (inclui .outras); rkMesDados: média por dia da semana (seg–sáb, dividida pelo nº daquele dia da semana com saída), dia forte, total do mês e melhor data; top 15; Quantidade ou Paletes (cadastro itens.palete). Células .bd-rkhc com fundo por --a (não usar classe "top": conflita com CSS global; usa .mx). Cache 10 min. Observação: o dia é o do documento do Focco (data da carga), não o da saída do caminhão. teste-tvtendencia (9).
+
+## v456 (15/12/2026) — Tendência do mês pelo dia real (finalizado no Diário)
+- modulos/bordo.js: marcar('fim') grava e.saiu={em,num,its:[{c,d,un,q}]} (itens de cargaDaEnt) no doc do caminhão.
+- rkMesLer: lê bordo (dia no mês), agendamentos (carregadoEm no mês) e cargasfocco (mês −20 dias). Conta caminhão finalizado no mês (diaDe(et.fim)), sem desistente/descarga/fora; itens: e.saiu → agendamentos ligados (agIds ou pedidos; todos da mesma carga) → carga do Focco pelo nº (atendido, senão q−ca). Mesma carga conta uma vez. rkMesDados usa só dias < hoje ("até ontem"). teste-tvtendencia (9); teste-bordo ganhou a checagem do e.saiu (segue com as 3 falhas antigas).

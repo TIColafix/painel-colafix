@@ -77,6 +77,7 @@ const TOK='a1b2c3d4e5f60718293a4b5c6d7e8f90';
  for(const k of ['mix','fat','carr','fim']){ await pb.click(`[data-act="bd-et"][data-v="${e1._id}|${k}"]`); await H.dorme(500); }
  s=await srv(pb); const ag=s['agendamentos/p146459'];
  ok('Etapas marcadas com hora e quem marcou', ['mix','fat','carr','fim'].every(k=>!!s['bordo/'+e1._id].et[k])&&s['bordo/'+e1._id].etPor.fat==='Juliana Faturamento');
+ { const sa=s['bordo/'+e1._id].saiu; ok('15/12: Finalizado grava no caminhão o que saiu (itens da carga), para a Tendência do mês', !!sa&&sa.its&&sa.its.length>0&&sa.its.every(i=>i.c&&i.q>0)&&!!sa.em, JSON.stringify(sa).slice(0,200)); }
  ok('Faturado marca o agendamento; Finalizado marca o pedido como carregado', !!ag.fat&&ag.status==='carregado'&&ag.aberto===false&&ag.carregadoDia===HJ&&/diário de bordo nº 1/.test(JSON.stringify(ag.hist)), JSON.stringify({fat:ag.fat,st:ag.status}));
  const kp=await pb.evaluate(()=>document.querySelector('.bd-kpis').innerText.replace(/\s+/g,' '));
  ok('Resumo do dia: 1 no pátio, 1 finalizado de 3, 1 desistente', /No pátio agora 1/.test(kp)&&/Finalizados 1 de 3 chegadas/.test(kp)&&/Desistentes 1/.test(kp), kp);

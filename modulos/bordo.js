@@ -301,6 +301,10 @@
     const pk=ehDesc(e)?null:PAR[k], mk=[k]; if(pk&&juntos()){ if(on&&!et[pk]){ et[pk]=agora; por[pk]=eu(); mk.push(pk); } else if(!on&&et[pk]&&et[pk]===velho){ et[pk]=null; por[pk]=null; mk.push(pk); } }
     const nomeMk=mk.length>1?ETAPAS.filter(([x])=>mk.includes(x)).map(([,n])=>n).join(' e '):ETN[k];
     try{ await P.db().collection('bordo').doc(id).update({et,etPor:por}); e.et=et; e.etPor=por;
+      /* 15/12 ("quero que troque, o dia do diário é o real"): ao Finalizar guarda o que saiu (itens da carga) no próprio caminhão: e.saiu.
+         É o que a Tendência do mês usa; não depende de a carga/agendamento ainda estar na memória daqui a 20 dias. */
+      if(on&&mk.includes('fim')&&!ehDesc(e)){ try{ const cg=cargaDaEnt(e); const its=cg&&typeof cg.it==='function'?(cg.it()||[]).filter(i=>+i.q>0).map(i=>({c:String(i.c||''),d:String(i.d||'').slice(0,80),un:String(i.un||''),q:+i.q})):[];
+        if(its.length){ const sa={em:agora,num:String(cg.num||''),its}; await P.db().collection('bordo').doc(id).update({saiu:sa}); e.saiu=sa; } }catch(er){ console.warn('[bordo] saiu',er); } }
       for(const k of mk.filter(x=>on&&(x==='fat'||x==='fim'))){ const ags=(e.agIds||[]).map(agDe).filter(Boolean); const lst0=ags.length?ags:await agsDosPeds(e.peds||[]); let viv=[]; try{ viv=agsVivosEnt(e); }catch(er){} const lst=[...new Map(lst0.concat(viv).map(a=>[a._id,a])).values()]; /* 07/12: também o agendamento ligado só pelo nº da carga */
         for(const x of lst){ try{ if(k==='fat'&&!x.fat) await gravaAg(x,{fat:agora},'Faturado às '+hm(agora)+' (diário de bordo)');
           if(k==='fim'&&x.aberto){ const ac=antCarregou(x,agora); await gravaAg(x,Object.assign({status:'carregado',aberto:false,fechadoEm:agora,carregadoEm:agora,carregadoDia:hoje()},ac||{}),'Carregado às '+hm(agora)+' (diário de bordo nº '+e.ord+')'+(ac?' · antecipado (era '+br(x.data)+')':'')); } }catch(er){ console.warn('[bordo] agendamento',er); } } }
@@ -668,6 +672,51 @@
     const L=Object.values(it).map(o=>{ const cad=(S.itens||[]).find(x=>String(x.codigo||x._id).toUpperCase()===String(o.c).toUpperCase()); const pp=cad&&+cad.palete>0?+cad.palete:0;
       return Object.assign(o,{nm:(cad&&cad.descricao)||o.d,pal:pp?o.q/pp:0,ncam:o.cam.size}); });
     const k=(B.rk&&B.rk.ord)==='pal'?'pal':'q'; L.sort((a,b)=>b[k]-a[k]||b.q-a.q); return {L,nC,semIt,k}; }
+  /* 15/12 09h38 ("conseguimos gerar uma tendência do mês? os dias que mais saem cada produto"): no Ranking, botão Hoje | Mês.
+     O Mês lê os cargasfocco/<dia> do mês (o mesmo que os Indicadores do mês usam) e soma o ATENDIDO de cada item por dia (o que saiu;
+     sem atendido ainda, não conta). Mostra, por produto (os 15 que mais saíram), a média por dia da semana (seg a sáb) num mapa de calor,
+     com o dia mais forte destacado, o total do mês e o melhor dia (data). Quantidade ou Paletes, como no Ranking. */
+  /* Tendência pelo DIA EM QUE O CAMINHÃO FINALIZOU no Diário (o real). Lê do mês: bordo (caminhões), agendamentos carregados e cargasfocco.
+     Itens de cada caminhão finalizado, nesta ordem: 1) e.saiu (foto gravada ao finalizar, a partir de 15/12); 2) itens dos agendamentos
+     ligados (agIds ou pedidos); 3) itens da carga no Focco pelo nº (atendido, ou a quantidade se não tiver atendido). Mesma carga conta uma vez. */
+  function rkMesLer(mes){ B.rkMes={mes,lendo:true}; const db=P.db(), a0=mes+'-01', a1=mes+'-31', z=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,'');
+    Promise.all([db.collection('bordo').where('dia','>=',a0).where('dia','<=',a1).limit(3000).get(),
+      db.collection('agendamentos').where('carregadoEm','>=',a0).where('carregadoEm','<=',a1+'T23:59:59').limit(3000).get().catch(e=>{ console.warn('[bordo] tendência ag',e); return {docs:[]}; }),
+      db.collection('cargasfocco').where('dia','>=',addD(a0,-20)).where('dia','<=',a1).limit(60).get().catch(e=>{ console.warn('[bordo] tendência focco',e); return {docs:[]}; })]).then(([qb,qa,qf])=>{
+      const ags=qa.docs.map(d=>Object.assign({_id:d.id},d.data())), agId={}, agPed={}; ags.forEach(x=>{ agId[x._id]=x; pedsDe(x).forEach(p=>(agPed[p]=agPed[p]||[]).push(x)); });
+      const foc={}; qf.docs.map(d=>d.data()).sort((a,b)=>String(a.dia).localeCompare(String(b.dia))).forEach(D=>Object.entries(D.cargas||{}).forEach(([n,c])=>{ foc[z(n)]=[c].concat(c.outras||[]).flatMap(x=>(x.it||[]).map(i=>({c:i.c,d:i.d||'',un:i.um||i.un||'',q:+i.at>0?+i.at:(+i.q||0)-(+i.ca||0)}))).filter(i=>i.q>0); }));
+      const dias={}, vistos=new Set(); let nC=0, semIt=0, fontes={saiu:0,ag:0,foc:0};
+      qb.docs.map(d=>Object.assign({_id:d.id},d.data())).filter(e=>!e.removido&&!e.des&&!e.fora&&!ehDesc(e)&&(e.et||{}).fim&&diaDe(e.et.fim).slice(0,7)===mes).forEach(e=>{
+        const dd=diaDe(e.et.fim); nC++; let its=null, num='', fonte='';
+        if(e.saiu&&(e.saiu.its||[]).length){ its=e.saiu.its; num=String(e.saiu.num||'').split(/\s*\+\s*/).map(x=>z(x)||x).filter(Boolean).join('+'); fonte='saiu'; }
+        if(!its){ let xs=(e.agIds||[]).map(id=>agId[id]).filter(Boolean); if(!xs.length) xs=[...new Map((e.peds||[]).flatMap(p=>agPed[String(p).replace(/\D/g,'')]||[]).map(x=>[x._id,x])).values()];
+          const n1=[...new Set(xs.map(x=>x.carga).filter(Boolean))]; if(n1.length){ const v2=new Set(); xs=ags.filter(x=>x.carga&&n1.includes(x.carga)).concat(xs).filter(x=>!v2.has(x._id)&&v2.add(x._id)); }
+          const ii=xs.flatMap(y=>(y.itens||[]).map(i=>({c:i.cod||i.c||'',d:i.desc||i.d||'',un:i.un||i.um||'',q:+(i.qtd!=null?i.qtd:i.q)||0}))).filter(i=>i.q>0);
+          if(ii.length){ its=ii; num=n1.map(z).join('+'); fonte='ag'; }
+          else { const ns=(n1.length?n1:[e.carga]).map(z).filter(Boolean), fi=ns.flatMap(n=>foc[n]||[]); if(fi.length){ its=fi; num=ns.join('+'); fonte='foc'; } } }
+        if(!its){ semIt++; return; } const k=num?'c'+num:'e'+e._id; if(vistos.has(k)) return; vistos.add(k); fontes[fonte]++;
+        const t=dias[dd]||(dias[dd]={}); its.forEach(i=>{ const cc=String(i.c||i.d).toUpperCase(); if(!cc) return; const o=t[cc]||(t[cc]={c:i.c||'',d:i.d||'',un:i.un||'',q:0}); o.q+=+i.q||0; }); });
+      B.rkMes={mes,lendo:false,dias,nC,semIt,fontes,lidoEm:Date.now()}; P.rerender(); }).catch(e=>{ console.warn('[bordo] tendência do mês',e); B.rkMes={mes,lendo:false,erro:(e&&e.message)||'erro',dias:{}}; P.rerender(); }); }
+  /* só dias completos (até ontem): o dia de hoje ainda não acabou e puxaria a média do dia da semana para baixo; hoje está no botão Hoje */
+  function rkMesDados(k){ const R=B.rkMes, ds=Object.keys(R.dias||{}).filter(d=>d<B.diaLive&&Object.keys(R.dias[d]).length).sort(), nSem=[0,0,0,0,0,0,0], P_={};
+    ds.forEach(d=>{ const w=new Date(d+'T12:00:00').getDay(); nSem[w]++; Object.values(R.dias[d]).forEach(i=>{ const cc=String(i.c).toUpperCase(); const o=P_[cc]||(P_[cc]={c:i.c,d:i.d,un:i.un,tot:0,sem:[0,0,0,0,0,0,0],dia:{}}); o.tot+=i.q; o.sem[w]+=i.q; o.dia[d]=(o.dia[d]||0)+i.q; }); });
+    const L=Object.values(P_).map(o=>{ const cad=(S.itens||[]).find(x=>String(x.codigo||x._id).toUpperCase()===String(o.c).toUpperCase()), pp=cad&&+cad.palete>0?+cad.palete:0, f=x=>k==='pal'?(pp?x/pp:0):x;
+      const med=o.sem.map((v,w)=>nSem[w]?f(v)/nSem[w]:0), best=[1,2,3,4,5,6].reduce((b,w)=>med[w]>med[b]?w:b,1), bd=Object.entries(o.dia).sort((a,b)=>b[1]-a[1])[0];
+      return Object.assign(o,{nm:(cad&&cad.descricao)||o.d,pp,v:f(o.tot),med,best,bd:bd?{d:bd[0],q:f(bd[1])}:null}); }).filter(o=>o.v>0).sort((a,b)=>b.v-a.v);
+    return {L:L.slice(0,15),n:L.length,ds,nSem}; }
+  function rkMesHtml(k,cab){ const h0=B.diaLive, mes=(B.rkMesSel||h0.slice(0,7)); if(!B.rkMes||B.rkMes.mes!==mes){ if(P.db()) rkMesLer(mes); return cab+'<p class="bd-rkvz">Lendo o mês…</p>'; }
+    if(B.rkMes.lendo) return cab+'<p class="bd-rkvz">Lendo o mês…</p>';
+    const {L,n,ds,nSem}=rkMesDados(k), nfm=(x,dd)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:dd||0}), DS=['Dom','Seg','Ter','Qua','Qui','Sex','Sáb'], WS=[1,2,3,4,5,6];
+    if(!L.length) return cab+`<p class="bd-rkvz">${B.rkMes.erro?'Não consegui ler o mês ('+esc(B.rkMes.erro)+').':'Nenhum caminhão finalizado com os itens da carga neste mês ainda.'}</p>`;
+    const un=o=>k==='pal'?'pal.':String(o.un||'').toLowerCase();
+    const row=(o,i)=>{ const mx=Math.max(...WS.map(w=>o.med[w]))||1;
+      return `<tr><td class="n">${i+1}</td><td class="p"><div class="bd-rkmp">${rkFoto(o.c)}<div class="bd-rkt"><b>${esc(o.c)}</b><span>${esc(o.nm)}</span></div></div></td>
+        ${WS.map(w=>{ const v=o.med[w], a=v/mx; const al=v>0?a*0.85+0.08:0; return `<td class="h"><span class="bd-rkhc${w===o.best&&v>0?' mx':''}${al>0.55?' esc':''}" style="--a:${al.toFixed(2)}">${v>0?nfm(v,k==='pal'?1:0):'—'}</span></td>`; }).join('')}
+        <td class="f"><b>${DS[o.best]}</b></td><td class="t"><b>${nfm(o.v,k==='pal'?1:0)}</b> <small>${esc(un(o))}</small>${o.bd?`<small class="bd-rkmb">melhor dia ${esc(br(o.bd.d).slice(0,5))} · ${nfm(o.bd.q,k==='pal'?1:0)}</small>`:''}</td></tr>`; };
+    const [Y,M]=mes.split('-').map(Number), nm=new Date(Y,M-1,1,12).toLocaleDateString('pt-BR',{month:'long',year:'numeric'});
+    return cab+`<div class="bd-rkm"><p class="bd-rkmi"><b>${esc(nm.charAt(0).toUpperCase()+nm.slice(1))}</b> · ${B.rkMes.nC||0} caminh${B.rkMes.nC===1?'ão finalizado':'ões finalizados'} no Diário${B.rkMes.semIt?` (${B.rkMes.semIt} sem itens da carga)`:''} · ${ds.length} dia${ds.length===1?'':'s'} com saída (${WS.filter(w=>nSem[w]).map(w=>nSem[w]+' '+DS[w].toLowerCase()).join(', ')}) · média por dia da semana, até ontem${n>15?` · os 15 que mais saíram de ${n}`:''}</p>
+      <table class="bd-rkmt"><thead><tr><th></th><th class="p">Produto</th>${WS.map(w=>`<th>${DS[w]}</th>`).join('')}<th>Dia forte</th><th>No mês</th></tr></thead><tbody>${L.map(row).join('')}</tbody></table>
+      <p class="bd-rknt">Conta pelo dia em que o caminhão finalizou no Diário de bordo (o dia real da saída), com os itens da carga dele; a mesma carga conta uma vez. Cada célula é a média daquele dia da semana; quanto mais escuro, mais sai. ${k==='q'?'Cada produto na sua unidade; para comparar, use Paletes.':'Produto sem palete no cadastro não aparece em Paletes.'}</p></div>`; }
   function rkHtml(){ if(!B.rk) return ''; const {L,nC,semIt,k}=rkDados(), max=L.length?(L[0][k]||1):1, nfm=(x,dd)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:dd||0});
     const UNP={SC:['saco','sacos'],FD:['fardo','fardos'],PC:['pacote','pacotes'],PCT:['pacote','pacotes'],CX:['caixa','caixas'],BD:['balde','baldes'],UN:['unidade','unidades'],KG:['kg','kg']};
     const ut=(u,q)=>{ const x=UNP[String(u||'').toUpperCase()]; return x?(Math.round(q)===1?x[0]:x[1]):String(u||'').toLowerCase(); };
@@ -675,9 +724,12 @@
     const sub=o=>[k==='pal'?nfm(o.q)+' '+ut(o.un,o.q):(o.pal?'≈ '+nfm(o.pal,1)+' palete'+(Math.round(o.pal*10)/10>1?'s':''):''),o.ncam+' caminh'+(o.ncam===1?'ão':'ões')].filter(Boolean).join(' · ');
     const linha=(o,i)=>`<li class="bd-rkl"><span class="bd-rkn">${i+1}</span>${rkFoto(o.c)}<div class="bd-rkt"><b>${esc(o.c)}</b><span>${esc(o.nm)}</span><small>${esc(sub(o))}</small></div>
       <div class="bd-rkbar"><i style="width:${o[k]>0?Math.max(1,Math.round(o[k]/max*100)):0}%"></i></div><span class="bd-rkv">${val(o)}</span></li>`;
+    const per=`<div class="bd-rko" role="group" aria-label="Período">${[['hoje','Hoje'],['mes','Tendência do mês']].map(([v,t])=>`<button type="button" data-act="bd-rkper" data-v="${v}" aria-pressed="${(B.rk.per||'hoje')===v}">${t}</button>`).join('')}</div>`;
+    if(B.rk.per==='mes'){ const ordB=`<div class="bd-rko" role="group" aria-label="Ordenar">${[['q','Quantidade'],['pal','Paletes']].map(([v,t])=>`<button type="button" data-act="bd-rkord" data-v="${v}" aria-pressed="${k===v}">${t}</button>`).join('')}</div>`;
+      return `<div class="bd-rk" role="dialog" aria-modal="true" aria-label="Tendência do mês" data-act="bd-rkx"><div class="bd-rkb" data-act="bd-rkin">`+rkMesHtml(k,`<header class="bd-rkh"><div><h2>Tendência do mês</h2><p>Os dias da semana em que cada produto mais sai (dia da saída no Diário)</p></div><div class="bd-rkf">${per}${ordB}<button type="button" class="bd-rkx" data-act="bd-rkx" aria-label="Fechar">✕</button></div></header>`)+'</div></div>'; }
     return `<div class="bd-rk" role="dialog" aria-modal="true" aria-label="Ranking dos produtos" data-act="bd-rkx"><div class="bd-rkb" data-act="bd-rkin">
       <header class="bd-rkh"><div><h2>Ranking dos produtos</h2><p>Caminhões de hoje (${esc(br(B.diaLive))}, com os que ficaram de ontem) · ${nC} caminh${nC===1?'ão':'ões'} · ${L.length} produto${L.length===1?'':'s'}${semIt?` · ${semIt} sem itens da carga`:''}</p></div>
-        <div class="bd-rkf"><div class="bd-rko" role="group" aria-label="Ordenar">${[['q','Quantidade'],['pal','Paletes']].map(([v,t])=>`<button type="button" data-act="bd-rkord" data-v="${v}" aria-pressed="${k===v}">${t}</button>`).join('')}</div><button type="button" class="bd-rkx" data-act="bd-rkx" aria-label="Fechar">✕</button></div></header>
+        <div class="bd-rkf">${per}<div class="bd-rko" role="group" aria-label="Ordenar">${[['q','Quantidade'],['pal','Paletes']].map(([v,t])=>`<button type="button" data-act="bd-rkord" data-v="${v}" aria-pressed="${k===v}">${t}</button>`).join('')}</div><button type="button" class="bd-rkx" data-act="bd-rkx" aria-label="Fechar">✕</button></div></header>
       ${L.length?`<ol class="bd-rkls">${L.map(linha).join('')}</ol>`:'<p class="bd-rkvz">Nenhum caminhão de hoje com os itens da carga ainda.</p>'}
       ${k==='q'?'<p class="bd-rknt">Cada produto na sua unidade (sacos, fardos, baldes). Para comparar unidades diferentes, use Paletes.</p>':''}</div></div>`; }
   function totHtml(){ if(!B.tot) return ''; const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], pat=B.tot.src==='pat', d=pat?h0:(dias.includes(B.tot.dia)||B.tot.dia==='prox')?B.tot.dia:h0, ver=B.tot.ver||'falta', T=pat?totPatio(ver):totDia(d,ver), ls=T.ls;
@@ -1634,10 +1686,11 @@
     if(a==='bd-faltapdf'){ faltaPdf(); return; }
     if(a==='bd-tot'){ B.tot={dia:v||B.diaLive,em:Date.now(),src:v&&B.tot?B.tot.src:(B.tv.aba==='agend'?'ag':'pat')}; B.tv.fixo=Date.now(); P.render(); return; }
     if(a==='bd-totx'){ B.tot=null; P.render(); return; }
-    if(a==='bd-rk'){ B.rk={em:Date.now(),ord:(B.rk&&B.rk.ord)||'q'}; B.tv.fixo=Date.now(); P.render(); return; }
+    if(a==='bd-rk'){ B.rk={em:Date.now(),ord:(B.rk&&B.rk.ord)||'q',per:(B.rk&&B.rk.per)||'hoje'}; B.tv.fixo=Date.now(); P.render(); return; }
     if(a==='bd-rkin') return;
     if(a==='bd-rkx'){ B.rk=null; P.render(); return; }
     if(a==='bd-rkord'&&B.rk){ B.rk.ord=v; B.rk.em=Date.now(); P.render(); return; }
+    if(a==='bd-rkper'&&B.rk){ B.rk.per=v; B.rk.em=Date.now(); if(v==='mes') B.rkMes=B.rkMes&&!B.rkMes.erro&&B.rkMes.mes===B.diaLive.slice(0,7)&&Date.now()-(B.rkMes.lidoEm||0)<6e5?B.rkMes:null; P.render(); return; }
     if(a==='bd-totin') return;
     if(a==='bd-ib'){ B.ib={q:'',em:Date.now(),src:S.view==='bordotv'&&B.tv.aba==='agend'?'ag':'pat'}; B.tv.fixo=Date.now(); P.render(); setTimeout(()=>{ const i=document.getElementById('bd-ib-q'); if(i) i.focus(); },60); return; }
     if(a==='bd-ibx'){ B.ib=null; P.render(); return; }
@@ -2074,6 +2127,11 @@
   .bd-rkh h2{margin:0;font-size:1.45em;font-weight:700;letter-spacing:.01em;color:#fff}.bd-rkh p{margin:.15em 0 0;color:#b9cad4;font-size:.9em}
   .bd-rkf{display:flex;gap:.8em;align-items:center}.bd-rko{display:flex;border:1px solid rgba(255,255,255,.35);border-radius:4px;overflow:hidden}
   .bd-rko button{border:0;background:transparent;color:#dce6ec;font:inherit;font-size:.9em;font-weight:600;padding:.4em 1em;cursor:pointer}.bd-rko button[aria-pressed="true"]{background:#fff;color:#163c52}
+  .bd-rkm{padding:.6em 1.2em 1em}.bd-rkmi{margin:.2em 0 .8em;color:#4a5a66}.bd-rkmt{width:100%;border-collapse:separate;border-spacing:4px}.bd-rkmt th{font-size:.85em;color:#5d6d78;font-weight:700;padding:.2em .3em}.bd-rkmt th.p{text-align:left}
+  .bd-rkmt td{padding:.2em .2em;text-align:center;vertical-align:middle;background:transparent!important}.bd-rkmt td.n{color:#8a99a3;font-weight:700;width:2em}.bd-rkmt td.p{text-align:left;min-width:20em}.bd-rkmp{display:flex;gap:.7em;align-items:center}.bd-rkmp .bd-rkft{width:2.6em;height:2.6em;flex:none}
+  .bd-rkhc{display:block;border-radius:6px;padding:.55em .3em;background:rgba(31,95,130,var(--a));color:#0f2a3a;font-weight:700;min-width:4.2em;font-variant-numeric:tabular-nums}.bd-rkhc.esc{color:#fff}
+  .bd-rkhc.mx{box-shadow:inset 0 0 0 3px #e3a21a}.bd-rkmt td.f b{font-size:1.15em;color:#a86a00}.bd-rkmt td.t{text-align:right;white-space:nowrap}.bd-rkmt td.t b{font-size:1.2em}.bd-rkmb{display:block;color:#7a8a95;font-size:.8em}
+  body.bd-esc .bd-rkmi{color:#a9bccb}body.bd-esc .bd-rkhc{color:#e8f2f8;background:rgba(80,160,210,var(--a))}body.bd-esc .bd-rkmt th{background:transparent!important}body.bd-esc .bd-rkmt th{color:#9fb3c2}body.bd-esc .bd-rkmt td.f b{color:#f2c14e}
   .bd-rkx{width:2.1em;height:2.1em;border-radius:4px;border:1px solid rgba(255,255,255,.35);background:transparent;color:#fff;font-size:1em;cursor:pointer}
   .bd-rkls{list-style:none;margin:0;padding:.3em 1.3em .6em}
   .bd-rkl{display:grid;grid-template-columns:2.2em 3.8em minmax(12em,30%) minmax(0,1fr) 9.5em;gap:.9em;align-items:center;padding:.55em 0;border-bottom:1px solid #e3e9ed}

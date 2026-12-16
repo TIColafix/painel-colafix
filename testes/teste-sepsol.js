@@ -1,0 +1,22 @@
+/* 16/12/2026 · "não está dando o PDF do separar antes": o cartão da solicitação (Carga montada / Carga confirmada) também tem o botão. Base: teste-sepantes. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T=m=>new Date(Date.now()-m*60000).toISOString(), AM=ymd(new Date(Date.now()+864e5));
+ const gi=(c,q)=>({c,d:'ARGAMASSA '+c,q,ca:0,at:0,um:'SC'});
+ D['cargasfocco/gerenciar']={lido:T(1),em:T(1),cargas:{'16122604':{dia:AM,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',transp:'TRANSPORTES TESTE',peds:[{n:'146877',cli:'PISOCENTER TESTE',it:[gi('AC0005',200),gi('AC0001',48)]},{n:'146878',cli:'PISOCENTER TESTE',it:[gi('AC0005',100)]}]}}};
+ D['bordosol/s9']={peds:['146877','146878'],cli:'PISOCENTER TESTE',repId:'r1',repNome:'Rep Teste',st:'liberado',aberto:true,origem:'painel',recebido:T(600),prazoConf:HJ+'T12:00:00',prazoCarr:AM,quer:{dia:AM},lib:{dia:AM,hora:'08:00',por:'faturamento',em:T(500),noPrazo:true},hist:[]};
+ d['users']=d.users; d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1700,height:1000},acceptDownloads:true}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('dialog',x=>x.accept());
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('agsol')); await H.dorme(4000);
+ const card=()=>p.evaluate(()=>{ const c=[...document.querySelectorAll('.bd-cd')].find(x=>/PISOCENTER TESTE/.test(x.querySelector('.bd-cdh b').innerText)&&!x.classList.contains('bd-cdfoc')); return c?c.innerText.replace(/\s+/g,' ')+' @'+(c.closest('.bd-col')||{}).className:''; });
+ const c1=await card();
+ ok('Cartão da solicitação confirmada tem "📦 Separar antes"', /Separar antes/.test(c1), c1);
+ const dl=p.waitForEvent('download',{timeout:20000}).catch(()=>null);
+ await p.evaluate(()=>{ const c=[...document.querySelectorAll('.bd-cd')].find(x=>/PISOCENTER TESTE/.test(x.querySelector('.bd-cdh b').innerText)&&!x.classList.contains('bd-cdfoc')); c.querySelector('[data-act="bd-sepa"]').click(); }); const f=await dl; await H.dorme(1500);
+ ok('Baixa o PDF da carga 16122604', !!f&&/separacao-antecipada-16122604\.pdf/.test(f.suggestedFilename()), f&&f.suggestedFilename());
+ const doc=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['sepantes/16122604']);
+ ok('Grava sepantes/16122604 com AC0005 300 e AC0001 48', !!doc&&doc.its.find(i=>i.c==='AC0005').q===300&&doc.its.find(i=>i.c==='AC0001').q===48, JSON.stringify(doc));
+ await H.dorme(800); ok('Cartão passa a mostrar "✓ Separada antecipadamente"', /✓ Separada antecipadamente/.test(await card()), await card());
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

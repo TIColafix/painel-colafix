@@ -1438,6 +1438,8 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v475 (16/12/2026) — "não está dando o PDF do separar antes": o cartão da SOLICITAÇÃO (Carga montada / Carga confirmada) não tinha o botão (só Do Focco e Agendamento direto; a carga com solicitação sai da coluna do Focco). cartao() agora registra B.sepSrc pela carga do Focco (focCargas) ou do agendamento e mostra sepBloco. teste-sepsol (5).
+
 ## v474 (16/12/2026) — Quadro de Agendamentos: pesquisa por produto ("verificar os agendamentos por produto; cargas não agendadas que têm autonivelante"). itBusca(its) põe código+nome dos itens no data-b e a lista em data-i (c|d|q|un;…) dos cartões (Focco sem agendamento, solicitações, Agendamento, Carregada). sqAplica: quando as palavras batem em itens, faixa amarela .bd-sqit no cartão com item e quantidade, e o cabeçalho da coluna soma ("1 de 2 · 40 sc"). teste-sqprod (8).
 
 ## v473 (16/12/2026) — Ranking de acordo com a aba ("tem como o ranking do agendado ser de acordo com a aba?"): B.rk.src = "ag" quando aberto nos Agendados → rkDados soma as cargas agendadas para hoje (agendado/carregado + ficouAg), uma vez por carga (cargaDoAg); título "Ranking dos produtos · Agendados", contagem em cargas. No Diário continua pelos caminhões. A Tendência do mês continua pelo Diário (o real). teste-rkagend (4).

@@ -1221,7 +1221,11 @@
       ${pedLinha(s)}${solCgResumo(s)}<div class="bd-cdi">${s.origem==='link'?'Pelo link do representante':s.origem==='email'?'Email':s.origem==='focco'?'Pedido pelo faturamento (carga do Focco)':s.origem==='login'?'Pelo login do representante':'Pelo painel'} · ${esc(br(diaDe(s.recebido))+' '+hm(s.recebido))}${s.quer&&s.quer.dia?' · pediu '+esc(dsem(s.quer.dia)+' '+br(s.quer.dia))+(s.quer.turno?' '+esc(s.quer.turno):''):''}${s.veic?' · '+esc(veicN(s.veic)):''}</div>
       ${s.obs?`<div class="bd-cdo">“${esc(s.obs)}”</div>`:''}<div class="bd-pis">${p1}${p2}${focChip(focDiaDe(s.peds),lib?s.lib.dia:'')}${(()=>{ if(s.carregado) return ''; const fo=focObj(s.peds||[]); return fo?estPill(estFalta(fo.it())):''; })()}</div>${lib?quemAg(s.lib.por,s.lib.em):''}
       ${ac?`<div class="bd-acao"><b>${ac.tipo==='cancelar'?'O representante pediu para cancelar':'O representante pediu para reagendar'+(ac.dia?' para '+esc(dsem(ac.dia)+' '+br(ac.dia))+(ac.turno?' ('+esc(ac.turno)+')':''):'')}</b>${ac.motivo?`<span>${esc(ac.motivo)}</span>`:''}${pode()?`<div><button type="button" class="bd-b1 sm" data-act="bd-s-aok" data-v="${esc(s._id)}">${ac.tipo==='cancelar'?'Cancelar o agendamento':'Mudar o dia'}</button><button type="button" class="bd-lk" data-act="bd-s-ano" data-v="${esc(s._id)}">Recusar</button></div>`:''}</div>`:''}
-      <div class="bd-cda">${acts}</div></article>`; }
+      <div class="bd-cda">${acts}</div>${(()=>{ /* 16/12 16h01 ("não está dando o PDF do separar antes"): o cartão da solicitação (Carga montada / Carga confirmada) não tinha o botão */
+        if(s.carregado||cl==='rec') return ''; const fc=focCargas(s.peds||[]).filter(o=>!o.naoEnc&&o.num), num=(fc[0]&&fc[0].num)||((agsLocal(s.peds).find(x=>x.carga)||{}).carga)||''; if(!sepK(num)) return '';
+        B.sepSrc[sepK(num)]={its:()=>{ const fo=focObj(s.peds||[]); return fo?fo.it()||[]:[]; },info:{dia:fo0dia(s),transp:'',cli:s.cli||'',peds:(s.peds||[]).map(p=>({n:p,cli:s.cli||'',emp:''}))}};
+        return sepBloco(num); })()}</article>`; }
+  const fo0dia=s=>{ try{ return focDiaDe(s.peds)||''; }catch(er){ return ''; } };
   /* 27/11/2026 (faturamento): a solicitação fica dentro do módulo Agendamentos. Avaliar leva ao Agendamentos para importar o PDF
      do pedido e escolher o dia lá; com o dia escolhido, volta aqui (ou na faixa do Agendamentos) para Confirmar ao representante. */
   /* 07/12/2026 ("a tela anda travando"): resultado guardado só durante UM desenho da tela (zera na microtarefa seguinte).

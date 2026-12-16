@@ -1,0 +1,28 @@
+/* 16/12/2026 · "gostaria de poder verificar os agendamentos por produto também; tem cargas que não estão agendadas que têm autonivelante": a pesquisa do quadro acha pelo produto, mostra a quantidade no cartão e soma na coluna. Base: teste-agquadro. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), t=new Date().toISOString();
+ const gi=c=>({c,d:'ARGAMASSA '+c,q:96,ca:0,at:0,um:'SC'});
+ D['cargasfocco/gerenciar']={lido:t,em:t,cargas:{'0312202312':{dia:HJ,emp:'Empresa 9 - FIXCOL ARGAMASSAS',sit:'Fechada',fat:'Pendente',peds:[{n:'170297',cli:'POLETTO DE ANDRADE',it:[gi('FX0001'),{c:'AC0010',d:'ARGAMASSA CINZA AUTONIVELANTE EMB PLASTICA 20 KG',q:20,ca:0,at:0,um:'SC'}]}],outras:[{dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',peds:[{n:'146624',cli:'FIXCOL INDUSTRIA',it:[gi('AC0005')]}]}]}}};
+ D['agendamentos/direto1']={pedido:'500777',carga:'2122777',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLIENTE DIRETO',status:'agendado',aberto:true,data:HJ,hora:'09:00',itens:[{cod:'AC0001',desc:'AC1',un:'SC',qtd:96,pend:96}],hist:[]};
+ D['agendamentos/direto2']={pedido:'500888',carga:'2122888',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLIENTE AUTONIVELANTE',status:'agendado',aberto:true,data:HJ,hora:'10:00',itens:[{cod:'AC0010',desc:'ARGAMASSA CINZA AUTONIVELANTE EMB PLASTICA 20 KG',un:'SC',qtd:40,pend:40}],hist:[]};
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1900,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('agsol')); await H.dorme(2500);
+ const ph=await p.getAttribute('#bd-sq','placeholder'); ok('Pesquisa diz que acha por produto', /produto/.test(ph), ph);
+ await p.fill('#bd-sq','autonivelante'); await H.dorme(400);
+ const st=await p.evaluate(()=>[...document.querySelectorAll('.bd-col')].map(c=>({h:c.querySelector('.bd-colh span').textContent,vis:[...c.querySelectorAll('.bd-cd')].filter(a=>a.style.display!=='none').map(a=>({t:a.querySelector('.bd-cdh b').innerText,it:(a.querySelector('.bd-sqit')||{innerText:''}).innerText.replace(/\s+/g,' ')}))})));
+ const fo=st[0], lib=st.find(c=>c.vis.some(v=>/AUTONIVELANTE/.test(v.t)));
+ ok('"autonivelante": a carga do Focco sem agendamento aparece, com "AC0010 … · 20 sc" no cartão', fo.vis.length===1&&/AC0010 .*AUTONIVELANTE.* · 20 sc/.test(fo.vis[0].it), JSON.stringify(fo));
+ ok('Coluna do Focco soma: "1 de 1 · 20 sc"', fo.h==='1 de 1 · 20 sc', fo.h);
+ ok('Carga confirmada: só o agendamento com autonivelante (40 sc); o CLIENTE DIRETO (AC1) some', lib&&lib.vis.length===1&&/· 40 sc/.test(lib.vis[0].it)&&/1 de 2 · 40 sc/.test(lib.h), JSON.stringify(lib));
+ await p.screenshot({path:'/home/claude/shots/quadro-produto.png'});
+ await p.fill('#bd-sq','poletto'); await H.dorme(300);
+ ok('Pesquisa por cliente continua igual e sem a faixa de produto', await p.evaluate(()=>{ const c=document.querySelector('.bd-col.focco .bd-cdfoc'); return c&&c.style.display!=='none'&&!c.querySelector('.bd-sqit'); }));
+ await p.fill('#bd-sq','ac0005'); await H.dorme(300);
+ ok('Por código: AC0005 (parte Colafix da mesma carga) · 96 sc', /AC0005 .* · 96 sc/.test(await p.evaluate(()=>(document.querySelector('.bd-col.focco .bd-sqit')||{innerText:''}).innerText.replace(/\s+/g,' '))));
+ await p.fill('#bd-sq',''); await H.dorme(300);
+ ok('Limpar a pesquisa volta tudo e tira as faixas', await p.evaluate(()=>!document.querySelector('.bd-sqit')&&[...document.querySelectorAll('.bd-cd')].every(a=>a.style.display!=='none')));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

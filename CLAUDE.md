@@ -1438,6 +1438,8 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v470 (16/12/2026) — Totais do dia: barra "Filtrar" (empresa: a quantidade e o estoque passam a ser só daquela empresa, esconde a transferência; Precisa produzir / Tem estoque; Limpar; "X de Y materiais"); filtros mantidos ao trocar de dia; janela maior (.bd-tvit.bd-totg 1,4vw, 97vw × 95vh). Saldo/Produzir usam só o NÃO faturado (nFat = soma de pef): o faturado já baixou do estoque; etiqueta "já faturado N" / "tudo já faturado" na Quantidade; Produzir "✓ faturado". teste-totfiltro (10).
+
 ## v469 (16/12/2026) — Totais do dia: tirado o quadro vermelho "O que precisa produzir" a pedido ("do jeito que estava estava bom só precisava do saldo do lado"); tabela volta à ordem e cor de antes, só com as colunas Saldo em estoque (barra) e Produzir. PDF mantém a seção.
 
 ## v468 (16/12/2026) — Totais do dia com saldo/produzir + Meio dia no pagamento PJ

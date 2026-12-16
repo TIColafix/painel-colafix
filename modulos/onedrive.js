@@ -10,7 +10,9 @@
   const ESCOPO='offline_access User.Read Files.ReadWrite.All';
   /* Login separado para o e-mail (10/11): só pede a permissão do Outlook quando alguém usa "Criar no Outlook";
      quem só usa o OneDrive continua com o login de sempre. */
-  const SES={od:{k:'od.sessao',esc:ESCOPO,nome:'OneDrive'},mail:{k:'od.mail',esc:'offline_access User.Read Mail.ReadWrite',nome:'Outlook'}};
+  /* 15/12/2026 ("vincular e-mail do Outlook no agendamento e disparar automático as respostas"): login só para ENVIAR (Mail.Send),
+     usado pela caixa do faturamento para mandar sozinho os e-mails dos Agendamentos (fila emailfila, modulos/bordo.js). */
+  const SES={od:{k:'od.sessao',esc:ESCOPO,nome:'OneDrive'},mail:{k:'od.mail',esc:'offline_access User.Read Mail.ReadWrite',nome:'Outlook'},env:{k:'od.envio',esc:'offline_access User.Read Mail.Send Mail.Read',nome:'Outlook (envio)'}};
 
   const GRAPH='https://graph.microsoft.com/v1.0';
   const cfg=()=>((P.S.cfg||{}).onedrive)||{};
@@ -72,6 +74,7 @@
           else if(w.closed){ clearInterval(t); er(erro('Login cancelado.')); } else if(Date.now()-t0>300000){ clearInterval(t); try{ w.close(); }catch(e){} er(erro('O login demorou demais. Tente de novo.')); } },400); });
       await trocarToken({grant_type:'authorization_code',code,redirect_uri:retorno(),code_verifier:verif},SX);
       try{ const eu=await g('/me?$select=userPrincipalName,displayName',null,false,SX); const s=ler(SX); s.conta=(eu&&(eu.userPrincipalName||eu.displayName))||''; grava(s,SX); }catch(e){}
+      if(SX===SES.env){ const s=ler(SX); if(s){ s.escLido=true; grava(s,SX); } }
       baseCache=null; return true; }
   Object.assign(window.OneDrive,{
     /* envia bytes (base64) para pasta/subpasta; arquivos grandes vão em partes */
@@ -95,6 +98,22 @@
       async rascunho(o){ const ends=t=>String(t||'').split(/[;,\s]+/).filter(e=>/@/.test(e)).map(e=>({emailAddress:{address:e}}));
         const m=await g('/me/messages',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({subject:o.assunto||'',body:{contentType:'HTML',content:o.html||''},toRecipients:ends(o.para),ccRecipients:ends(o.cc)})},false,SES.mail);
         if(!m||!m.id) throw erro('O Outlook não criou o rascunho.'); return {id:m.id,link:m.webLink||'https://outlook.office.com/mail/drafts'}; }
+    },
+    envio:{
+      ativo:()=>!!cfg().clientId,
+      conectado:()=>{ const s=ler(SES.env); return !!(s&&s.access); },
+      conta:()=>(ler(SES.env)||{}).conta||'',
+      conectar:()=>conectar0(SES.env),
+      sair:()=>grava(null,SES.env),
+      async enviar(o){ const ends=t=>String(t||'').split(/[;,\s]+/).filter(e=>/@/.test(e)).map(e=>({emailAddress:{address:e}})); const to=ends(o.para); if(!to.length) throw erro('Sem e-mail de destino.');
+        await g('/me/sendMail',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:{subject:o.assunto||'',body:{contentType:'HTML',content:o.html||''},toRecipients:to,ccRecipients:ends(o.cc)},saveToSentItems:true})},false,SES.env); return true; },
+      /* 15/12 ("vincular os e-mails recebidos com a carga, para criar uma resposta automática"): lê a caixa de entrada e responde na mesma conversa */
+      leitura:()=>{ const s=ler(SES.env); return !!(s&&s.access&&s.escLido); },
+      async recebidos(desde){ const f=encodeURIComponent("receivedDateTime ge "+desde);
+        const r=await g('/me/mailFolders/inbox/messages?$filter='+f+'&$orderby=receivedDateTime desc&$top=50&$select=id,subject,from,receivedDateTime,bodyPreview,body,conversationId,webLink',{headers:{Prefer:'outlook.body-content-type="text"'}},false,SES.env);
+        return ((r&&r.value)||[]).map(m=>({id:m.id,conv:m.conversationId||'',de:((m.from||{}).emailAddress||{}).address||'',deNome:((m.from||{}).emailAddress||{}).name||'',assunto:m.subject||'',em:m.receivedDateTime||'',prev:m.bodyPreview||'',texto:String((m.body||{}).content||'').slice(0,4000),link:m.webLink||''})); },
+      async responder(msgId,o){ const ends=t=>String(t||'').split(/[;,\s]+/).filter(e=>/@/.test(e)).map(e=>({emailAddress:{address:e}}));
+        await g('/me/messages/'+encodeURIComponent(msgId)+'/reply',{method:'POST',headers:{'Content-Type':'application/json'},body:JSON.stringify({message:Object.assign({body:{contentType:'HTML',content:o.html||''}},ends(o.cc).length?{ccRecipients:ends(o.cc)}:{})})},false,SES.env); return true; }
     }
   });
 })();

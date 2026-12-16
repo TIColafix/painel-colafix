@@ -1414,3 +1414,33 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 - modulos/bordo.js: cartões dos Agendamentos (Do Focco sem agendamento e agendados com carga, não carregados) ganham "📦 Separar antes" → baixa o PDF "Separação antecipada · Carga N" (itens somados por código, paletes fechados/soltos via agSomaItens+palSc, pedidos, campos de assinatura) e grava sepantes/<nº sem zeros> {num,dia,em,por,porUid,its,cli,fdia,desfeito}. Cartão mostra "✓ Separada antecipadamente dd/mm hh:mm · quem · N itens" + "PDF de novo" + "Desfazer" (marca desfeito). Ouvinte 'sepant' (30 dias). P.sepAntes(num).
 - modulos/separacao.js: coluna de separação do Diário mostra "✓ já separada" e o tablet mostra o aviso na carga.
 - teste-sepantes (8). PDF real só com JSPDF_REAL (node_modules/jspdf não instalado aqui).
+
+## v464 (15/12/2026) — Cargas do dia: item zerado na carga do Focco não conta
+- modulos/agendamentos.js: P.agFocResto(num, ag) → {COD: q − ca − at} da carga no Focco (null se não lida).
+- js/99b-cargas-dia.js cgdDados: com a carga lida, a quantidade do item = min(pend do pedido, resto na carga) — item zerado/já atendido na carga sai das Cargas do dia, do Controle PCP e das faltas. teste-cgdzerado (4).
+
+## 15/12/2026 — robo-cargas.js: 30 dias para a frente
+- DIAS_FRENTE padrão 7 → 30 (carga 2312202601 com data 23/12 montada em 15/12 não era lida). Configurável por "diasFrente" no config.json do robô. Só o arquivo do robô muda (roda no computador do robô; reiniciar).
+
+## v465 (15/12/2026) — Hora em que a carga foi montada
+- robo-cargas.js marcaVista(ger): 1ª vez que vê a carga no Gerenciar cargas → TP[n].vista (robo-cargas-tempos.json) e c.vistaEm (também nas .outras). Na 1ª execução desta versão, as que já existiam ficam '?' (sem hora). Poda por vistaReg (40 dias).
+- modulos/bordo.js: cartão "Do Focco" mostra "montada hoje às hh:mm" (vistaDe); na solicitação, "Carga N montada no Focco hoje às hh:mm" (sem vistaEm continua "robô leu às"). teste-cargavista (6).
+
+## v466 (15/12/2026) — E-mails automáticos para os representantes (Outlook)
+- modulos/onedrive.js: OneDrive.envio (login separado, escopo Mail.Send; localStorage od.envio): conectar, conectado, conta, sair, enviar({para,cc,assunto,html}) via POST /me/sendMail.
+- modulos/bordo.js: emailRep(s,tipo,tit,intro,linhas) grava emailfila/<id> {para (rep.em do cadastro),cc,assunto,html,tipo conf|reag,solId,repId,rep,em,por,st:pend}. Gatilhos: liberar (conf; com dia anterior → reag "Agendamento alterado"), antecipar para hoje (reag), reagendar "não compareceu" (reag). O computador com o Outlook do faturamento conectado (Ajustes › E-mails automáticos) ouve st=='pend' e envia (emProcessa, também a cada 60 s) → st ok/erro (de, enviadoEm, erro). config/bordo.email {ativo,conf,reag,cc}. Ajustes mostra conta, opções, reps sem e-mail, últimos 7 dias e "Tentar de novo". teste-emailrep (9).
+- Depende do login Microsoft configurado (config/geral.onedrive.clientId) e da permissão Mail.Send aceita no login (se a empresa bloquear consentimento de usuário, o admin do Microsoft 365 precisa aprovar).
+
+## v467 (15/12/2026) — E-mails recebidos ligados à carga + resposta na mesma conversa
+- modulos/onedrive.js: OneDrive.envio agora pede Mail.Send + Mail.Read (quem conectou antes precisa Reconectar; s.escLido marca a sessão nova). recebidos(desde) (inbox, texto do corpo até 4000), responder(msgId,{html,cc}) via /me/messages/{id}/reply.
+- modulos/bordo.js: emLer (a cada 2 min e ao conectar; P.bordoEmail.ler) lê a caixa desde bd.emDesde (máx. 3 dias) e grava emailrec/<hash> {msgId,conv,de,deNome,assunto,em,prev,link,peds,cgs,sols,ags} quando o texto cita pedido (6 díg.) de solicitação/agendamento ou nº de carga (agendamento/Focco) — qualquer remetente. emProcessa: se há emailrec do pedido (emRecDe, o mais novo, que não seja da própria conta) → responde na conversa (cc: rep + cópia), senão e-mail novo ao rep, senão st 'sem'. emailfila guarda tit/intro/linhas/peds (corpo refeito com o nome de quem escreveu). Cartões (solicitação e agendamento) ganham "✉ N · ↩ N" → janela com recebidos e respostas (link Abrir no Outlook). teste-emailrecv (8); teste-emailrep (9).
+
+## 16/12/2026 — E-mails automáticos em espera
+- A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
+
+## v469 (16/12/2026) — Totais do dia: tirado o quadro vermelho "O que precisa produzir" a pedido ("do jeito que estava estava bom só precisava do saldo do lado"); tabela volta à ordem e cor de antes, só com as colunas Saldo em estoque (barra) e Produzir. PDF mantém a seção.
+
+## v468 (16/12/2026) — Totais do dia com saldo/produzir + Meio dia no pagamento PJ
+- modulos/bordo.js totHtml: quadro "O que precisa produzir" (por material: sai × estoque do Focco somado das empresas, produzir = sai − estoque, em pal. quando tem palete; barra verde/vermelha; por empresa), colunas "Saldo em estoque" e "Produzir" logo depois da Quantidade, linhas que faltam primeiro e marcadas; seção no PDF do que falta carregar (B.totPdf.prod). Não aparece em "Já carregou". teste-totprod (9).
+- modulos/rh-pjpag.js: aj[d].meio = meio dia da escala (round(escM/2)); botão "Meio dia (4h24)" na correção e "Meio dia" ao lado de "Faltou" na Fixcol; chip "meio dia · 4h24"; Excel usa o valor. teste-pjpfixcol (12).
+- Leva junto v464–v465 (item zerado na carga, hora da carga montada, robô 30 dias) e o código dos e-mails desligado (v466/v467; config/bordo.email ausente = nada roda).

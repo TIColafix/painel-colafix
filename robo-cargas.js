@@ -28,7 +28,9 @@ const CFG = Object.assign({ url: '', usuario: '', senha: '', intervaloSeg: 60, d
 const LOG = path.join(PASTA, 'robo-cargas.log');
 /* 02/12/2026 (tarde): a carga montada hoje com data de amanhã (ex.: 3122603 de 03/12) ficava de fora, porque as consultas iam só até hoje.
    Agora vão até "diasFrente" (7) dias para a frente. */
-const DIAS_FRENTE = Math.max(0, CFG.diasFrente == null ? 7 : +CFG.diasFrente || 0);
+/* 15/12/2026 ("essa carga tem, por que não está puxando?"): carga 2312202601 com data 23/12 montada no dia 15 ficava de fora (só ia até +7 dias).
+   Padrão agora 30 dias para a frente (dá para mudar com "diasFrente" no config.json). */
+const DIAS_FRENTE = Math.max(0, CFG.diasFrente == null ? 30 : +CFG.diasFrente || 0);
 const agora = () => new Date().toLocaleString('pt-BR');
 function log(m) { const l = '[' + agora() + '] ' + m; console.log(l); try { fs.appendFileSync(LOG, l + '\n'); const st = fs.statSync(LOG); if (st.size > 2e6) fs.renameSync(LOG, LOG + '.antigo'); } catch (e) { } }
 const isoDia = d => d.getFullYear() + '-' + String(d.getMonth() + 1).padStart(2, '0') + '-' + String(d.getDate()).padStart(2, '0');
@@ -338,8 +340,19 @@ function marcaTempos(dias, agoraIso) {
     if (algum && !t.ini) { t.ini = agoraIso; mud = true; } if (tudo && !t.ok) { t.ok = agoraIso; mud = true; } if (!tudo && t.ok) { delete t.ok; mud = true; }
     if (t.ini) c.iniEm = t.ini; if (t.ok) c.okEm = t.ok;
   }
-  if (mud) { const lim = Date.now() - 40 * 864e5; for (const [n, t] of Object.entries(TP)) if (new Date(t.ini || t.ok || 0).getTime() < lim) delete TP[n]; try { fs.writeFileSync(TEMPOS, JSON.stringify(TP)); } catch (e) { } }
+  if (mud) { const lim = Date.now() - 40 * 864e5; for (const [n, t] of Object.entries(TP)) if (n !== '_vistaIni' && new Date(t.ini || t.ok || t.vistaReg || 0).getTime() < lim) delete TP[n]; try { fs.writeFileSync(TEMPOS, JSON.stringify(TP)); } catch (e) { } }
 }
+/* 15/12/2026 ("marcar o horário que foi montada a carga hoje"): a 1ª vez que o robô vê a carga no Gerenciar cargas = quando foi montada
+   (o robô lê a cada minuto). Vai em cada carga como vistaEm. Na 1ª vez que esta versão roda, as cargas que já existiam ficam com
+   vistaEm vazio (não sabemos a hora real), para não mostrar uma hora errada. */
+function marcaVista(ger, agoraIso) {
+  let mud = false; const ini = !TP._vistaIni;
+  for (const [n0, c0] of Object.entries(ger || {})) for (const [n, c] of todasDe(c0).map((x, i) => [i ? n0 + '~' + empDe(x.emp) : n0, x])) {
+    const t = TP[n] || (TP[n] = {});
+    if (!t.vista) { t.vista = ini ? '?' : agoraIso; t.vistaReg = agoraIso; mud = true; }
+    if (t.vista && t.vista !== '?') c.vistaEm = t.vista; }
+  if (ini) { TP._vistaIni = agoraIso; mud = true; }
+  if (mud) try { fs.writeFileSync(TEMPOS, JSON.stringify(TP)); } catch (e) { } }
 const ULT = {}; let ultStatus = 0, ultLidoHoje = 0, okAntes = null, resAntes = '';
 /* 29/11/2026 · confiabilidade da leitura:
    - carga que estava na leitura anterior e sumiu NÃO é apagada: fica com naoEnc (desde quando) por até 3 dias, para o faturamento conferir no Focco
@@ -388,6 +401,7 @@ async function ciclo(soMostra) {
     const gAntes = Object.values(PV.ger || {}).filter(c => !c.naoEnc).reduce((t, c) => t + todasDe(c).length, 0);
     if (gAntes >= 3 && (nG === 0 || (gAntes >= 6 && nG < gAntes * 0.5))) { gerInc = true; log('Gerenciar cargas incompleto: ' + nG + ' agora, ' + gAntes + ' na anterior. Mantive a última leitura boa.'); throw new Error('__inc'); }
     ger = juntaSumidas(ger, PV.ger, agoraIso, num => emAlgumDia(num)); PV.ger = ger;
+    marcaVista(ger, agoraIso);
     const hg = crypto.createHash('sha1').update(JSON.stringify(ger)).digest('hex');
     if (ULT.ger !== hg || Date.now() - (ULT.gerT || 0) > 5 * 60000) { await grava('cargasfocco', 'gerenciar', { em: ULT.ger !== hg ? agoraIso : (ULT.gerEm || agoraIso), lido: agoraIso, cargas: ger, origem: 'robo-cargas' }); if (ULT.ger !== hg) { ULT.ger = hg; ULT.gerEm = agoraIso; n++; } ULT.gerT = Date.now(); } }
   catch (e) { if (e.message !== '__inc') log('Gerenciar cargas: ' + e.message); }

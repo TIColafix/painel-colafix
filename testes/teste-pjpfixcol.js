@@ -31,5 +31,13 @@ const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHO
   await p.click('[data-act="pjp-dfix"][data-d="2026-10-28"]'); await H.dorme(1500);
   const S2=JSON.parse(await p.evaluate(()=>localStorage.getItem('__srv'))).docs, x2=((S2['rh/dados/pjpag/2026-10-2']||{}).pes||{}).f1||{};
   d28=await l28(); ok('"Dia cheio está certo" grava a conferência e o dia vira "dia cheio conferido" com desfazer', x2.aj&&x2.aj['2026-10-28']&&x2.aj['2026-10-28'].okFix===true&&/dia cheio conferido/.test(d28)&&/desfazer/.test(d28)&&/07:30–17:18\s*conta o dia cheio/.test(d28), JSON.stringify(x2.aj&&x2.aj['2026-10-28'])+' · '+d28);
+  /* 16/12 (RH: "trabalharam meio dia e eu não consigo colocar só meio dia"): botão Meio dia na Fixcol */
+  await p.click('[data-act="pjp-dmeio"][data-d="2026-10-26"]'); await H.dorme(1500);
+  const S3=JSON.parse(await p.evaluate(()=>localStorage.getItem('__srv'))).docs, x3=((S3['rh/dados/pjpag/2026-10-2']||{}).pes||{}).f1||{};
+  const d26=await p.evaluate(()=>{ const e=document.querySelector('.pjp-d[data-pjpd="2026-10-26"]'); return e?e.innerText:''; });
+  g=await p.evaluate(()=>(document.querySelector('.pjp-g')||{}).innerText||'');
+  ok('16/12: "Meio dia" grava o dia 26 como meio dia (4h24 de 8h48) e o total cai meio dia: R$ 1.672,00', x3.aj&&x3.aj['2026-10-26']&&x3.aj['2026-10-26'].meio===true&&/meio dia · 4h24/.test(d26)&&/1\.672,00/.test(g), JSON.stringify(x3.aj&&x3.aj['2026-10-26'])+' · '+d26.replace(/\s+/g,' ')+' · '+(g.match(/Total a pagar[\s\S]{0,60}/)||[''])[0]);
+  await p.click('[data-act="pjp-dcor"][data-d="2026-10-24"]').catch(()=>{}); await H.dorme(600);
+  ok('Na correção de qualquer dia também tem o botão "Meio dia (4h24)"', await p.evaluate(()=>[...document.querySelectorAll('[data-act="pjp-dmeio"]')].some(b=>/Meio dia \(4h24\)/.test(b.innerText))));
   const e2=er.concat(B.erros||[]).filter(x=>!/404|cdnjs/.test(x)); ok('Nenhum erro de JavaScript', !e2.length, e2.join(' | '));
   console.log(res.every(Boolean)?'PASSOU tudo ('+res.length+')':'FALHOU ('+res.filter(x=>!x).length+')'); await B.browser.close(); })().catch(e=>{ console.error(e); process.exit(1); });

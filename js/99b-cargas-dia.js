@@ -24,7 +24,9 @@ const cgdPal=(q,pp)=>{ if(!(pp>0)) return null; const f=Math.floor(q/pp+1e-9); r
 function cgdDados(){ if(S.cgd._c) return S.cgd._c; const A=window.__agend, ds=agpDias(2), fim=ds[ds.length-1], m={}; const cargas=[new Set(),new Set(),new Set()];
   (A&&A.abertos||[]).forEach(x=>{ if(x.status!=='agendado'||x.aberto===false||!x.data||x.data>fim) return; const k=x.data<=ds[0]?0:ds.findIndex(d=>d>=x.data); if(k<0) return;
     const em=(x.empresa&&x.empresa.nome)||'Sem empresa', cg=x.carga?String(x.carga).replace(/^0+(?=\d)/,''):''; let tem=false;
-    (x.itens||[]).forEach(i=>{ const q=Math.max(0,+i.pend||0), c=String(i.cod||'').toUpperCase().trim(); if(!q||!c) return; tem=true;
+    /* 15/12: com a carga lida do Focco, item zerado (ou já atendido) na carga não conta, mesmo que o pedido ainda tenha saldo pendente */
+    const fr=x.carga&&window.Painel&&window.Painel.agFocResto?window.Painel.agFocResto(x.carga,x):null;
+    (x.itens||[]).forEach(i=>{ const c=String(i.cod||'').toUpperCase().trim(); let q=Math.max(0,+i.pend||0); if(fr) q=Math.min(q,fr[c]||0); if(!q||!c) return; tem=true;
       const o=m[c]||(m[c]={c,d:i.desc||'',un:i.un||'',q:[0,0,0],pe:{},cargas:[]}); o.q[k]+=q; (o.pe[em]||(o.pe[em]=[0,0,0]))[k]+=q; if(!o.d&&i.desc) o.d=i.desc;
       const ja=o.cargas.find(z=>z.k===k&&z.carga===cg&&z.id===x._id); if(ja) ja.q+=q; else o.cargas.push({k,carga:cg,cli:x.cliente||'',emp:em,q,atr:x.data<ds[0]?x.data:'',id:x._id}); });
     if(tem) cargas[k].add(cg?'c'+cg:'a'+x._id); });

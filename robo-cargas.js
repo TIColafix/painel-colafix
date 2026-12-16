@@ -84,6 +84,9 @@ async function buscarGer(comFaturadas, dias, diaUnico) {
   const fim = new Date(h); fim.setDate(fim.getDate() + DIAS_FRENTE);
   const q = new URLSearchParams([['Pesquisar', 'true'], ['Inicio', diaUnico || isoDia(ini)], ['Fim', diaUnico || isoDia(fim)], ['Carga', ''], ['Numero', ''], ['Situacao', '']]);
   if (comFaturadas) q.append('IncluirFaturadas', 'true'); q.append('IncluirFaturadas', 'false');
+  /* 04/12/2026 (refeito 16/12: o robô de 15/12 saiu sem isso e o estoque sumiu do painel): com o almoxarifado selecionado
+     (padrão 3 = Expedição) o "Gerenciar cargas" mostra a coluna Estoque de cada item e o selo "Estoque suficiente / Sem estoque: N itens". */
+  for (const al of [].concat(CFG.almoxEstoque == null ? [3] : CFG.almoxEstoque)) if (al !== '' && al != null) q.append('Almoxarifado', String(al));
   for (let t = 0; t < 2; t++) {
     const r = await req(base + '/GerenciamentoCargas?' + q.toString());
     if (r.status >= 400) throw new Error('GerenciamentoCargas respondeu ' + r.status);
@@ -160,19 +163,28 @@ function lerGer(html) {
   for (const a of blocos(html, 'article', 'carga-card')) {
     const num = (txt((a.match(/class="[^"]*carga-card__header[^"]*"[\s\S]*?<h2[^>]*>([\s\S]*?)<\/h2>/i) || [])[1]).match(/\d+/) || [])[0]; if (!num) continue;
     const bad = [...a.matchAll(/class="carga-badge carga-badge--([a-z-]+)"[^>]*>([\s\S]*?)<\/span>/gi)].map(m => ({ k: m[1], t: txt(m[2]) }));
-    const ab = bad.find(b => b.k === 'open' || b.k === 'closed'), ft = bad.find(b => b.k !== 'open' && b.k !== 'closed');
+    /* o selo do estoque (title "Estoque nos almoxarifados selecionados") não é situação nem faturamento */
+    const bEst = [...a.matchAll(/<span[^>]*title="[^"]*[Ee]stoque[^"]*"[^>]*>([\s\S]*?)<\/span>/g)].map(m => txt(m[1])).find(t => /estoque/i.test(t)) || '';
+    const bad2 = bad.filter(b => !(bEst && b.t === bEst) && !/^(estoque suficiente|sem estoque)/i.test(b.t));
+    const ab = bad2.find(b => b.k === 'open' || b.k === 'closed'), ft = bad2.find(b => b.k !== 'open' && b.k !== 'closed');
     const dm = info(a, 'Data da carga').match(/(\d{2})\/(\d{2})\/(\d{4})/);
     const c = { emp: txt((a.match(/class="carga-company"[^>]*>([\s\S]*?)<\/span>/i) || [])[1]), sit: ab ? ab.t : '', fat: ft ? ft.t : '', dia: dm ? dm[3] + '-' + dm[2] + '-' + dm[1] : '',
-      transp: info(a, 'Transportadora'), frete: info(a, 'Tipo de frete'), mot: info(a, 'Motorista'), placa: info(a, 'Placa'), pl: pesoKg(info(a, 'Peso líquido da carga')), pb: pesoKg(info(a, 'Peso bruto da carga')), peds: [] };
+      est: bEst || (bad.find(b => /^(estoque suficiente|sem estoque)/i.test(b.t)) || {}).t || '', transp: info(a, 'Transportadora'), frete: info(a, 'Tipo de frete'), mot: info(a, 'Motorista'), placa: info(a, 'Placa'), pl: pesoKg(info(a, 'Peso líquido da carga')), pb: pesoKg(info(a, 'Peso bruto da carga')), peds: [] };
     for (const d of blocos(a, 'details', 'carga-order')) {
       const n = (txt((d.match(/carga-order__number[\s\S]*?<strong[^>]*>([\s\S]*?)<\/strong>/i) || [])[1]).match(/\d+/) || [])[0]; if (!n) continue;
       const cli = txt((d.match(/carga-order__client[\s\S]*?<strong[^>]*>([\s\S]*?)<\/strong>/i) || [])[1]);
       const ws = [...d.matchAll(/carga-order__weight[\s\S]*?<strong[^>]*>([\s\S]*?)<\/strong>/gi)].map(m => pesoKg(txt(m[1])));
       const it = [], tb = (d.match(/<tbody[^>]*>([\s\S]*?)<\/tbody>/i) || [])[1] || '';
+      /* colunas pelo nome do cabeçalho (a coluna Estoque só vem com o almoxarifado na consulta); sem cabeçalho, a ordem de sempre */
+      const ths = ((d.match(/<thead[^>]*>([\s\S]*?)<\/thead>/i) || [])[1] || '').match(/<th\b[^>]*>[\s\S]*?<\/th>/gi) || [], hs = ths.map(x => txt(x).toLowerCase());
+      const ix = (re, def) => { const k = hs.findIndex(h => re.test(h)); return k >= 0 ? k : def; }, iEs = hs.findIndex(h => /estoque/.test(h));
+      const C = hs.length ? { c: ix(/^(c[oó]d|item|produto)/, 0), d: ix(/descri/, 1), um: ix(/^(um|un)/, 2), q: ix(/^quant|^qtd/, 3), at: ix(/atendid/, 4), sd: ix(/^saldo/, 5), ca: ix(/^carga|na carga/, 6), kg: ix(/peso|kg/, 7) } : { c: 0, d: 1, um: 2, q: 3, at: 4, sd: 5, ca: 6, kg: 7 };
       for (const tr of tb.match(/<tr\b[\s\S]*?<\/tr>/gi) || []) {
         const td = (tr.match(/<td\b[^>]*>[\s\S]*?<\/td>/gi) || []).map(x => txt(x.replace(/^<td\b[^>]*>|<\/td>$/gi, '')));
         if (td.length < 7 || !td[0]) continue;
-        it.push({ c: td[0], d: td[1], um: td[2], q: numBR(td[3]), at: numBR(td[4]), sd: numBR(td[5]), ca: numBR(td[6]), kg: numBR(td[7]) });
+        const o = { c: td[C.c], d: td[C.d], um: td[C.um], q: numBR(td[C.q]), at: numBR(td[C.at]), sd: numBR(td[C.sd]), ca: numBR(td[C.ca]), kg: numBR(td[C.kg]) };
+        if (iEs >= 0 && td[iEs] != null) { const e = numBR(td[iEs]); if (e != null) o.es = e; }
+        it.push(o);
       }
       c.peds.push({ n, cli: cli.replace(/^\d+\s*-\s*/, ''), pl: ws[0] == null ? null : ws[0], pb: ws[1] == null ? null : ws[1], it });
     }

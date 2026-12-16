@@ -20,6 +20,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  let r=await rows(); const a5=r.find(x=>/AC0005/.test(x))||'';
  ok('AC0005: 1.556 sc no total, "já faturado 500" na Quantidade', /1\.556/.test(a5)&&/já faturado 500/.test(a5), a5);
  ok('Faturado não conta: saldo 775 contra 1.056 não faturado → produzir 281 (não 781)', /775.*281/.test(a5)&&!/781/.test(a5), a5);
+ const a3=r.find(x=>/AC0003/.test(x))||''; ok('AC0003 só em carga da Fixcol: saldo avisa "Colafix sem leitura"; AC0005 (nas duas) não avisa', /Colafix sem leitura/.test(a3)&&!/sem leitura/.test(a5), a3+' || '+a5);
  const bx=await p.evaluate(()=>{ const b=document.querySelector('.bd-totg .bd-tvitb').getBoundingClientRect(); return {w:b.width,fs:parseFloat(getComputedStyle(document.querySelector('.bd-totg')).fontSize)}; });
  ok('Janela maior: ~97% da largura e letra maior (1,4vw)', bx.w>1600&&bx.fs>23, JSON.stringify(bx));
  const fb=await p.evaluate(()=>[...document.querySelectorAll('.bd-totf button')].map(b=>b.innerText.trim()));

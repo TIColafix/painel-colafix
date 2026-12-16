@@ -1,0 +1,22 @@
+/* 16/12/2026 · "pode tirar a rolagem automática": a lista da TV não rola sozinha; só com o botão "Rolar sozinha" (vale por aparelho). Base: teste-tvagmuitas. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!!c}); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()); let a=new Date(); do{ a=new Date(a.getTime()+864e5); }while([0,6].includes(a.getDay())); const AM=ymd(a);
+ for(let i=0;i<26;i++) D['agendamentos/m'+i]={pedido:String(500000+i),carga:String(212202600+i),empresa:{cod:i%2?'9':'1',nome:i%2?'FIXCOL':'COLAFIX'},cliente:'CLIENTE NUMERO '+i+' MATERIAIS DE CONSTRUCAO LTDA'+(i%3?'':' / OUTRO CLIENTE LTDA'),status:'agendado',aberto:true,data:i<4?HJ:AM,itens:[{cod:'AC0001',desc:'ARGAMASSA AC1 20 KG',un:'SC',qtd:480,pend:480}],hist:[],chegou:i===5?new Date().toISOString():null};
+ D['config/agendamentos']=Object.assign({},D['config/agendamentos']||{},{pp:{AC0001:48}});
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1920,height:1080}}); const p=B.page; await H.semMaiusc(p); const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="agend"]'); await H.dorme(1500);
+ await p.evaluate(()=>{ try{ localStorage.removeItem('bdTvRola'); }catch(e){} }); await p.evaluate(()=>window.Painel.render&&Painel.render()); await H.dorme(300);
+ const y=()=>p.evaluate(()=>{ const b=document.querySelector('.bd-tvb.rola'); return b?Math.round(b.scrollTop):-1; });
+ const y0=await y(); await H.dorme(9000); const y1=await y();
+ ok('Sem ligar nada, a lista fica parada (não rola sozinha)', y0===0&&y1===0, y0+' → '+y1);
+ const bt=await p.evaluate(()=>(document.querySelector('[data-act="bd-tvrola"]')||{}).innerText||'');
+ ok('Botão "↕ Rolar sozinha" no rodapé', /Rolar sozinha/.test(bt), bt);
+ await p.click('[data-act="bd-tvrola"]'); await H.dorme(9000); const y2=await y();
+ ok('Ligando o botão, volta a rolar sozinha (TV da parede) e o botão fica "Rolando sozinha"', y2>20&&/Rolando sozinha/.test(await p.evaluate(()=>document.querySelector('[data-act="bd-tvrola"]').innerText)), y2);
+ await p.click('[data-act="bd-tvrola"]'); await H.dorme(300);
+ ok('Desligar guarda no aparelho', await p.evaluate(()=>localStorage.getItem('bdTvRola')===null));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x.ok).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

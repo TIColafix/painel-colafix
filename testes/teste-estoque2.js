@@ -22,7 +22,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.screenshot({path:'/tmp/estoque-quadro.png'});
  await p.evaluate(()=>window.Painel&&window.Painel.agAbrir?window.Painel.agAbrir('a3'):null); await H.dorme(1200);
  const jan=await p.evaluate(()=>{ const x=document.querySelector('.ag-estf'); return x?x.innerText.replace(/\s+/g,' '):''; });
- ok('Janela de agendar mostra o que falta no estoque do Focco', /Estoque no Focco.*falta 1 item/.test(jan)&&/AC0001 · precisa 48, tem 0 → faltam 48/.test(jan), jan);
+ ok('Janela de agendar mostra o que falta no estoque do Focco', /Estoque livre no Focco.*falta 1 item/.test(jan)&&/AC0001 Fixcol 48 sc 0 — 0 faltam 48/.test(jan), jan);
  await p.evaluate(()=>{ try{ window.__agend.jan&&window.__agend.jan.fechar(); }catch(e){} }); await H.dorme(300);
  await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1500); await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(800);
  const cel=await p.evaluate(()=>{ const r=[...document.querySelectorAll('.bd-tvtab tbody tr')].find(x=>x.innerText.includes('MOTORISTA SEM')); return r?r.innerText.replace(/\s+/g,' '):''; });

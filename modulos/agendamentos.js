@@ -269,10 +269,18 @@
       ${fora(r).length?`<div class="ag-rw">Sem palete (ficam na unidade): ${esc(foraTxt(r))}</div>`:''}
       <div class="ag-rs"><span>${n} ite${n>1?'ns':'m'}</span>${n&&x._id?itBt('ag-itens',x._id,'lnk'):''}${!comSaldo()?'':ss.length?`<b class="ag-f" title="${esc(ss.map(i=>i.cod+' '+fN(i._falta)).join(' · '))}">${ss.length} sem estoque suficiente: ${esc(ss.slice(0,3).map(i=>i.cod).join(', '))}${ss.length>3?' +'+(ss.length-3):''}</b>`:'<b class="ag-okt">todos com estoque</b>'}</div>${estFocHtml(x)}${veicHtml(r)}`; }
   /* 04/12/2026: estoque do Focco (robô, almox. da expedição) para os itens deste agendamento, da empresa dele */
-  function estFocHtml(x){ try{ if(!P.estFalta||!(x.itens||[]).length) return ''; const e=x.empresa||{}, r=P.estFalta((x.itens||[]).map(i=>({cod:i.cod,pend:qtdDe(i),un:i.un})),e.nome||(e.cod?'Empresa '+e.cod:'')); if(!r||!r.conhecidos) return '';
-    const lt=P.estLido(), qd=lt?' (robô, '+hm(lt)+')':'';
-    return r.falta.length?`<div class="ag-estf"><b>Estoque no Focco${esc(qd)}: falta${r.falta.length>1?'m':''} ${r.falta.length} ite${r.falta.length>1?'ns':'m'}</b>${r.falta.slice(0,5).map(o=>`<span>${esc(o.c)} · precisa ${esc(fN(o.q))}, tem ${esc(fN(o.es))} → faltam <b>${esc(fN(o.f))}</b> ${esc(String(o.un||'').toLowerCase())}</span>`).join('')}${r.falta.length>5?`<span>+${r.falta.length-5}</span>`:''}</div>`
-      :`<div class="ag-estf ok">✓ Estoque no Focco${esc(qd)} cobre os ${r.conhecidos} ite${r.conhecidos>1?'ns':'m'}${r.conhecidos<r.total?' (de '+r.total+')':''}</div>`; }catch(er){ return ''; } }
+  function estFocHtml(x){ try{ if(!P.estFalta||!(x.itens||[]).length) return ''; const e=x.empresa||{};
+    /* 16/12/2026 ("quando vou agendar fica difícil pois não sei quanto do material já está comprometido"): por item, o estoque do Focco,
+       o que já está agendado (cargas confirmadas, não carregadas, sem o faturado; antes do dia escolhido, ou todas se ainda não tem dia) e o livre */
+    const dia=(A.jan?val('#ag-data'):'')||x.data||'', hr=(A.jan?val('#ag-hora'):'')||x.hora||'', hj=P.hojeStr?P.hojeStr(new Date()):'';
+    const key=x.carga?'c'+String(x.carga).replace(/\D/g,'').replace(/^0+/,''):'a'+(x._id||'novo');
+    const r=P.estFalta((x.itens||[]).map(i=>({cod:i.cod,pend:qtdDe(i),un:i.un})),e.nome||(e.cod?'Empresa '+e.cod:''),{key,ord:dia?((hj&&dia<hj?hj:dia)+' '+(hr||'99:99')):''}); if(!r||!r.conhecidos) return '';
+    const lt=P.estLido(), qd=lt?' (robô, '+hm(lt)+')':'', u=o=>esc(String(o.un||'').toLowerCase()), tc=r.todos.some(o=>o.comp>0);
+    const linhas=r.todos.slice().sort((a,b)=>((b.q>b.livre)-(a.q>a.livre))||String(a.c).localeCompare(String(b.c))).map(o=>{ const f=o.q>o.livre+0.0001;
+      return `<tr class="${f?'f':''}"><td><b>${esc(o.c)}</b>${o.em?`<small class="fl">${esc(o.em)}</small>`:''}</td><td>${esc(fN(o.q))} ${u(o)}</td><td>${esc(fN(o.est))}</td><td>${o.comp?`${esc(fN(o.comp))}<small class="fl">${o.nComp} carga${o.nComp===1?'':'s'}</small>`:'—'}</td><td class="lv">${f?`<b>${esc(fN(Math.max(0,o.livre)))}</b><small class="fl">faltam ${esc(fN(o.f))}</small>`:`${esc(fN(o.livre))} ✓`}</td></tr>`; }).join('');
+    return `<div class="ag-estf${r.falta.length?'':' ok'}"><b>${r.falta.length?`Estoque livre no Focco${esc(qd)}: falta${r.falta.length>1?'m':''} ${r.falta.length} ite${r.falta.length>1?'ns':'m'}`:`✓ Estoque livre no Focco${esc(qd)} cobre os ${r.conhecidos} ite${r.conhecidos>1?'ns':'m'}${r.conhecidos<r.total?' (de '+r.total+')':''}`}</b>
+      <table class="ag-estt"><thead><tr><th>Item</th><th>Carga</th><th>Estoque</th><th title="Cargas já confirmadas (agendadas e não carregadas, sem o já faturado)${dia?' antes deste dia e hora':''}">Já agendado</th><th>Livre</th></tr></thead><tbody>${linhas}</tbody></table>
+      <span class="ag-estn">${tc?`Já agendado = cargas confirmadas e ainda não carregadas${dia?' antes deste dia':''} (o faturado não conta: já saiu do estoque). Livre = estoque − já agendado.`:'Nenhuma outra carga confirmada usa estes itens.'}</span></div>`; }catch(er){ console.warn('[ag] estoque',er); return ''; } }
   /* peso e paletes × veículo escolhido; o menor veículo em que a carga cabe */
   function veicHtml(r){ const vk=A.jan?val('#ag-veic'):'', v=vk?veicDe(vk):null, mn=menorVeic(r), m=maiorV(); let h='';
     if(acimaMaior(r)) h+=`<div class="ag-rw ag-vc">Acima do maior veículo (${esc((m.v||{}).nome||'')}: ${fN(m.pal)} paletes · ${esc(fKg(m.kg))}). Divida a carga.</div>`;
@@ -1660,7 +1668,7 @@
   .ag-run{font-size:14px;margin-top:2px}
   .ag-rw{margin-top:6px;font-size:12px;color:var(--warn)}
   .ag-rs{display:flex;flex-direction:column;gap:2px;margin-top:10px;font-size:13px;color:var(--muted)}
-  .ag-f{color:var(--crit);font-weight:600}.ag-okt{color:var(--ok);font-weight:600}.ag-estf{display:flex;flex-direction:column;gap:2px;margin:8px 0 4px;padding:8px 10px;border-radius:8px;background:#fbe9e8;color:#7d1d18;font-size:12.5px}.ag-estf.ok{background:#eaf5ee;color:#1f5c3a}.ag-estf span{font-size:12px}
+  .ag-f{color:var(--crit);font-weight:600}.ag-okt{color:var(--ok);font-weight:600}.ag-estt{width:100%;border-collapse:collapse;font-size:11.5px;margin:4px 0 2px;table-layout:fixed}.ag-estt small.fl{display:block;font-size:10px;font-weight:500}.ag-estt th{text-align:right;font-weight:600;color:var(--muted,#5d6e77);padding:2px 4px;white-space:normal;line-height:1.15;border-bottom:1px solid rgba(0,0,0,.12)}.ag-estt th:first-child,.ag-estt td:first-child{text-align:left}.ag-estt td{text-align:right;padding:3px 4px;border-bottom:1px solid rgba(0,0,0,.06);vertical-align:top;overflow-wrap:anywhere}.ag-estt td small{opacity:.75}.ag-estt tr.f td{color:var(--crit,#b3261e)}.ag-estt td.lv{font-weight:700}.ag-estn{font-size:11px;opacity:.8}.ag-estf{display:flex;flex-direction:column;gap:2px;margin:8px 0 4px;padding:8px 10px;border-radius:8px;background:#fbe9e8;color:#7d1d18;font-size:12.5px}.ag-estf.ok{background:#eaf5ee;color:#1f5c3a}.ag-estf span{font-size:12px}
   .ag-dv{margin:4px 0 0;font-size:13px;color:var(--muted)}.ag-dv b{color:var(--teal-strong);font-weight:600}
   .ag-jan .pc-jb>*{flex-shrink:0}.ag-jan .ag-h3{margin:8px 0 0;font-size:14px;font-weight:600}
   .ag-it td,.ag-it th{font-size:13px;padding-top:7px;padding-bottom:7px}

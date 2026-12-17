@@ -39,5 +39,17 @@ const PNG='iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXH
  await p.evaluate(v=>{ const i=document.getElementById('bd-rk-dia'); i.value=v; i.dispatchEvent(new Event('change',{bubbles:true})); },PX); await H.dorme(700);
  const rd=await p.evaluate(()=>({l:[...document.querySelectorAll('.bd-rkl')].map(x=>x.querySelector('.bd-rkt b').innerText+':'+x.querySelector('.bd-rkv b').innerText).join(),t:document.querySelector('.bd-rkh p').innerText,on:document.querySelector('.bd-rkdia').classList.contains('on'),pr:[...document.querySelectorAll('[data-act="bd-rkper"][aria-pressed="true"]')].length}));
  ok('Escolher o dia no campo "Dia": ranking só daquele dia (AC0005 77), campo destacado e nenhum botão marcado', rd.l==='AC0005:77'&&rd.on&&rd.pr===0&&/para \S+ \d\d\/\d\d/.test(rd.t), JSON.stringify(rd));
+ const vis=await p.evaluate(()=>{ const i=document.getElementById('bd-rk-dia'), cs=getComputedStyle(i), h=document.querySelector('.bd-rkh h2').getBoundingClientRect(); return {cor:cs.color,fundo:cs.backgroundColor,h2:Math.round(h.height),lh:parseFloat(getComputedStyle(document.querySelector('.bd-rkh h2')).lineHeight)||0}; });
+ ok('Campo do dia legível (letra escura em fundo branco) e título numa linha só', vis.cor==='rgb(22, 60, 82)'&&vis.fundo==='rgb(255, 255, 255)'&&vis.h2<60, JSON.stringify(vis));
+ await p.setViewportSize({width:1060,height:900}); await H.dorme(500); await p.screenshot({path:'/home/claude/shots/rk-dia.png'});
+ await p.click('[data-act="bd-rkper"][data-v="prox"]'); await H.dorme(600);
+ await p.fill('#bd-rk-q','ac00'); await H.dorme(300); let vv=await p.evaluate(()=>[...document.querySelectorAll('.bd-rkl')].filter(l=>!l.hidden).map(l=>l.querySelector('.bd-rkt b').innerText));
+ ok('Pesquisar "ac00": só os AC (some o RA0010)', vv.length===3&&!vv.includes('RA0010'), vv.join());
+ await p.fill('#bd-rk-q','chocolate'); await H.dorme(300); vv=await p.evaluate(()=>[...document.querySelectorAll('.bd-rkl')].filter(l=>!l.hidden).map(l=>l.querySelector('.bd-rkt b').innerText));
+ ok('Pesquisar pelo nome ("chocolate"): RA0010', vv.join()==='RA0010', vv.join());
+ await p.fill('#bd-rk-q','xyz'); await H.dorme(300); ok('Nada encontrado: avisa', /Nenhum material com "xyz"/.test(await p.evaluate(()=>document.querySelector('.bd-rk').innerText)));
+ await p.click('[data-act="bd-rkord"][data-v="pal"]'); await H.dorme(500);
+ ok('Trocar a ordem mantém a pesquisa', (await p.inputValue('#bd-rk-q'))==='xyz'&&(await p.evaluate(()=>[...document.querySelectorAll('.bd-rkl')].every(l=>l.hidden))));
+ await p.fill('#bd-rk-q',''); await H.dorme(300); ok('Apagar a pesquisa volta todos', await p.evaluate(()=>[...document.querySelectorAll('.bd-rkl')].every(l=>!l.hidden)&&!document.querySelector('.bd-rkqvz')));
  ok('Sem erros', !er.length, er.join('|'));
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

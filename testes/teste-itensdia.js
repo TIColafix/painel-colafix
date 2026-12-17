@@ -35,7 +35,8 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.click('.bd-tvitc'); await H.dorme(400);
  // solicitação em carga montada
  await p.evaluate(()=>{ const c=[...document.querySelectorAll('.bd-cd')].find(x=>/CLIENTE SEM DIA/.test(x.querySelector('.bd-cdh b').innerText)&&!x.classList.contains('bd-cdfoc')); c.querySelector('[data-act="bd-solit"]').click(); }); await H.dorme(800);
- w=await win(); ok('Ver itens da solicitação: "Marcar o dia" com Dia, Hora e Veículo; botão desligado até escolher', /Marcar o dia/.test(w)&&!!(await p.$('#bd-itd-veic'))&&await p.evaluate(()=>document.querySelector('[data-act="bd-itdok"]').disabled), w.slice(0,200));
+ w=await win(); ok('Solicitação: mostra "Pedido em" (dia e hora, por onde veio) e "Querem carregar" e "Prazo para carregar"', /Pedido em .*\d\d:\d\d pelo painel · Rep Teste/.test(w)&&/Querem carregar \S+ \d\d\/\d\d/.test(w)&&/Prazo para carregar até/.test(w), w.slice(0,300));
+ ok('Ver itens da solicitação: "Marcar o dia" com Dia, Hora e Veículo; botão desligado até escolher', /Marcar o dia/.test(w)&&!!(await p.$('#bd-itd-veic'))&&await p.evaluate(()=>document.querySelector('[data-act="bd-itdok"]').disabled), w.slice(0,200));
  ok('Sem dia: conta todas as confirmadas (480 hoje + 96 a3 agora hoje = 576, 2 cargas) → livre 0', /576 2 cargas 0 faltam 96/.test(w), w);
  await p.evaluate(a=>{ const i=document.getElementById('bd-itd-dia'); i.value=a; i.dispatchEvent(new Event('change',{bubbles:true})); },AM); await H.dorme(500);
  await p.selectOption('#bd-itd-veic','TRUCK'); await p.click('[data-act="bd-itdok"]'); await H.dorme(1500);

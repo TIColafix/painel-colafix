@@ -1438,6 +1438,10 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v490 (17/12/2026) — Ranking: campo "Pesquisar material" (#bd-rk-q, B.rk.q) que filtra enquanto digita (código ou nome, todas as palavras) nas linhas do ranking e na Tendência do mês (data-b + hidden; rkFiltra). Fica ao trocar ordem/período; "Nenhum material com …" quando nada bate. teste-rkprox (14).
+
+## v489 (17/12/2026) — Ranking: campo Dia legível (fundo branco, letra #163c52, color-scheme light) e cabeçalho em duas linhas quando tem o campo (título em cima, botões embaixo, ✕ no canto). teste-rkprox (9).
+
 ## v488 (17/12/2026) — Ranking dos Agendados: campo "Dia" (input date #bd-rk-dia, change → B.rk.per='dia', B.rk.dia) para escolher qualquer dia ("deixar escolher o dia"); vazio volta para Hoje; o dia escolhido fica guardado ao reabrir. teste-rkprox (8).
 
 ## v487 (17/12/2026) — Janela Ver itens do quadro ("deixar claro aqui o dia que foi pedido para carregar e pra quando querem carregar"): linha .bd-itped no topo da faixa verde com "Pedido em" (s.recebido, por onde veio e representante), "Querem carregar" (s.quer.dia/turno/hora, em laranja) e "Prazo para carregar" (s.prazoCarr). No agendamento, usa a solicitação ligada (lib.agId ou pelos pedidos); sem solicitação, "Pedido em" = primeiro registro do histórico. teste-itensdia (14).

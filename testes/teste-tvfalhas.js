@@ -1,0 +1,34 @@
+/* 17/12/2026 · "vamos encontrar falhas nessas telas para corrigir" / "pode ajustar tudo": TV do diário e TV Agendados. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,350):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), AM=ymd(new Date(Date.now()+864e5)), T=m=>new Date(Date.now()-m*60000).toISOString();
+ const gi=(c,q)=>({c,d:'ARGAMASSA '+c,q,ca:0,at:0,um:'SC',kg:q*20});
+ D['cargasfocco/gerenciar']={lido:T(2),em:T(2),cargas:{'16122601':{dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',peds:[{n:'146886',cli:'ARTUS MATERIAIS DE CONSTRUCAO E FERRAGENS LTDA',it:[gi('AC0005',960)]}]},
+   '16122604':{dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',peds:[{n:'146877',cli:'PISOCENTER MATERIAIS',it:[gi('AC0003',672)]}]}}};
+ D['agendamentos/a1']={pedido:'146886',carga:'16122601',empresa:{cod:'1',nome:'COLAFIX'},cliente:'ARTUS MATERIAIS DE CONSTRUCAO E FERRAGENS LTDA',rep:'ELIANDRO REPR.',status:'agendado',aberto:true,data:HJ,hora:'07:00',itens:[],hist:[]};
+ D['agendamentos/a2']={pedido:'146877',carga:'16122604',empresa:{cod:'1',nome:'COLAFIX'},cliente:'PISOCENTER MATERIAIS',rep:'COLAFIX',status:'agendado',aberto:true,data:HJ,hora:'08:00',prio:{em:T(30),por:'x'},itens:[],hist:[]};
+ D['agendamentos/a3']={pedido:'146999',carga:'18122601',empresa:{cod:'1',nome:'COLAFIX'},cliente:'MENEGOTO PELOTAS',rep:'MARCELO',status:'agendado',aberto:true,data:AM,hora:'08:00',itens:[],hist:[]};
+ D['bordo/e1']={dia:HJ,ord:1,placa:'FTI1H20',mot:'JOSE',cli:'ELEANDRO',repNome:'COLAFIX',peds:['146886'],agIds:['a1'],cheg:T(140),et:{},agKind:'ag',agData:HJ,veic:'CARRETA_GRANELEIRA',tipo:'carrega'};
+ D['bordo/e2']={dia:HJ,ord:2,placa:'ICS3B66',mot:'LUCIANO',cli:'POZOSUL',peds:[],cheg:T(200),et:{},agKind:'sem',veic:'CAMIONETE',tipo:'desc'};
+ D['bordo/e3']={dia:HJ,ord:3,placa:'IHE3382',mot:'LUCAS',cli:'MENEGOTO PELOTAS',peds:['146999'],agIds:['a3'],cheg:T(20),et:{},agKind:'antecipado',agData:AM,veic:'TRUCK',tipo:'carrega'};
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const B=await H.abrir({viewport:{width:1890,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.goto(H.BASE+'?tv=bordo'); await H.dorme(3500); await p.click('[data-act="bd-tvaba"][data-v="diario"]').catch(()=>{}); await H.dorme(800);
+ const linha=n=>p.evaluate(n=>{ const r=[...document.querySelectorAll('.bd-tvtab tbody tr')].find(t=>t.querySelector('td').innerText.trim()===String(n)); return r?[...r.children].map(td=>td.innerText.replace(/\s+/g,' ').trim()):[]; },n);
+ let r=await linha(1);
+ ok('Diário: cliente do Focco (ARTUS) no lugar do que a portaria digitou (ELEANDRO)', /ARTUS/.test(r[3])&&!/ELEANDRO/.test(r[3]), r.join(' | '));
+ ok('Diário: representante do agendamento (ELIANDRO) no lugar de "COLAFIX"', /ELIANDRO/i.test(r[5]), r.join(' | '));
+ ok('Diário: veículo "Carreta granel" inteiro na célula', /CARRETA GRANEL/i.test(r.join(' '))&&await p.evaluate(()=>[...document.querySelectorAll('.bd-tvtab td.vc .cl2')].every(s=>s.scrollWidth<=s.clientWidth+1)), r.join(' | '));
+ r=await linha(2); ok('Descarga demorada não cobra "Sem motivo" em vermelho', !/Sem motivo/i.test(r.join(' ')), r.join(' | '));
+ r=await linha(3); ok('Veio um dia antes: Agenda diz "Veio antes · agenda 18/12"', /Veio antes/i.test(r[8])&&/agenda/i.test(r[8]), r[8]);
+ await p.click('[data-act="bd-tvaba"][data-v="agend"]'); await H.dorme(1000);
+ const pr=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvtab .bd-prb')].map(b=>({t:b.innerText.trim(),h:Math.round(b.getBoundingClientRect().height),w:b.scrollWidth<=b.clientWidth+1})));
+ ok('Agendados: botão de prioridade com texto visível (☆ / ★ Prioridade), não uma barrinha vazia', pr.length>=2&&pr.every(b=>b.t&&b.h>=12&&b.w)&&pr.some(b=>/prioridade/i.test(b.t)), JSON.stringify(pr));
+ const ps=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvtab .agpeso')].map(c=>({t:c.innerText.replace(/\s+/g,' '),cabe:c.scrollWidth<=c.clientWidth+1,sm:c.querySelector('small')?getComputedStyle(c.querySelector('small')).display:''})));
+ ok('Agendados: paletes embaixo do peso, sem cortar', ps.length&&ps.every(c=>c.cabe&&(!c.sm||c.sm==='block')), JSON.stringify(ps));
+ const rp=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvtab tbody tr')].map(t=>t.innerText.replace(/\s+/g,' ')));
+ ok('Agendados: ARTUS com ELIANDRO REPR.', rp.some(t=>/ARTUS.*ELIANDRO/i.test(t)), rp.join(' || '));
+ await p.screenshot({path:'/home/claude/shots/tv-falhas-ag.png'});
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

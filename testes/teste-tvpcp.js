@@ -29,7 +29,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Filtro de dias: Hoje (escolhido), os 2 próximos dias úteis e "Até"', dias.join()==='0:true,1:false,2:false,ac:false', dias.join());
  let chips=await chipsDe(); let l1=await linha('Linha 1'), l2=await linha('Linha 2');
  ok('Hoje: botões das linhas com o nº de decisões (Linha 1: AC0009 vai faltar amanhã; Linha 2: falta para carga de hoje; Fixcol apagado)', chips.join('|')==='Linha 1 1|Linha 2 1|Fixcol (vazia)', chips.join('|'));
- ok('Linha 1: resumo AGORA com a OP 6001, 400 de 1.000 (40%)', /PRODUZINDO/i.test(l1.st)&&/6001.*400 de 1\.000 · 40%/.test((l1.ops||[]).join()), JSON.stringify(l1));
+ ok('Linha 1: resumo AGORA com a OP 6001, 400 de 1.000 (40%)', /PRODUZINDO/i.test(l1.st)&&/6001.*feito 400 de 1\.000 sc · 40%/.test((l1.ops||[]).join()), JSON.stringify(l1));
  ok('Linha 1 hoje: cargas 2 pal. (192 sc) e nada faltando', l1.cg.length===1&&/2 pal\..*1 carga.*✓ saldo cobre/i.test(l1.cg[0])&&!l1.fl.length, JSON.stringify(l1));
  ok('Linha 2 hoje: decisão urgente AC0005 faltam 200 para as cargas de hoje, a OP 6002 já cobre', l2.fl.length===1&&/AC0005.*faltam 200 sc para as cargas de hoje.*OP 6002.*já cobre/i.test(l2.fl[0]), l2.fl.join(' | '));
  ok('Linha 1: decisão da Análise — AC0009 vai faltar amanhã, nova ordem de 96', l1.dec.length===1&&/VAI FALTAR AC0009.*falta amanhã.*produzir 96.*Nova ordem 96 sc até amanhã/i.test(l1.dec[0])&&!/seg\. 0/.test(l1.dec[0]), JSON.stringify(l1.dec));

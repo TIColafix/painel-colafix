@@ -1082,7 +1082,8 @@
   const TVG={di:1.5,ag:1.4};
   /* 17/12 9h24 ("a informação está aparecendo cortada"): na janela de itens, se a tabela passar da largura da janela, a letra da tabela
      diminui aos poucos até caber (até 65%); se mesmo assim não couber, a janela rola para o lado em vez de cortar. */
-  function itFit(){ document.querySelectorAll('.bd-tvit .bd-tvitb').forEach(bx=>{ const t=bx.querySelector('.bd-tvitt'); if(!t||t.dataset.fit) return; t.dataset.fit='1'; let f=100;
+  /* 17/12 12h ("tá cortando", janela Quanto tem de cada item): vale também para as tabelas de cada item (.bd-ibi > .bd-ibtab) */
+  function itFit(){ [...document.querySelectorAll('.bd-tvit .bd-tvitb')].map(bx=>[bx,bx.querySelector('.bd-tvitt')]).concat([...document.querySelectorAll('.bd-ibi')].map(bx=>[bx,bx.querySelector('.bd-ibtab')])).forEach(([bx,t])=>{ if(!t||t.dataset.fit) return; t.dataset.fit='1'; let f=100;
     const cabe=()=>t.scrollWidth<=bx.clientWidth-parseFloat(getComputedStyle(t).marginLeft||0)-parseFloat(getComputedStyle(t).marginRight||0)+1&&t.getBoundingClientRect().right<=bx.getBoundingClientRect().right+1;
     while(!cabe()&&f>65){ f-=5; t.style.fontSize=f+'%'; } }); }
   setInterval(()=>{ try{ itFit(); }catch(e){} },400);
@@ -2456,7 +2457,7 @@ body.bd-esc .bd-prd{background:#3a1f1c;border-color:#6b3a33}body.bd-esc .bd-prd.
 
   .bd-ibq{padding:1em 1.3em .3em}.bd-ibq input{width:100%;font-size:1.3em;padding:.5em .7em}
   .bd-ibres{padding:0 1.3em 1em}.bd-ibh{color:#5d6e77;margin:.8em 0}
-  .bd-ibi{border:1px solid #dde4e8;border-radius:.6em;margin-top:.8em;overflow:hidden}.bd-ibt{display:flex;justify-content:space-between;gap:1em;align-items:center;background:#f2f5f7;padding:.6em .9em}
+  .bd-ibi{border:1px solid #dde4e8;border-radius:.6em;margin-top:.8em;overflow:hidden;overflow-x:auto}.bd-ibtab td,.bd-ibtab th{overflow-wrap:normal;word-break:normal}.bd-ibtab td:first-child{white-space:nowrap}.bd-ibt{display:flex;justify-content:space-between;gap:1em;align-items:center;background:#f2f5f7;padding:.6em .9em}
   .bd-ibt b{font-size:1.25em;color:#163c52;margin-right:.5em}.bd-ibt span{color:#33464f}.bd-ibtot{text-align:right}.bd-ibtot b{display:block;font-size:1.5em;margin:0}.bd-ibtot span{color:#1f5f99;font-weight:700}
   .bd-ibtab{width:100%;border-collapse:collapse}.bd-ibtab th{font-size:.8em;color:#5d6e77;font-weight:600;padding:.35em .6em;border-bottom:1px solid #dde4e8}.bd-ibtab td{padding:.4em .6em;border-bottom:1px solid #eef2f4;text-align:center}.bd-ibtab .l{text-align:left}.bd-ibtab .b{font-weight:800}
 

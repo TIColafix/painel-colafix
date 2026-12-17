@@ -1438,6 +1438,8 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v483 (17/12/2026) — "tá cortando" (Quanto tem de cada item): .bd-ibi cortava a tabela (overflow:hidden). itFit também ajusta .bd-ibi > .bd-ibtab (letra diminui até caber, mín. 65%), .bd-ibi rola para o lado se precisar, palavras não quebram no meio e a coluna Dia não quebra. teste-iblargura (2).
+
 ## v482 (17/12/2026) — URGENTE: o selo "📦 Separado" da v481 usava a classe .sp, que é a da tela dividida (posição fixa na tela toda) → aparecia uma bola roxa cobrindo a TV. Classe trocada para .bd-sepsel. Antes de criar classe curta, procurar se o nome já existe (grep "\.nome[{ ,.:]" em js/ e modulos/).
 
 ## v481 (17/12/2026) — (1) TV Agendados: selos "✓ Faturado" (Focco Faturada total em todas as partes, ou x.fat do diário), "Faturado parcial" e "📦 Separado" (sepantes) ao lado do ☆, só enquanto não carregou (fatEst/fatSelo/sepSelo). (2) Botão "✓ Atendido" no quadro (cartão da solicitação confirmada: bd-s-atend; cartão de agendamento: bd-agatend) — confirma e marca o(s) agendamento(s) como carregado (aberto:false, carregadoEm, atendidoManual {em,por}, histórico) e a solicitação com carregado = hora (string, como o diário grava) e aberto:false. Sai da TV como finalizado. teste-fatsepatend (9).

@@ -1075,6 +1075,12 @@
       while(r>1&&f>0.55&&k<6){ f=Math.max(0.55,Math.floor(f/Math.max(1.06,Math.min(r,1.6))*100)/100); td.style.fontSize=f+'em'; r=sobra(td); k++; } }); }
     /* tamanho da letra da tabela na TV (em, sobre a letra da TV) */
   const TVG={di:1.5,ag:1.4};
+  /* 17/12 9h24 ("a informação está aparecendo cortada"): na janela de itens, se a tabela passar da largura da janela, a letra da tabela
+     diminui aos poucos até caber (até 65%); se mesmo assim não couber, a janela rola para o lado em vez de cortar. */
+  function itFit(){ document.querySelectorAll('.bd-tvit .bd-tvitb').forEach(bx=>{ const t=bx.querySelector('.bd-tvitt'); if(!t||t.dataset.fit) return; t.dataset.fit='1'; let f=100;
+    const cabe=()=>t.scrollWidth<=bx.clientWidth-parseFloat(getComputedStyle(t).marginLeft||0)-parseFloat(getComputedStyle(t).marginRight||0)+1&&t.getBoundingClientRect().right<=bx.getBoundingClientRect().right+1;
+    while(!cabe()&&f>65){ f-=5; t.style.fontSize=f+'%'; } }); }
+  setInterval(()=>{ try{ itFit(); }catch(e){} },400);
   function rolOn(){ try{ return localStorage.getItem('bdTvRola')==='1'; }catch(e){ return false; } }
   /* rolagem sozinha: espera 5 s no alto, desce devagar até o fim, espera 6 s e volta ao alto. Para 60 s quando alguém rola/toca.
      Com a troca de aba ligada, a velocidade é calculada para chegar ao fim antes de trocar. */
@@ -2417,7 +2423,7 @@ body.bd-esc .bd-prd{background:#3a1f1c;border-color:#6b3a33}body.bd-esc .bd-prd.
 
   .bd-tvtab.fixa td.atr,.bd-tvtab.fixa td.pend{font-size:.82em;text-overflow:clip;padding-left:.15em;padding-right:.15em;letter-spacing:-.01em}
 
-  .bd-tvitb{padding:0!important;overflow:hidden auto}.bd-tvith{background:#163c52;color:#fff;padding:.9em 1.3em;margin:0!important}.bd-tvith span{color:#c9d8e1!important;display:block}.bd-tvith b{font-size:2.1em!important;letter-spacing:.02em;line-height:1.1}
+  .bd-tvitb{padding:0!important;overflow:auto}.bd-tvit .bd-tvitt td.ps{white-space:normal;overflow-wrap:anywhere;min-width:6.5em}.bd-tvith{background:#163c52;color:#fff;padding:.9em 1.3em;margin:0!important}.bd-tvith span{color:#c9d8e1!important;display:block}.bd-tvith b{font-size:2.1em!important;letter-spacing:.02em;line-height:1.1}
   .bd-tvitk{font-size:.75em;font-weight:700;text-transform:none;color:#9fc3d8!important}.bd-tvitc{background:transparent!important;color:#fff;border-color:rgba(255,255,255,.5)!important}
   .bd-tvchips{display:flex;gap:.7em;flex-wrap:wrap;padding:1em 1.3em .4em}.bd-tvchip{background:#f2f5f7;border-radius:.6em;padding:.5em 1em;min-width:6.5em}.bd-tvchip b{display:block;font-size:1.9em;line-height:1.05;color:#163c52}.bd-tvchip span{color:#5d6e77;font-weight:600}
   .bd-tvchip.pal{background:#163c52}.bd-tvchip.pal b,.bd-tvchip.pal span{color:#fff}.bd-tvchip.sc{background:#e8f0f8}.bd-tvchip.sc b{color:#1f5f99}

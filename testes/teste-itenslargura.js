@@ -1,0 +1,18 @@
+/* 17/12/2026 · "a informação está aparecendo cortada": a janela de itens da TV não pode cortar a coluna Pedido em tela menor (≈1000 px). Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T0=new Date(Date.now()-30*60000).toISOString();
+ const gi=(c,dd,q)=>({c,d:dd,q,at:q,ca:q,um:'SC',kg:q*20,es:500});
+ D['cargasfocco/gerenciar']={lido:T0,em:T0,cargas:{'17122605':{dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Faturada total',peds:[{n:'146901',cli:'TUMELERO MATERIAIS DE CONSTRUCAO LTDA',it:[gi('AC0003','ARGAMASSA CINZA AC2 EMB PAPEL 20 KG',192),gi('AC0005','ARGAMASSA CINZA AC3 EMB PAPEL 20 KG',192),gi('AC0007','ARGAMASSA CINZA MULTIPLO USO EMB PAPEL 20 KG',960)]},{n:'146902',cli:'TUMELERO MATERIAIS DE CONSTRUCAO LTDA',it:[gi('AC0007','ARGAMASSA CINZA MULTIPLO USO EMB PAPEL 20 KG',10)]},{n:'146903',cli:'T',it:[gi('AC0007','ARGAMASSA CINZA MULTIPLO USO EMB PAPEL 20 KG',10)]},{n:'146904',cli:'T',it:[gi('AC0007','ARGAMASSA CINZA MULTIPLO USO EMB PAPEL 20 KG',10)]}]}}};
+ D['bordo/k1']={dia:HJ,ord:2,placa:'IWF5947',mot:'GILNEI',cli:'TUMELERO MATERIAIS DE CONSTRUCAO LTDA',peds:['146901','146902'],carga:'17122605',cheg:T0,et:{},agKind:'sem',veic:'truck',tipo:'carrega'};
+ d.users['fat@painel-colafix.app']={uid:'uFAT',pass:'fat123',nome:'faturamento'}; D['perfis/uFAT']={nome:'faturamento',usuario:'fat'}; D['acessos/uFAT']={perfil:'faturamento',mods:['bordo','agend'],ativo:true};
+ const W=+(process.env.W||1007), Z=+(process.env.Z||1); const B=await H.abrir({viewport:{width:W,height:932},deviceScaleFactor:1}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'fat','fat123'); await H.dorme(2500);
+ await p.goto(H.BASE+'?tv=bordo'); await H.dorme(3500); if(Z!==1) await p.evaluate(z=>{ document.documentElement.style.zoom=z; },Z); await H.dorme(500); await p.click('[data-act="bd-tvaba"][data-v="diario"]').catch(()=>{}); await H.dorme(800);
+ await p.evaluate(()=>{ const b=document.querySelector('[data-act="bd-tvit"][data-v="k1"]'); b&&b.click(); }); await H.dorme(800);
+ await p.evaluate(()=>{ const b=document.querySelector('.bd-tvit .bd-tvitb'); if(b&&+(new URLSearchParams(location.search).get('estreita')||0)) 0; }); if(process.env.EST){ await p.evaluate(()=>{ const b=document.querySelector('.bd-tvit .bd-tvitb'); b.style.setProperty('width','900px','important'); b.style.setProperty('max-width','900px','important'); const t=b.querySelector('.bd-tvitt'); t.style.fontSize=''; delete t.dataset.fit; }); await H.dorme(1200); }
+ const m=await p.evaluate(()=>{ const b=document.querySelector('.bd-tvit .bd-tvitb'), t=b&&b.querySelector('.bd-tvitt'); if(!t) return null; const bb=b.getBoundingClientRect(), tb=t.getBoundingClientRect(), th=[...t.querySelectorAll('th')].pop().getBoundingClientRect(); return {box:[Math.round(bb.left),Math.round(bb.right)],tab:[Math.round(tb.left),Math.round(tb.right)],ult:Math.round(th.right),vw:innerWidth}; });
+ ok('Tabela cabe na janela (a coluna Pedido não sai pela direita)', m&&m.tab[1]<=m.box[1]+1&&m.ult<=m.box[1]+1&&m.box[1]<=m.vw, JSON.stringify(m));
+ await p.screenshot({path:'/home/claude/shots/itens-1000.png'});
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

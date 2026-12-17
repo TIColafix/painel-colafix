@@ -15,6 +15,11 @@
    - Liga com os Agendamentos (agendamentos/<id>): chegada marca `chegou` e o nº do diário, Faturado marca `fat`,
      Finalizado marca o pedido como carregado; solicitação liberada cria/atualiza o agendamento (data e horário).
    Prefixo `bd`. */
+/* 17/12/2026 ("o diário anda travando muito, os agendamentos também"): toLocaleString('pt-BR',{…}) cria um formatador novo a cada número
+   (milhares por tela). Guarda um Intl.NumberFormat por jeito de formatar — mesmo resultado, muito mais rápido. Vale para o painel todo. */
+(()=>{ const N=Number.prototype, T0=N.toLocaleString; if(T0.__cacheBR) return; const C=new Map();
+  const f=function(loc,o){ if(loc!=='pt-BR'||(o!=null&&typeof o!=='object')) return T0.call(this,loc,o); const k=o?JSON.stringify(o):''; let nf=C.get(k); if(!nf){ try{ nf=new Intl.NumberFormat('pt-BR',o||undefined); }catch(e){ return T0.call(this,loc,o); } C.set(k,nf); } return nf.format(this); };
+  f.__cacheBR=true; N.toLocaleString=f; })();
 (function(){ const P=window.Painel; if(!P) return;
   if(P.icone){ P.icone('caminhao','<path d="M2.5 6.5h11v9.5h-11z"/><path d="M13.5 9.5h4l3 3.2V16h-7z"/><circle cx="6.5" cy="17.2" r="1.7"/><circle cx="17" cy="17.2" r="1.7"/>'); }
   const esc=P.esc, S=P.S, hoje=()=>P.hojeStr();
@@ -105,7 +110,7 @@
        lê também os agendamentos de hoje até 2 dias úteis, abertos ou não */
     { const h0=hoje(), h2=proxUtil(h0,2); ouvir('agd',()=>P.db().collection('agendamentos').where('data','>=',h0).where('data','<=',h2).limit(400),s=>{ B.agD=docs(s); if(B.tot) P.rerender(); setTimeout(antVigia,800); }); }
     /* 30/11/2026 · "não reconheceu que a carga veio do sistema": a carga montada no Focco (lida pelo robô, ainda sem agendamento) também conta */
-    ouvir('ger',()=>P.db().doc('cargasfocco/gerenciar'),g=>{ B.ger=g&&g.exists?g.data():null; P.rerender(); });
+    ouvir('ger',()=>P.db().doc('cargasfocco/gerenciar'),g=>{ const nv=g&&g.exists?g.data():null; /* 17/12: o robô regrava a cada 5 min só para dizer que leu; se as cargas não mudaram (em igual), não redesenha */ if(nv&&B.ger&&nv.em&&nv.em===B.ger.em){ B.ger.lido=nv.lido; return; } B.ger=nv; P.rerender(); });
     /* 15/12 ("algumas cargas eu gostaria de separar antecipadamente: um botão que crie o PDF para separar e deixe avisado que está separado"):
        sepantes/<nº da carga sem zeros à esquerda> {num, dia, em, por, its:[{c,d,un,q,emp}], cli, emp} */
     if(pode()){ ouvir('emfila',()=>P.db().collection('emailfila').where('st','==','pend').limit(30),s=>{ B.emFila=docs(s); emProcessa(); });
@@ -1300,9 +1305,14 @@
   const nPed=p=>String(p).replace(/\D/g,'');
   /* cargas do Focco (robô, tela Gerenciar cargas) com algum pedido da solicitação */
   function focCargas(peds){ return memo('foc',(peds||[]).join(','),()=>focCargas0(peds)); }
-  function focCargas0(peds){ const ps=(peds||[]).map(nPed).filter(Boolean), C=(B.ger&&B.ger.cargas)||{}; if(!ps.length) return [];
+  /* 17/12 ("o diário anda travando"): índice pedido → cargas, refeito só quando chega um Gerenciar novo (antes varria todas as cargas a cada pedido) */
+  function focIdx(){ const G=B.ger; if(B._focI&&B._focI.g===G) return B._focI; const C=(G&&G.cargas)||{}, todas=[], porPed=new Map();
+    Object.keys(C).forEach(k=>[C[k]].concat(C[k].outras||[]).forEach(c=>{ const o={num:k.replace(/\D/g,''),c,i:todas.length}; todas.push(o); (c.peds||[]).forEach(p=>{ const n=nPed(p.n); if(!n) return; const l=porPed.get(n)||porPed.set(n,[]).get(n); if(!l.includes(o)) l.push(o); }); }));
+    return (B._focI={g:G,todas,porPed}); }
+  function focCargas0(peds){ const ps=(peds||[]).map(nPed).filter(Boolean); if(!ps.length) return []; const I=focIdx(), vis=new Set(), ach=[];
     /* 02/12: a mesma carga (nº) nas duas empresas vem em C[nº].outras (robô de 02/12) */
-    return Object.keys(C).flatMap(k=>[C[k]].concat(C[k].outras||[]).map(c=>({num:k.replace(/\D/g,''),c}))).filter(o=>(o.c.peds||[]).some(p=>ps.includes(nPed(p.n))))
+    ps.forEach(n=>(I.porPed.get(n)||[]).forEach(o=>{ if(!vis.has(o)){ vis.add(o); ach.push(o); } })); ach.sort((a,b)=>a.i-b.i);
+    return ach
       .map(o=>({num:o.num,c:o.c,emp:o.c.emp||'',vistaEm:o.c.vistaEm||'',peds:(o.c.peds||[]).map(p=>nPed(p.n)),naoEnc:!!o.c.naoEnc,sit:o.c.sit||'',fat:o.c.fat||'',faturada:/fatur/i.test(o.c.fat||'')&&!/n[ãa]o|parcial/i.test(o.c.fat||'')})); }
   const empCurta=e=>{ const t=String(e||''); return /fixcol/i.test(t)?'Fixcol':/colafix/i.test(t)?'Colafix':/^\s*empresa\s*0*9\s*$/i.test(t)?'Fixcol':/^\s*empresa\s*0*1\s*$/i.test(t)?'Colafix':t.replace(/^Empresa\s*\d+\s*-\s*/i,''); };
   const fcLbl=(o,todas)=>o.num+((todas||[]).filter(x=>x.num===o.num).length>1||(B.ger&&((B.ger.cargas||{})[o.num]||{}).outras&&((B.ger.cargas||{})[o.num].outras||[]).length)?' ('+empCurta(o.emp)+')':'');
@@ -1352,8 +1362,12 @@
     (B.ag||[]).forEach(x=>{ if(!(x.status==='agendado'&&x.aberto!==false&&x.data&&(x.data>=h||ficouAg(x)))) return; const k=cgKey(x); if(vis.has(k)) return; vis.add(k);
       let its=[]; try{ const cg=cargaDoAg(x); its=cg&&typeof cg.it==='function'?cg.it()||[]:[]; }catch(er){} const emp=(x.empresa&&x.empresa.nome)||'';
       its.forEach(i=>{ if(i.fatd) return; const em=empCurta(i.emp||emp||''), c=String(i.c||i.cod||'').toUpperCase(); if(!c) return; const q=i.q!=null?(+i.q||0)-(+i.at||0):(i.pend!=null?+i.pend:(+i.qtd||0)-(+i.atend||0)); if(q>0) L.push({k,ord:(x.data<h?h:x.data)+' '+(x.hora||'99:99'),em,c,q,cli:x.cliente||'',dia:x.data}); }); });
-    return L; }); }
-  function compDe(em,c,cx){ let q=0; const ks=new Set(); compMapa().forEach(o=>{ if(o.em!==em||o.c!==c||o.k===cx.key) return; if(cx.ord&&!(o.ord<cx.ord)) return; q+=o.q; ks.add(o.k); }); return {q,n:ks.size}; }
+    const ix=new Map(); L.forEach(o=>{ const kk=o.em+'|'+o.c; let g=ix.get(kk); if(!g){ g={por:new Map()}; ix.set(kk,g); } const e=g.por.get(o.k); if(e){ e.q+=o.q; if(o.ord<e.ord) e.ord=o.ord; } else g.por.set(o.k,{k:o.k,ord:o.ord,q:o.q}); });
+    ix.forEach(g=>{ g.a=[...g.por.values()].sort((x,y)=>x.ord<y.ord?-1:x.ord>y.ord?1:0); let acc=0; g.pre=g.a.map(e=>acc+=e.q); }); L.ix=ix; return L; }); }
+  /* 17/12 ("o diário anda travando muito"): índice por empresa|código, senão cada item varria a lista toda (lento com muitas cargas) */
+  function compDe(em,c,cx){ const g=compMapa().ix.get(em+'|'+c); if(!g) return {q:0,n:0}; let n=g.a.length;
+    if(cx.ord){ let lo=0, hi=g.a.length; while(lo<hi){ const m=(lo+hi)>>1; if(g.a[m].ord<cx.ord) lo=m+1; else hi=m; } n=lo; }
+    let q=n?g.pre[n-1]:0; const own=g.por.get(cx.key); if(own&&(!cx.ord||own.ord<cx.ord)){ q-=own.q; n--; } return {q,n}; }
   function estFalta(its,empPad,cx){ const m={}; (its||[]).forEach(i=>{ if(i.fatd) return; const em=empCurta(i.emp||empPad||''), c=String(i.c||i.cod||'').toUpperCase(); if(!c) return;
       const q=i.q!=null?(+i.q||0)-(+i.at||0):(i.pend!=null?+i.pend:(+i.qtd||0)-(+i.atend||0)); const k=em+'|'+c, o=m[k]||(m[k]={c,em,q:0,un:i.un||i.um||''}); o.q+=Math.max(0,q); });
     const out=[], todos=[]; let conhecidos=0; Object.values(m).forEach(o=>{ const es0=estDe(o.em,o.c); if(es0==null) return; conhecidos++;

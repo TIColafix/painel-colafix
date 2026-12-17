@@ -338,7 +338,10 @@ function registrarModulo(m){ if(!m||!m.id||MODS.some(x=>x.id===m.id)) return fal
   if(typeof EQ_MOD!=='undefined'&&!EQ_MOD[m.id]) EQ_MOD[m.id]=[m.ic||'grid',m.nome];
   if(typeof m.iniciar==='function'){ const t=setInterval(()=>{ try{ if(S.db&&S.acs&&S.acs.pronto&&acsP()&&vs.some(v=>viewOk(v))){ clearInterval(t); m.iniciar(); } }catch(e){ clearInterval(t); console.warn('[módulo '+m.id+']',e); } },500); }
   try{ render(); }catch(e){} return true; }
-window.Painel={ versao:1, S, registrarModulo, render:()=>render(), rerender:()=>rerenderSeguro(), go:v=>go(v), viewOk:v=>viewOk(v), acsP:()=>acsP(), dono:()=>!!(S.acs&&S.acs.dono),
+/* 17/12/2026 ("o diário anda travando muito, os agendamentos também"): cada documento que chega do Firestore (o robô grava vários por
+   minuto) pedia uma tela inteira nova na hora. Junta os pedidos que chegam em sequência numa redesenhada só (até 250 ms depois). */
+let __rrT=0, __rr0=0; function rerenderJunto(){ const ag=Date.now(); if(!__rr0) __rr0=ag; clearTimeout(__rrT); const espera=ag-__rr0>800?0:250; __rrT=setTimeout(()=>{ __rrT=0; __rr0=0; rerenderSeguro(); },espera); }
+window.Painel={ versao:1, S, registrarModulo, render:()=>render(), rerender:()=>rerenderJunto(), go:v=>go(v), viewOk:v=>viewOk(v), acsP:()=>acsP(), dono:()=>!!(S.acs&&S.acs.dono),
   db:()=>S.db, inscrever:(nome,mk,on)=>inscrever(nome,mk,on), esc, ic, toast:m=>toast(m), erro:e=>erro(e), hojeStr:d=>hojeStr(d), hora, dia:x=>dia(x), dm:x=>dm(x), linhas:()=>linhasOrd(),
   nomeDe:id=>nomeDe(id), soVer:()=>(typeof soVer==='function'&&soVer()), registrarPerfil, registrarAviso,
   modsVis:()=>modsVis().map(m=>m.id) /* módulos que a pessoa vê no menu (o RH usa para mostrar as telas na lateral) */,

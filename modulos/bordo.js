@@ -1567,7 +1567,8 @@
     const carrs=(()=>{ const m=new Map(); (B.solC||[]).concat(abertas).filter(s=>s.carregado&&s.st!=='cancelado').forEach(s=>m.set(s._id,s)); return [...m.values()].sort((a,b)=>String(b.carregado).localeCompare(String(a.carregado))); })();
     /* 03/12 (Agendamentos num quadro só): cargas do Focco sem agendamento na 1ª coluna; agendamentos feitos direto (sem solicitação)
        entram em Carga montada (sem dia), Carga confirmada (com dia) e Carregada (últimos 3 dias), como cartões "Agendamento" */
-    const AL=P.agLista?P.agLista():{ab:[],fe:[]}, solIds=new Set(), solPs=new Set(); B.sol.concat(B.solC||[]).forEach(s=>{ if(s.lib&&s.lib.agId) solIds.add(s.lib.agId); (s.peds||[]).forEach(p=>solPs.add(nPed(p))); });
+    /* 17/12 15h47 ("não aparece", carga 1712202610 agendada para 18/12): o agendamento ficava escondido porque um pedido dele estava numa solicitação já carregada (ou fechada), cujo cartão é de outra carga. Só esconde o agendamento quando a solicitação aberta (não carregada) aparece no quadro, ou quando ela aponta para ele (lib.agId). */
+    const AL=P.agLista?P.agLista():{ab:[],fe:[]}, solIds=new Set(), solPs=new Set(); abertas.concat(carrs).forEach(s=>{ if(s.lib&&s.lib.agId) solIds.add(s.lib.agId); if(!s.carregado) (s.peds||[]).forEach(p=>solPs.add(nPed(p))); }); /* pedido de uma solicitação JÁ CARREGADA (ex.: parte do pedido saiu ontem noutra carga) não esconde o agendamento novo do mesmo pedido */
     const semSol=x=>!solIds.has(x._id)&&!pedsDe(x).some(p=>solPs.has(nPed(p)));
     const agrupa=xs=>{ const m=new Map(); xs.forEach(x=>{ const k=x.carga?'c'+String(x.carga).replace(/\D/g,'').replace(/^0+/,''):'a'+x._id; if(!m.has(k)) m.set(k,[]); m.get(k).push(x); }); return [...m.values()]; };
     const d3=addD(h,-4);

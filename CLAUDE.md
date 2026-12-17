@@ -1438,6 +1438,8 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v496 (17/12/2026) — TV Agendados: agendamento sem x.carga mostrava "itens" no lugar do número ("o número de carga está como itens"). Agora usa a carga do Focco achada pelos pedidos (cargaDoAg); sem nenhuma, botão "sem carga" (amarelo; title diz o pedido). teste-semcarga (3).
+
 ## v495 (17/12/2026) — Confirmar agendamento com dia que já passou só no login do dono ("libera para escolher o dia de agendamento só no meu login" · "confirmar agendamento"): diaLivre() = S.acs.dono (que fica falso no "ver como"); sem min no campo Dia do Confirmar (formLib) e da janela Ver itens, e liberar/itdOk não barram dia passado. Os outros logins continuam só de hoje em diante. teste-diadono (9).
 
 ## v494 (17/12/2026) — PDF do que falta carregar, "Por produto": uma linha por caminhão (dia+nº+placa+motorista; sem caminhão = por carga) somando a quantidade dos pedidos, com cargas, empresas, clientes e pedidos juntos ("pode ser por placa, total, para saber quanto vai em cada caminhão"). Subtítulo "quanto vai em cada caminhão", coluna "Pedidos". teste-pdfcam (3; grava os text() do jsPDF falso).

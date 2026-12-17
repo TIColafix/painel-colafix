@@ -1,0 +1,35 @@
+/* 17/12/2026 · "tem agendados que a gente fatura antecipado e que separa também o material, tem como deixar informado aqui? e tem cargas
+   que já foram carregadas, tem como colocar um botão que nem o cancelado escrito atendido?". Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,350):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), AM=ymd(new Date(Date.now()+864e5)), T=m=>new Date(Date.now()-m*60000).toISOString();
+ const gi=(c,q)=>({c,d:'ARGAMASSA '+c,q,ca:0,at:0,um:'SC',kg:q*20});
+ const cg=(cli,fat)=>({dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat,peds:[{n:'1'+cli.length,cli,it:[gi('AC0005',96)]}]});
+ D['cargasfocco/gerenciar']={lido:T(2),em:T(2),cargas:{'17120001':cg('CLIENTE FATURADO','Faturada total'),'17120002':cg('CLIENTE SEPARADO','Pendente'),'17120003':cg('CLIENTE JA FOI','Pendente'),'17120004':cg('CLIENTE PARCIAL','Faturada parcial')}};
+ const ag=(id,carga,cli,dia)=>D['agendamentos/'+id]={pedido:'9'+id,carga,empresa:{cod:'1',nome:'COLAFIX'},cliente:cli,rep:'REP',status:'agendado',aberto:true,data:dia||HJ,hora:'09:00',itens:[],hist:[]};
+ ag('a1','17120001','CLIENTE FATURADO'); ag('a2','17120002','CLIENTE SEPARADO'); ag('a3','17120003','CLIENTE JA FOI'); ag('a4','17120004','CLIENTE PARCIAL',AM);
+ D['sepantes/17120002']={num:'17120002',dia:HJ,em:T(60),por:'faturamento',its:[]};
+ D['bordosol/s1']={peds:['94'],cli:'CLIENTE PARCIAL',repId:'r1',repNome:'Rep',st:'liberado',aberto:true,origem:'painel',recebido:T(900),prazoConf:HJ+'T12:00:00',prazoCarr:AM,quer:{dia:AM},lib:{dia:AM,hora:'09:00',agId:'a4'},hist:[]};
+ D['agendamentos/a4'].pedido='94';
+ const B=await H.abrir({viewport:{width:1890,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(3000);
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1500); await p.click('[data-act="bd-tvaba"][data-v="agend"]').catch(()=>{}); await H.dorme(900);
+ const rows=()=>p.evaluate(()=>[...document.querySelectorAll('.bd-tvtab tbody tr')].map(t=>t.innerText.replace(/\s+/g,' ')));
+ let r=await rows(); const f=t=>r.find(x=>x.includes(t))||'';
+ ok('TV Agendados: "✓ Faturado" na carga faturada no Focco', /✓ Faturado/i.test(f('CLIENTE FATURADO')), f('CLIENTE FATURADO'));
+ ok('TV Agendados: "📦 Separado" na carga separada antes', /Separado/i.test(f('CLIENTE SEPARADO'))&&!/Faturado/i.test(f('CLIENTE SEPARADO')), f('CLIENTE SEPARADO'));
+ ok('TV Agendados: "Faturado parcial" na parcial; nada na comum', /Faturado parcial/i.test(f('CLIENTE PARCIAL'))&&!/Faturado|Separado/i.test(f('CLIENTE JA FOI')), f('CLIENTE PARCIAL')+' || '+f('CLIENTE JA FOI'));
+ await p.evaluate(()=>__T.go('agsol')); await H.dorme(1800);
+ p.on('dialog',dg=>dg.accept());
+ const bt=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.bd-cdag')].find(x=>/CLIENTE JA FOI/.test(x.innerText)); const b=c&&c.querySelector('[data-act="bd-agatend"]'); if(b) b.click(); return !!b; });
+ ok('Quadro: cartão do agendamento tem "✓ Atendido"', bt);
+ await H.dorme(1500); let a3=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs['agendamentos/a3']);
+ ok('Atendido: agendamento fica carregado, fechado, com quem marcou no histórico', a3.status==='carregado'&&a3.aberto===false&&a3.atendidoManual&&/atendido/i.test(a3.hist.slice(-1)[0].t), JSON.stringify({st:a3.status,ab:a3.aberto,h:a3.hist.slice(-1)}));
+ const bs=await p.evaluate(()=>{ const c=[...document.querySelectorAll('.bd-cd')].find(x=>/CLIENTE PARCIAL/.test(x.querySelector('.bd-cdh b').innerText)&&x.querySelector('[data-act="bd-s-atend"]')); if(c) c.querySelector('[data-act="bd-s-atend"]').click(); return !!c; });
+ ok('Quadro: cartão da solicitação confirmada tem "✓ Atendido"', bs);
+ await H.dorme(1800); const S=await p.evaluate(()=>{ const d=JSON.parse(localStorage.getItem('__srv')).docs; return {s:d['bordosol/s1'],a:d['agendamentos/a4']}; });
+ ok('Atendido na solicitação: solicitação carregada (hora) e o agendamento dela também', typeof S.s.carregado==='string'&&S.s.aberto===false&&S.a.status==='carregado', JSON.stringify({c:S.s.carregado,ab:S.s.aberto,a:S.a.status}));
+ await p.evaluate(()=>__T.go('bordotv')); await H.dorme(1200); await p.click('[data-act="bd-tvaba"][data-v="agend"]').catch(()=>{}); await H.dorme(900);
+ r=await rows(); ok('Na TV, as atendidas saem da lista (vão para "finalizados escondidos")', !r.some(x=>/CLIENTE JA FOI/.test(x)&&/AGUARDANDO/.test(x)), r.join(' || '));
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

@@ -1438,6 +1438,10 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v485 (17/12/2026) — "se ele já está faturado tem que já puxar no diário": sincroniza() marca o Faturado (e o Mix vazio, se juntos) do caminhão que chegou com TODAS as cargas dele "Faturada total" no Focco (fatEst), com a hora da chegada e etPor "Focco (já faturado)". Quem desmarcar esse Faturado grava fatFoccoNao e não é marcado de novo. teste-fatfocco (6).
+
+## v484 (17/12/2026) — Ranking dos Agendados para os próximos dias ("consegue fazer o ranking do agendados para os próximos dias também? como forma de visualizar"): na aba Agendados o período tem Hoje | Amanhã (próximo dia útil; mostra o dia se não for amanhã) | Próximos 5 dias (hoje + 4 dias úteis) | Tendência do mês. rkDias(per); em vários dias cada produto mostra quanto sai em cada dia (o.pd). No Diário continua Hoje | Mês. teste-rkprox (7).
+
 ## v483 (17/12/2026) — "tá cortando" (Quanto tem de cada item): .bd-ibi cortava a tabela (overflow:hidden). itFit também ajusta .bd-ibi > .bd-ibtab (letra diminui até caber, mín. 65%), .bd-ibi rola para o lado se precisar, palavras não quebram no meio e a coluna Dia não quebra. teste-iblargura (2).
 
 ## v482 (17/12/2026) — URGENTE: o selo "📦 Separado" da v481 usava a classe .sp, que é a da tela dividida (posição fixa na tela toda) → aparecia uma bola roxa cobrindo a TV. Classe trocada para .bd-sepsel. Antes de criar classe curta, procurar se o nome já existe (grep "\.nome[{ ,.:]" em js/ e modulos/).

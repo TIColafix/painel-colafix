@@ -1,0 +1,38 @@
+/* 17/12/2026 · "consegue fazer o ranking do agendados para os próximos dias também? como forma de visualizar": Hoje | Amanhã | Próximos 5 dias. Base: teste-rkagend. Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,400):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+const PNG='iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXHbQSACj/P8Fu7N9hAAAAAElFTkSuQmCC';
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), T=m=>new Date(Date.now()-m*60000).toISOString();
+ D['itens/AC0003']={codigo:'AC0003',descricao:'ARGAMASSA CINZA AC2 20 KG',ativo:true,palete:64,linhas:[]};
+ D['itens/RA0010']={codigo:'RA0010',descricao:'REJUNTE ACRILICO CHOCOLATE 1 KG',ativo:true,linhas:[]};
+ D['itemfotos/AC0003']={f:'data:image/png;base64,'+PNG,cod:'AC0003'};
+ const cg=(n,cli,its)=>({dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',peds:[{n,cli,it:its.map(([c,q,um])=>({c,d:'DESC '+c,um:um||'SC',q,at:0}))}]});
+ D['cargasfocco/gerenciar']={lido:T(5),em:T(5),cargas:{'1312260001':cg('500001','CLI A',[['AC0003',192],['RA0010',40,'BD']]),'1312260002':cg('500002','CLI B',[['AC0003',64],['AC0005',300]]),'1312260003':cg('500003','CLI C',[['AC0009',999]]),'1312260004':cg('500004','CLI D',[['AC0009',50]])}};
+ D['agendamentos/g4']={pedido:'500004',carga:'1312260004',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI D',status:'agendado',aberto:true,data:HJ,hist:[],itens:[]};
+ { const util=x=>x.getDay()!==0&&x.getDay()!==6; let x=new Date(); do{ x=new Date(x.getTime()+864e5); }while(!util(x)); const PX=ymd(x);
+   D['cargasfocco/gerenciar'].cargas['1812260005']=cg('500005','CLI E',[['AC0005',77]]); D['agendamentos/g5']={pedido:'500005',carga:'1812260005',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI E',status:'agendado',aberto:true,data:PX,hist:[],itens:[]}; }
+ D['agendamentos/g1']={pedido:'500001',carga:'1312260001',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI A',status:'agendado',aberto:true,data:HJ,hist:[],itens:[]};
+ D['agendamentos/g2']={pedido:'500002',carga:'1312260002',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI B',status:'agendado',aberto:true,data:HJ,hist:[],itens:[]};
+ D['agendamentos/g3']={pedido:'500003',carga:'1312260003',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI C',status:'agendado',aberto:true,data:HJ,hist:[],itens:[]};
+ D['bordo/b1']={dia:HJ,ord:1,placa:'AAA1A11',mot:'UM',cli:'CLI A',peds:['500001'],agIds:['g1'],cheg:T(90),et:{},tipo:'carrega'};
+ D['bordo/b2']={dia:HJ,ord:2,placa:'BBB2B22',mot:'DOIS',cli:'CLI B',peds:['500002'],agIds:['g2'],cheg:T(60),et:{},tipo:'carrega'};
+ D['bordo/b3']={dia:HJ,ord:3,placa:'CCC3C33',mot:'TRES DESISTIU',cli:'CLI C',peds:['500003'],agIds:['g3'],cheg:T(30),et:{},tipo:'carrega',des:{em:T(10)}};
+ const B=await H.abrir({viewport:{width:1920,height:1080}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE+'?tv=bordo'); await H.entrar(p,'iasmyn','senha123'); await H.dorme(4000);
+ const L=()=>p.evaluate(()=>[...document.querySelectorAll('.bd-rkl')].map(x=>x.querySelector('.bd-rkt b').innerText+':'+(x.querySelector('.bd-rkv b')||{innerText:'-'}).innerText));
+ await p.click('[data-act="bd-tvaba"][data-v="diario"]'); await H.dorme(600); await p.click('[data-act="bd-rk"]'); await H.dorme(1000);
+ let l=await L(), t=await p.evaluate(()=>document.querySelector('.bd-rk').innerText);
+ ok('Aba Diário: caminhões de hoje (AC0005 300, AC0003 256, RA0010 40), 2 caminhões', l.join()==='AC0005:300,AC0003:256,RA0010:40'&&/2 caminhões/.test(t), l.join()+' | '+t.slice(0,160));
+ await p.click('.bd-rkx'); await H.dorme(400);
+ await p.click('[data-act="bd-tvaba"][data-v="agend"]'); await H.dorme(800); await p.click('[data-act="bd-rk"]'); await H.dorme(1000);
+ l=await L(); t=await p.evaluate(()=>document.querySelector('.bd-rk').innerText);
+ ok('Aba Agendados: as 4 cargas agendadas (com a do desistente e a que não chegou): AC0009 1.049 primeiro', l[0]==='AC0009:1.049'&&l.includes('AC0005:300')&&l.includes('AC0003:256')&&l.includes('RA0010:40'), l.join());
+ ok('Cabeçalho: "Ranking dos produtos · Agendados", "Cargas agendadas para hoje", 4 cargas; linhas em "cargas"', /Ranking dos produtos · Agendados/.test(t)&&/Cargas agendadas para hoje/.test(t)&&/4 cargas · 4 produtos/.test(t)&&/2 cargas/.test(t), t.slice(0,300));
+ const pdia=async v=>{ await p.click('[data-act="bd-rkper"][data-v="'+v+'"]'); await H.dorme(700); return {l:await L(),t:await p.evaluate(()=>document.querySelector('.bd-rk').innerText.replace(/\s+/g,' '))}; };
+ const bts=await p.evaluate(()=>[...document.querySelectorAll('[data-act="bd-rkper"]')].map(b=>b.innerText.trim()));
+ ok('Agendados: botões Hoje · próximo dia · Próximos 5 dias · Tendência do mês', bts.length===4&&bts[0]==='Hoje'&&/Próximos 5 dias/.test(bts[2]), bts.join('|'));
+ let r=await pdia('amanha'); ok('Próximo dia útil: só a carga de lá (AC0005 77)', r.l.join()==='AC0005:77'&&/1 carga/.test(r.t), r.l.join()+' | '+r.t.slice(0,200));
+ r=await pdia('prox'); ok('Próximos 5 dias: soma hoje + próximo dia (AC0005 300+77=377) e mostra por dia', r.l.includes('AC0005:377')&&/Hoje 300 · .* 77/.test(r.t)&&/5 cargas/.test(r.t), r.l.join()+' | '+r.t.slice(0,400));
+ await p.screenshot({path:'/home/claude/shots/tv-ranking-ag.png'});
+ ok('Sem erros', !er.length, er.join('|'));
+ await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

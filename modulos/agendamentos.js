@@ -1135,6 +1135,17 @@
   /* Focco de uma carga para o Diário de bordo: atendido, quando começou e quando terminou */
   /* 03/12 ("o módulo agendamento pode ser só um, com o layout das Solicitações, e uma coluna com cargas do Focco que não estão agendadas") */
   P.agVigia=()=>{ try{ focVigia().catch(()=>{}); }catch(e){} };  /* 04/12: o quadro (agsol, bordo.js) também roda a vigia do Focco */
+  /* 17/12 15h40 ("não puxou essa carga"): por que uma carga do Focco não aparece no quadro — para a pesquisa explicar em vez de "Nada com" */
+  P.agFocPorque=num=>{ try{ const z=cgN(num).replace(/^0+/,''); if(!z) return null; const os=focLista().filter(o=>cgN(o.num).replace(/^0+/,'')===z||cgN(o.fid).replace(/^0+/,'')===z);
+      if(!os.length) return {k:'nao',t:'A carga '+z+' não está na última leitura do robô'+(A.ger&&A.ger.lido?' ('+new Date(A.ger.lido).toLocaleString('pt-BR',{day:'2-digit',month:'2-digit',hour:'2-digit',minute:'2-digit'})+')':'')+'. Ela entra na próxima leitura (o robô lê a cada poucos minutos, só cargas de até 30 dias). Se demorar, confira se o robô está ligado.'};
+      const o=os[0], ps=(o.peds||[]).map(p=>String(p.n).replace(/\D/g,'')).filter(Boolean), ab=todos().filter(x=>x.status!=='devolvido'&&x.status!=='cancelado');
+      const comK=ab.filter(x=>fidDe(x.carga,x)===(o.fid||o.num)); if(comK.length){ const x=comK[0]; return {k:'ag',t:'A carga '+z+' já tem agendamento: '+(x.cliente||'')+(x.data?' · '+x.data.split('-').reverse().join('/'):'')+' ('+x.status+').'}; }
+      const comP=ab.filter(x=>x.status==='agendado'&&x.aberto!==false&&(x.pedidos&&x.pedidos.length?x.pedidos:String(x.pedido||'').split(/[^\d]+/)).map(cgN).some(p=>ps.includes(p)));
+      if(comP.length){ const x=comP[0], pp=ps.filter(p=>(x.pedidos&&x.pedidos.length?x.pedidos:String(x.pedido||'').split(/[^\d]+/)).map(cgN).includes(p)); return {k:'ped',t:'A carga '+z+' não aparece porque o pedido '+pp.join(', ')+' já está no agendamento de '+(x.cliente||'?')+(x.carga?' (carga '+x.carga+')':'')+(x.data?' para '+x.data.split('-').reverse().join('/'):'')+'. Se a carga foi remontada, pesquise o pedido '+pp[0]+' e ajuste aquele agendamento.'}; }
+      if((A.cfg.focIgn||{})[o.fid||o.num]) return {k:'ign',t:'A carga '+z+' foi marcada para ignorar (fora do quadro).'};
+      if(focOk(o)) return {k:'ok',t:'A carga '+z+' já foi atendida no Focco.'};
+      if(!(o.q>0)) return {k:'zero',t:'A carga '+z+' não tem nada pendente para carregar no Focco.'};
+      return {k:'?',t:'A carga '+z+' está no Focco sem agendamento, mas os pedidos dela já estão numa solicitação. Pesquise o pedido '+(ps[0]||'')+'.'}; }catch(e){ return null; } };
   P.agFocSemAg=()=>{ try{ return focLivres().ab.map(o=>({fid:o.fid||o.num,num:cgN(o.num)||String(o.num),dia:o.dia||'',emp:o.emp||'',peds:(o.peds||[]).map(p=>({n:String(p.n),cli:p.cli||''})),q:o.q||0,transp:trNome(o.transp)||'',placa:o.placa||''})); }catch(e){ console.warn('[agend] Do Focco',e); return []; } };
   P.agFocAgendar=fid=>{ if(pode()) focAgendar(fid); };
   P.agLista=()=>({ab:A.abertos||[],fe:A.fechados||[],lido:!!A.lido.a});

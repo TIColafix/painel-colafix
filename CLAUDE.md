@@ -1438,6 +1438,8 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v491 (17/12/2026) — "não puxou essa carga" (1712202610): pesquisar um número de carga no quadro que não aparece em nenhuma coluna mostra o motivo (#bd-sqwhy, P.agFocPorque em agendamentos.js): não está na última leitura do robô (com a hora da leitura); já tem agendamento; um pedido dela já está noutro agendamento aberto (qual pedido, cliente, carga e dia — regra jaAg do focLivres: basta UM pedido); ignorada; já atendida; nada pendente; pedidos numa solicitação. teste-sqporque (5).
+
 ## v490 (17/12/2026) — Ranking: campo "Pesquisar material" (#bd-rk-q, B.rk.q) que filtra enquanto digita (código ou nome, todas as palavras) nas linhas do ranking e na Tendência do mês (data-b + hidden; rkFiltra). Fica ao trocar ordem/período; "Nenhum material com …" quando nada bate. teste-rkprox (14).
 
 ## v489 (17/12/2026) — Ranking: campo Dia legível (fundo branco, letra #163c52, color-scheme light) e cabeçalho em duas linhas quando tem o campo (título em cima, botões embaixo, ✕ no canto). teste-rkprox (9).

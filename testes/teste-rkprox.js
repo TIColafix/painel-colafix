@@ -34,5 +34,10 @@ const PNG='iVBORw0KGgoAAAANSUhEUgAAAAgAAAAICAIAAABLbSncAAAAEklEQVR4nGP4z8CAFWEXH
  let r=await pdia('amanha'); ok('Próximo dia útil: só a carga de lá (AC0005 77)', r.l.join()==='AC0005:77'&&/1 carga/.test(r.t), r.l.join()+' | '+r.t.slice(0,200));
  r=await pdia('prox'); ok('Próximos 5 dias: soma hoje + próximo dia (AC0005 300+77=377) e mostra por dia', r.l.includes('AC0005:377')&&/Hoje 300 · .* 77/.test(r.t)&&/5 cargas/.test(r.t), r.l.join()+' | '+r.t.slice(0,400));
  await p.screenshot({path:'/home/claude/shots/tv-ranking-ag.png'});
+ await p.evaluate(()=>{ const i=document.getElementById('bd-rk-dia'); i.value=i.ownerDocument.defaultView.__PX||''; });
+ const PX=await p.evaluate(()=>{ const u=x=>x.getDay()!==0&&x.getDay()!==6; let x=new Date(); do{ x=new Date(x.getTime()+864e5); }while(!u(x)); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); });
+ await p.evaluate(v=>{ const i=document.getElementById('bd-rk-dia'); i.value=v; i.dispatchEvent(new Event('change',{bubbles:true})); },PX); await H.dorme(700);
+ const rd=await p.evaluate(()=>({l:[...document.querySelectorAll('.bd-rkl')].map(x=>x.querySelector('.bd-rkt b').innerText+':'+x.querySelector('.bd-rkv b').innerText).join(),t:document.querySelector('.bd-rkh p').innerText,on:document.querySelector('.bd-rkdia').classList.contains('on'),pr:[...document.querySelectorAll('[data-act="bd-rkper"][aria-pressed="true"]')].length}));
+ ok('Escolher o dia no campo "Dia": ranking só daquele dia (AC0005 77), campo destacado e nenhum botão marcado', rd.l==='AC0005:77'&&rd.on&&rd.pr===0&&/para \S+ \d\d\/\d\d/.test(rd.t), JSON.stringify(rd));
  ok('Sem erros', !er.length, er.join('|'));
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

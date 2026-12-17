@@ -628,7 +628,13 @@
       const d0=so?(so.lib&&so.lib.dia)||'':xa.status==='agendado'||xa.status==='aguardando'?xa.data||'':'', h0=so?(so.lib&&so.lib.hora)||'':xa.hora||'';
       dia=I.dia!=null?I.dia:d0; hora=I.hora!=null?I.hora:h0; cx={key,ord:dia?(dia<hj?hj:dia)+' '+(hora||'99:99'):''};
       const podeMarcar=I.quadro&&pode()&&(so?!so.carregado&&so.st!=='cancelado':xa.status==='aguardando'||xa.status==='agendado');
-      if(podeMarcar) barra=`<div class="bd-itdia"><b>${d0?'Dia marcado: '+esc(dsem(d0)+' '+br(d0)+(h0?' às '+h0:''))+' · mudar para':'Marcar o dia'}</b>
+      /* 17/12 14h07 ("deixar claro aqui o dia que foi pedido para carregar e pra quando querem carregar") */
+      const sp=so||B.sol.find(z=>(z.lib||{}).agId===(xa&&xa._id))||(xa?solDosPeds(pedsDe(xa)):null), pe0=sp?sp.recebido:(xa&&((xa.hist||[])[0]||{}).em)||'';
+      const qd=sp&&sp.quer&&sp.quer.dia?sp.quer:null, pz=sp&&sp.prazoCarr?String(sp.prazoCarr).slice(0,10):'';
+      const ori=sp?(sp.origem==='link'?'pelo link do representante':sp.origem==='email'?'por e-mail':sp.origem==='focco'?'pelo faturamento (carga do Focco)':sp.origem==='login'?'pelo login do representante':'pelo painel'):'';
+      const info=pe0||qd?`<div class="bd-itped">${pe0?`<span><small>Pedido em</small><b>${esc(dsem(diaDe(pe0))+' '+br(diaDe(pe0))+' '+hm(pe0))}</b>${ori?`<small>${esc(ori)}${sp&&sp.repNome?' · '+esc(sp.repNome):''}</small>`:''}</span>`:''}${qd?`<span class="q"><small>Querem carregar</small><b>${esc(dsem(qd.dia)+' '+br(qd.dia)+(qd.turno?' · '+qd.turno:'')+(qd.hora?' · '+qd.hora:''))}</b></span>`:''}${pz?`<span><small>Prazo para carregar</small><b>até ${esc(dsem(pz)+' '+br(pz))}</b></span>`:''}</div>`:'';
+      if(!podeMarcar&&info) barra=`<div class="bd-itdia">${info}</div>`;
+      if(podeMarcar) barra=`<div class="bd-itdia">${info}<b>${d0?'Dia marcado: '+esc(dsem(d0)+' '+br(d0)+(h0?' às '+h0:''))+' · mudar para':'Marcar o dia'}</b>
         <label>Dia <input type="date" id="bd-itd-dia" value="${esc(dia)}" min="${esc(hj)}"></label><label>Hora <input type="time" id="bd-itd-hora" value="${esc(hora)}"></label>${so?`<label>Veículo <select id="bd-itd-veic"><option value="">—</option>${VEICS.map(([k,n])=>`<option value="${k}"${((I.veic!=null?I.veic:(so.lib&&so.lib.veic)||so.veic)||'')===k?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
         <button type="button" class="bd-b1 sm" data-act="bd-itdok"${dia&&!(dia===d0&&hora===h0)?'':' disabled'}>${d0?'Mudar o dia':'Confirmar o dia'}</button>${I.err?`<span class="bd-err" role="alert">${esc(I.err)}</span>`:''}
         <span class="bd-itdn">${dia?'A coluna "Já agendado" conta as cargas confirmadas antes de '+esc(dsem(dia)+' '+br(dia)+(hora?' '+hora:'')):'Sem dia: "Já agendado" conta todas as cargas confirmadas'} (sem o já faturado).</span></div>`; }
@@ -784,7 +790,7 @@
     const L=Object.values(it).map(o=>{ const cad=(S.itens||[]).find(x=>String(x.codigo||x._id).toUpperCase()===String(o.c).toUpperCase()); const pp=cad&&+cad.palete>0?+cad.palete:0;
       return Object.assign(o,{nm:(cad&&cad.descricao)||o.d,pal:pp?o.q/pp:0,ncam:o.cam.size}); });
     const k=(B.rk&&B.rk.ord)==='pal'?'pal':'q'; L.sort((a,b)=>b[k]-a[k]||b.q-a.q); return {L,nC,semIt,k,dias}; }
-  function rkDias(per){ const h=B.diaLive; if(per==='amanha') return [proxUtil(h,1)]; if(per==='prox'){ const d=[h]; for(let i=1;i<5;i++) d.push(proxUtil(h,i)); return d; } return [h]; }
+  function rkDias(per){ const h=B.diaLive; if(per==='dia'&&B.rk&&B.rk.dia) return [B.rk.dia]; /* 17/12 14h22 ("deixar escolher o dia") */ if(per==='amanha') return [proxUtil(h,1)]; if(per==='prox'){ const d=[h]; for(let i=1;i<5;i++) d.push(proxUtil(h,i)); return d; } return [h]; }
   /* 15/12 09h38 ("conseguimos gerar uma tendência do mês? os dias que mais saem cada produto"): no Ranking, botão Hoje | Mês.
      O Mês lê os cargasfocco/<dia> do mês (o mesmo que os Indicadores do mês usam) e soma o ATENDIDO de cada item por dia (o que saiu;
      sem atendido ainda, não conta). Mostra, por produto (os 15 que mais saíram), a média por dia da semana (seg a sáb) num mapa de calor,
@@ -837,7 +843,7 @@
     const sub=o=>[k==='pal'?nfm(o.q)+' '+ut(o.un,o.q):(o.pal?'≈ '+nfm(o.pal,1)+' palete'+(Math.round(o.pal*10)/10>1?'s':''):''),(ag?o.ncam+' carga'+(o.ncam===1?'':'s'):o.ncam+' caminh'+(o.ncam===1?'ão':'ões'))].concat(varios&&o.pd?[dias.filter(d=>o.pd[d]).map(d=>dN(d)+' '+nfm(o.pd[d])).join(' · ')]:[]).filter(Boolean).join(' · ');
     const linha=(o,i)=>`<li class="bd-rkl"><span class="bd-rkn">${i+1}</span>${rkFoto(o.c)}<div class="bd-rkt"><b>${esc(o.c)}</b><span>${esc(o.nm)}</span><small>${esc(sub(o))}</small></div>
       <div class="bd-rkbar"><i style="width:${o[k]>0?Math.max(1,Math.round(o[k]/max*100)):0}%"></i></div><span class="bd-rkv">${val(o)}</span></li>`;
-    const per=`<div class="bd-rko" role="group" aria-label="Período">${(ag?[['hoje','Hoje'],['amanha',(()=>{ const d=proxUtil(B.diaLive,1); return d===addD(B.diaLive,1)?'Amanhã':dsem(d)+' '+br(d).slice(0,5); })()],['prox','Próximos 5 dias'],['mes','Tendência do mês']]:[['hoje','Hoje'],['mes','Tendência do mês']]).map(([v,t])=>`<button type="button" data-act="bd-rkper" data-v="${v}" aria-pressed="${(B.rk.per||'hoje')===v}">${t}</button>`).join('')}</div>`;
+    const per=`<div class="bd-rko" role="group" aria-label="Período">${(ag?[['hoje','Hoje'],['amanha',(()=>{ const d=proxUtil(B.diaLive,1); return d===addD(B.diaLive,1)?'Amanhã':dsem(d)+' '+br(d).slice(0,5); })()],['prox','Próximos 5 dias'],['mes','Tendência do mês']]:[['hoje','Hoje'],['mes','Tendência do mês']]).map(([v,t])=>`<button type="button" data-act="bd-rkper" data-v="${v}" aria-pressed="${(B.rk.per||'hoje')===v}">${t}</button>`).join('')}${ag?`<label class="bd-rkdia${B.rk.per==='dia'?' on':''}" title="Escolher um dia">Dia <input type="date" id="bd-rk-dia" value="${esc(B.rk.per==='dia'&&B.rk.dia?B.rk.dia:'')}"></label>`:''}</div>`;
     if(B.rk.per==='mes'){ const ordB=`<div class="bd-rko" role="group" aria-label="Ordenar">${[['q','Quantidade'],['pal','Paletes']].map(([v,t])=>`<button type="button" data-act="bd-rkord" data-v="${v}" aria-pressed="${k===v}">${t}</button>`).join('')}</div>`;
       return `<div class="bd-rk" role="dialog" aria-modal="true" aria-label="Tendência do mês" data-act="bd-rkx"><div class="bd-rkb" data-act="bd-rkin">`+rkMesHtml(k,`<header class="bd-rkh"><div><h2>Tendência do mês</h2><p>Os dias da semana em que cada produto mais sai (dia da saída no Diário)</p></div><div class="bd-rkf">${per}${ordB}<button type="button" class="bd-rkx" data-act="bd-rkx" aria-label="Fechar">✕</button></div></header>`)+'</div></div>'; }
     return `<div class="bd-rk" role="dialog" aria-modal="true" aria-label="Ranking dos produtos" data-act="bd-rkx"><div class="bd-rkb" data-act="bd-rkin">
@@ -1877,6 +1883,7 @@
     const cs=cargaCands(k); if(cs.length===1){ poeCargaF(k,cs[0]); olhaAg(); } else if(cs.length>1){ F.carga=k; F.cgEsc={num:k,cs}; } else { F.carga=k; F.info={t:'warn',x:'Carga '+k+' não encontrada no Focco nem nos agendamentos: digite os pedidos.'}; } rr(); }
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(t&&t.id==='bd-f-cg'&&ev.key==='Enter'){ ev.preventDefault(); cargaDigitada(t.value); } });
   document.addEventListener('change',ev=>{ const t=ev.target; if(t&&t.id==='bd-f-cg') cargaDigitada(t.value); });
+  document.addEventListener('change',ev=>{ const t=ev.target; if(t&&t.id==='bd-rk-dia'&&B.rk){ if(t.value){ B.rk.per='dia'; B.rk.dia=t.value; } else { B.rk.per='hoje'; B.rk.dia=''; } B.rk.em=Date.now(); P.render(); } });
   document.addEventListener('change',ev=>{ const t=ev.target, I=B.tv&&B.tv.itens; if(!t||!I) return; if(t.id==='bd-itd-dia'){ I.dia=t.value; I.err=''; P.render(); } else if(t.id==='bd-itd-hora'){ I.hora=t.value; P.render(); } else if(t.id==='bd-itd-veic'){ I.veic=t.value; } });
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(t&&t.id&&t.id.startsWith('bd-pe-')&&ev.key==='Enter'){ ev.preventDefault(); salvaPeds(t.id.slice(6)); return; } });
   document.addEventListener('keydown',ev=>{ const t=ev.target; if(!t||!t.id) return;
@@ -1927,7 +1934,7 @@
     if(a==='bd-faltapdf'){ faltaPdf(); return; }
     if(a==='bd-tot'){ const o=v&&B.tot?B.tot:null; B.tot={dia:v||B.diaLive,em:Date.now(),src:o?o.src:(B.tv.aba==='agend'?'ag':'pat'),fE:o?o.fE:'',fP:o?o.fP:''}; B.tv.fixo=Date.now(); P.render(); return; }
     if(a==='bd-totx'){ B.tot=null; P.render(); return; }
-    if(a==='bd-rk'){ const src=B.tv.aba==='agend'?'ag':'pat', p0=(B.rk&&B.rk.per)||'hoje'; B.rk={em:Date.now(),ord:(B.rk&&B.rk.ord)||'q',per:src==='pat'&&(p0==='amanha'||p0==='prox')?'hoje':p0,src}; B.tv.fixo=Date.now(); P.render(); return; }
+    if(a==='bd-rk'){ const src=B.tv.aba==='agend'?'ag':'pat', p0=(B.rk&&B.rk.per)||'hoje'; B.rk={em:Date.now(),ord:(B.rk&&B.rk.ord)||'q',per:src==='pat'&&(p0==='amanha'||p0==='prox'||p0==='dia')?'hoje':p0,dia:(B.rk&&B.rk.dia)||'',src}; B.tv.fixo=Date.now(); P.render(); return; }
     if(a==='bd-rkin') return;
     if(a==='bd-rkx'){ B.rk=null; P.render(); return; }
     if(a==='bd-rkord'&&B.rk){ B.rk.ord=v; B.rk.em=Date.now(); P.render(); return; }
@@ -2204,6 +2211,8 @@ body.bd-esc .bd-prd{background:#3a1f1c;border-color:#6b3a33}body.bd-esc .bd-prd.
   .bd-tvitt td.bd-compc{white-space:nowrap}.bd-tvitt td.bd-compc small{display:block;font-size:.72em;opacity:.75}.bd-tvitt td.bd-compc.lv{font-weight:800}.bd-tvitt td.bd-compc.f{color:#c0392b}
   .bd-tvtab.ag2 .agpeso small{display:block;margin-left:0!important;line-height:1.1}
   .bd-tvtab .psep-cc .psep-cb{white-space:normal;line-height:1.1}.bd-tvtab .psep-cc .psep-cb b{font-size:.78em;display:block;overflow-wrap:anywhere}.bd-tvtab .psep-cc .psep-cb.so{font-size:.78em}.bd-tvtab td.dem .cl2{font-size:.85em}
+  .bd-itped{flex-basis:100%;display:flex;flex-wrap:wrap;gap:.4em 1.6em;padding-bottom:.45em;margin-bottom:.15em;border-bottom:1px dashed #b9d8c4}.bd-itped span{display:flex;flex-direction:column;line-height:1.2}.bd-itped small{font-size:.8em;color:#4d5f68;font-weight:600}.bd-itped b{font-size:1.15em;color:#163c52}.bd-itped .q b{color:#b35c00}body.bd-esc .bd-itped b{color:#e8f2f8}body.bd-esc .bd-itped .q b{color:#ffc27a}body.bd-esc .bd-itped small{color:#a9bccb}
+  .bd-rkdia{display:flex;align-items:center;gap:.35em;padding:0 .6em;font-weight:700;font-size:.9em;color:inherit;border-left:1px solid rgba(255,255,255,.18)}.bd-rkdia input{font:inherit;font-size:.95em;padding:.2em .35em;border-radius:.35em;border:1px solid #b9c7cf}.bd-rkdia.on input{outline:2px solid #fff}
   .bd-cp{font:inherit;font-size:.78em;line-height:1;border:1px solid transparent;background:transparent;color:#5d7584;cursor:pointer;padding:.1em .25em;margin-left:.2em;border-radius:.3em;vertical-align:middle}.bd-cp:hover,.bd-cp:focus-visible{border-color:#b9c7cf;background:#f2f5f7;color:#163c52}.bd-tvith .bd-cp{color:#cfe1ec;font-size:.5em}.bd-tvith .bd-cp:hover{background:rgba(255,255,255,.12);color:#fff}body.bd-esc .bd-cp{color:#8fa6b5}
   .bd-lk.ok{color:#1d7a46}.bd-rko button{white-space:nowrap}
   .bd-sqit{display:flex;flex-direction:column;gap:2px;margin:6px 0 2px;padding:5px 8px;background:#fff6d9;border:1px solid #f0d58a;border-radius:6px;font-size:12px;color:#5a4300}.bd-sqit b{color:#3d2e00}body.bd-esc .bd-sqit,body.dark .bd-sqit{background:#3a3118;border-color:#6b5a26;color:#f2dc9a}body.bd-esc .bd-sqit b,body.dark .bd-sqit b{color:#fff0c2}

@@ -21,6 +21,8 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const win=()=>p.evaluate(()=>{ const w=document.querySelector('.bd-tvit'); return w?w.innerText.replace(/\s+/g,' '):''; });
  // agendamento de amanhã
  await p.evaluate(()=>{ const c=[...document.querySelectorAll('.bd-cdag')].find(x=>/CLIENTE AMANHA/.test(x.innerText)); c.querySelector('[data-act="bd-agit"]').click(); }); await H.dorme(800);
+ await p.evaluate(()=>{ window.__dp=null; window.addEventListener('click',ev=>{ if(ev.target&&ev.target.id==='bd-itd-dia') window.__dp=ev.defaultPrevented; }); }); await p.click('#bd-itd-dia'); await H.dorme(200);
+ ok('Clicar no campo do dia não é bloqueado (o calendário abre)', (await p.evaluate(()=>window.__dp))===false, await p.evaluate(()=>window.__dp)); await p.keyboard.press('Escape'); await H.dorme(200);
  let w=await win();
  ok('Ver itens do agendamento: faixa "Dia marcado: qui … às 09:00 · mudar para" com dia e hora', /Dia marcado: .* às 09:00 · mudar para/.test(w)&&!!(await p.$('#bd-itd-dia'))&&!!(await p.$('#bd-itd-hora')), w.slice(0,300));
  ok('Colunas Já agendado e Livre: AC0005 480 (1 carga) · livre 20 · faltam 76', /Já agendado/.test(w)&&/Livre/.test(w)&&/480 1 carga 20 faltam 76/.test(w), w);

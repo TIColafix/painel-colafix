@@ -635,13 +635,13 @@
       const info=pe0||qd?`<div class="bd-itped">${pe0?`<span><small>Pedido em</small><b>${esc(dsem(diaDe(pe0))+' '+br(diaDe(pe0))+' '+hm(pe0))}</b>${ori?`<small>${esc(ori)}${sp&&sp.repNome?' · '+esc(sp.repNome):''}</small>`:''}</span>`:''}${qd?`<span class="q"><small>Querem carregar</small><b>${esc(dsem(qd.dia)+' '+br(qd.dia)+(qd.turno?' · '+qd.turno:'')+(qd.hora?' · '+qd.hora:''))}</b></span>`:''}${pz?`<span><small>Prazo para carregar</small><b>até ${esc(dsem(pz)+' '+br(pz))}</b></span>`:''}</div>`:'';
       if(!podeMarcar&&info) barra=`<div class="bd-itdia">${info}</div>`;
       if(podeMarcar) barra=`<div class="bd-itdia">${info}<b>${d0?'Dia marcado: '+esc(dsem(d0)+' '+br(d0)+(h0?' às '+h0:''))+' · mudar para':'Marcar o dia'}</b>
-        <label>Dia <input type="date" id="bd-itd-dia" value="${esc(dia)}" min="${esc(hj)}"></label><label>Hora <input type="time" id="bd-itd-hora" value="${esc(hora)}"></label>${so?`<label>Veículo <select id="bd-itd-veic"><option value="">—</option>${VEICS.map(([k,n])=>`<option value="${k}"${((I.veic!=null?I.veic:(so.lib&&so.lib.veic)||so.veic)||'')===k?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
+        <label>Dia <input type="date" id="bd-itd-dia" value="${esc(dia)}"${diaLivre()?'':` min="${esc(hj)}"`}></label><label>Hora <input type="time" id="bd-itd-hora" value="${esc(hora)}"></label>${so?`<label>Veículo <select id="bd-itd-veic"><option value="">—</option>${VEICS.map(([k,n])=>`<option value="${k}"${((I.veic!=null?I.veic:(so.lib&&so.lib.veic)||so.veic)||'')===k?' selected':''}>${esc(n)}</option>`).join('')}</select></label>`:''}
         <button type="button" class="bd-b1 sm" data-act="bd-itdok"${dia&&!(dia===d0&&hora===h0)?'':' disabled'}>${d0?'Mudar o dia':'Confirmar o dia'}</button>${I.err?`<span class="bd-err" role="alert">${esc(I.err)}</span>`:''}
         <span class="bd-itdn">${dia?'A coluna "Já agendado" conta as cargas confirmadas antes de '+esc(dsem(dia)+' '+br(dia)+(hora?' '+hora:'')):'Sem dia: "Já agendado" conta todas as cargas confirmadas'} (sem o já faturado).</span></div>`; }
     return itensCorpo(cg,sub,!!I.sol,cx,barra); }
   /* marcar o dia pela janela de itens */
   async function itdOk(){ const I=B.tv.itens; if(!I) return; const g=id=>(document.getElementById(id)||{}).value||''; const dia=g('bd-itd-dia'), hora=g('bd-itd-hora'), veic=g('bd-itd-veic');
-    if(!dia){ I.err='Escolha o dia.'; P.render(); return; } if(dia<hoje()){ I.err='O dia já passou.'; P.render(); return; } I.err='';
+    if(!dia){ I.err='Escolha o dia.'; P.render(); return; } if(dia<hoje()&&!diaLivre()){ I.err='O dia já passou.'; P.render(); return; } I.err='';
     try{ if(I.sol){ await liberar(I.id,{dia,hora,veic}); P.toast('Dia marcado: '+dsem(dia)+' '+br(dia)+(hora?' às '+hora:'')+'. A resposta ao representante está em "Copiar resposta".'); }
       else if(I.ag){ const x=agDe(I.id); if(!x) return; const agora=new Date().toISOString(), o={data:dia,status:'agendado',aberto:true}; if(hora) o.hora=hora;
         if(x.status==='agendado'&&x.data&&x.data!==dia){ const an=dia<x.data; o.reag=(x.reag||[]).concat([Object.assign({de:x.data,para:dia,motivo:'',em:agora,por:eu()},an?{ant:true}:{})]).slice(-20); if(an) o.antecip=(x.antecip||[]).concat([{de:x.data,em:agora,por:eu()}]).slice(-10); }
@@ -1543,7 +1543,7 @@
   { const t=setInterval(()=>{ try{ const f=S.extViews&&S.extViews.agendamentos; if(typeof f!=='function') return; clearInterval(t); if(f._bdfx) return;
       const w=function(){ const h=f.apply(this,arguments); try{ if(P.viewOk('agsol')){ iniciar(); const fx=faixaAval(); if(!fx) return h; const i=h.indexOf('ag-head'), j=i>=0?h.indexOf('<section',i):-1; return j>=0?h.slice(0,j)+fx+h.slice(j):fx+h; } }catch(e){} return h; }; w._bdfx=1; S.extViews.agendamentos=w; }catch(e){ clearInterval(t); } },500); }
   function formLib(s,F){ const d0=F.dia||'';
-    return `<div class="bd-lib"><label class="bd-lb">Dia<input type="date" id="bd-l-dia-${esc(s._id)}" class="bd-in" value="${esc(d0)}" min="${esc(hoje())}"></label><label class="bd-lb">Horário<input type="time" id="bd-l-hora-${esc(s._id)}" class="bd-in" value="${esc(F.hora||'')}"></label>
+    return `<div class="bd-lib"><label class="bd-lb">Dia<input type="date" id="bd-l-dia-${esc(s._id)}" class="bd-in" value="${esc(d0)}"${diaLivre()?'':` min="${esc(hoje())}"`}></label><label class="bd-lb">Horário<input type="time" id="bd-l-hora-${esc(s._id)}" class="bd-in" value="${esc(F.hora||'')}"></label>
       <label class="bd-lb">Veículo<select id="bd-l-veic-${esc(s._id)}" class="bd-in"><option value="">—</option>${VEICS.map(([k,n])=>`<option value="${k}"${(F.veic||s.veic)===k?' selected':''}>${esc(n)}</option>`).join('')}</select></label>
       ${F.err?`<p class="bd-err" role="alert">${esc(F.err)}</p>`:''}<div class="bd-libb"><button type="button" class="bd-b1 sm ok" data-act="bd-s-libok" data-v="${esc(s._id)}">Confirmar</button><button type="button" class="bd-lk" data-act="bd-s-libx" data-v="${esc(s._id)}">Cancelar</button></div></div>`; }
   function vQuadro(){ const h=hoje(), ag=Date.now(), N=B.nova||(B.nova={peds:[],cli:'',repId:'',rec:'',origem:'painel'});
@@ -1698,8 +1698,10 @@
     try{ await P.db().collection('bordosol').doc(id).set(d); B.sol=B.sol.filter(s=>s._id!==id).concat([Object.assign({_id:id},d)]); B.nova=null; B.novaAb=false; P.toast('Solicitação adicionada em Solicitações recebidas.'); }catch(e){ P.erro(e); } P.render(); }
   async function solMuda(id,o,t){ const s=solDe(id); if(!s) return; const em=new Date().toISOString(); o=Object.assign({},o,{alterado:em}); if(t) o.hist=(s.hist||[]).concat([{em,por:eu(),t}]).slice(-40);
     await P.db().collection('bordosol').doc(id).update(o); Object.assign(s,o); }
+  /* 17/12 17h51 ("libera para escolher o dia de agendamento só no meu login" · "confirmar agendamento"): o dono do painel pode confirmar com dia que já passou (os outros, só de hoje em diante) */
+  const diaLivre=()=>!!(S.acs&&S.acs.dono);
   async function liberar(id,pre){ const s=solDe(id); if(pre) B.libF[id]=Object.assign({},pre); const F=B.libF[id]; if(!s||!F) return; const v=x=>(document.getElementById('bd-l-'+x+'-'+id)||{}).value||'';
-    if(!pre){ F.dia=v('dia'); F.hora=v('hora'); F.veic=v('veic'); } if(!F.dia){ F.err='Escolha o dia.'; P.render(); return; } if(F.dia<hoje()){ F.err='O dia já passou.'; P.render(); return; }
+    if(!pre){ F.dia=v('dia'); F.hora=v('hora'); F.veic=v('veic'); } if(!F.dia){ F.err='Escolha o dia.'; P.render(); return; } if(F.dia<hoje()&&!diaLivre()){ F.err='O dia já passou.'; P.render(); return; }
     try{ const agora=new Date().toISOString(), ags=await agsDosPeds(s.peds||[]); let agId;
       if(ags.length&&F.manter){ for(const x of ags){ if(s.repNome&&x.rep!==s.repNome) await gravaAg(x,{rep:s.repNome},'Representante da solicitação: '+s.repNome); } agId=(F.cargas&&F.cargas[0]&&F.cargas[0].agId)||ags[0]._id; }
       else if(ags.length){ for(const x of ags){ const o={data:F.dia,status:'agendado',aberto:true}; if(F.hora) o.hora=F.hora; if(F.veic&&!x.veiculo) o.veiculo=F.veic; if(s.repNome) o.rep=s.repNome;

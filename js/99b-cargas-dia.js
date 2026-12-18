@@ -21,13 +21,16 @@ const cgdN=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==
 /* paletes: pp = unidades por palete; f fechados + r soltos */
 const cgdPal=(q,pp)=>{ if(!(pp>0)) return null; const f=Math.floor(q/pp+1e-9); return {f,r:Math.round((q-f*pp)*100)/100}; };
 /* tudo que falta carregar de hoje até o 3º dia útil, por item: {COD:{c,d,un,q:[por dia],pe:{emp:q por dia[]},cargas:[]}} */
-function cgdDados(){ if(S.cgd._c) return S.cgd._c; const A=window.__agend, ds=agpDias(2), fim=ds[ds.length-1], m={}; const cargas=[new Set(),new Set(),new Set()];
+function cgdDados(){ if(S.cgd._c) return S.cgd._c; const A=window.__agend, ds=agpDias(2), fim=ds[ds.length-1], m={}; const usado={}; /* 18/12: quanto de cada item da carga do Focco já foi contado (vários pedidos/agendamentos na mesma carga) */ const cargas=[new Set(),new Set(),new Set()];
   (A&&A.abertos||[]).forEach(x=>{ if(x.status!=='agendado'||x.aberto===false||!x.data||x.data>fim) return; const k=x.data<=ds[0]?0:ds.findIndex(d=>d>=x.data); if(k<0) return;
     const em=(x.empresa&&x.empresa.nome)||'Sem empresa', cg=x.carga?String(x.carga).replace(/^0+(?=\d)/,''):''; let tem=false;
     /* 15/12: com a carga lida do Focco, item zerado (ou já atendido) na carga não conta, mesmo que o pedido ainda tenha saldo pendente */
     const fr=x.carga&&window.Painel&&window.Painel.agFocResto?window.Painel.agFocResto(x.carga,x):null; const ff=x.carga&&window.Painel&&window.Painel.agFocFat?window.Painel.agFocFat(x.carga,x):null;
     /* 18/12: faturado antecipado NÃO sai da conta (o material ainda vai na carga: 192 sc = 2 paletes, não 96); só mostra "já faturado" */
-    (x.itens||[]).forEach(i=>{ const c=String(i.cod||'').toUpperCase().trim(); let q=Math.max(0,+i.pend||0); if(fr) q=Math.min(q,fr[c]||0); if(!q||!c) return; tem=true;
+    (x.itens||[]).forEach(i=>{ const c=String(i.cod||'').toUpperCase().trim(); let q=Math.max(0,+i.pend||0);
+      /* 18/12 17h24 ("é 2 paletes e está marcando 1"): com a carga lida do Focco, vale a quantidade DA CARGA (192), não o pendente do pedido —
+         faturar antes baixa o pendente do pedido (96) mas o material continua na carga. Conta uma vez por carga+item, mesmo com vários pedidos. */
+      if(fr&&c){ const uk=(cg||x._id)+'|'+c; q=Math.max(0,(fr[c]||0)-(usado[uk]||0)); usado[uk]=(usado[uk]||0)+q; } if(!q||!c) return; tem=true;
       const o=m[c]||(m[c]={c,d:i.desc||'',un:i.un||'',q:[0,0,0],pe:{},cargas:[]}); o.q[k]+=q; (o.pe[em]||(o.pe[em]=[0,0,0]))[k]+=q; if(!o.d&&i.desc) o.d=i.desc;
       const ja=o.cargas.find(z=>z.k===k&&z.carga===cg&&z.id===x._id); const fa=ff&&ff[c]?Math.min(q,ff[c]):0; if(ja){ ja.q+=q; } else o.cargas.push({k,carga:cg,cli:x.cliente||'',emp:em,q,fat:fa,atr:x.data<ds[0]?x.data:'',id:x._id}); });
     if(tem) cargas[k].add(cg?'c'+cg:'a'+x._id); });

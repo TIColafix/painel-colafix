@@ -1438,6 +1438,11 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v505 — Cargas do dia: com a carga lida do Focco, vale a quantidade da carga
+- v504 não bastou: o PENDENTE do pedido no agendamento também cai quando se fatura antes (AC0019: pedido pendente 96, carga 192) e cgdDados fazia min(pendente, carga).
+- js/99b-cargas-dia.js cgdDados: carga lida → q = quantidade do item na carga (q − ca), contada uma vez por carga+item (mapa `usado`; vários pedidos/agendamentos na mesma carga não duplicam). Sem carga lida → pendente do pedido, como antes. Vale também para o Controle PCP (99d usa cgdDados).
+- teste-cgdfat agora com pendente 204 e carga 300 → 300. teste-tvpcp: 1 falha já existente (data, sexta → 21/12).
+
 ## v504 — Cargas do dia: faturado antecipado não tira material da carga
 - Caso: carga 18122610, AC0019 192 sc (2 paletes) com 96 já faturados → a janela do item mostrava 96 sc / 1 palete.
 - modulos/agendamentos.js P.agFocResto = q − ca (antes q − ca − at: a coluna Atendida do Focco é o FATURADO, não o carregado). Novo P.agFocFat → {COD: at}.

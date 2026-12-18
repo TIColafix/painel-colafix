@@ -1,4 +1,4 @@
-/* 18/12/2026 · Faturado antecipado (Atendida do Focco) não tira o material da carga: AC0005 300 na carga com 96 já faturado continua 300 ("a carga é 2 paletes e está marcando 1"). Baseado no teste-cgdzerado (15/12) · Cargas do dia / Controle PCP: item zerado na carga do Focco não conta ("está aparecendo 1 carga só que a carga está com o item zerado"). Base: teste-tvpcp. "Controle PCP" (só a administradora) — por linha: agora/ordens de hoje, cargas hoje e amanhã, falta produzir com a ordem. Dados inventados. */
+/* 18/12/2026 · (17h24) o pendente do pedido já caiu para 204 (faturado antes) mas a carga tem 300: vale a carga. · Faturado antecipado (Atendida do Focco) não tira o material da carga: AC0005 300 na carga com 96 já faturado continua 300 ("a carga é 2 paletes e está marcando 1"). Baseado no teste-cgdzerado (15/12) · Cargas do dia / Controle PCP: item zerado na carga do Focco não conta ("está aparecendo 1 carga só que a carga está com o item zerado"). Base: teste-tvpcp. "Controle PCP" (só a administradora) — por linha: agora/ordens de hoje, cargas hoje e amanhã, falta produzir com a ordem. Dados inventados. */
 const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,400):'')); };
 const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 (async()=>{ const {d}=H.seed(); const D=d.docs, now=new Date(), t=now.toISOString(), HJ=ymd(now);
@@ -8,8 +8,8 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const l={}; for(const c in IT){ l[c]={sal:1,a30:0,d:IT[c].d,a3:IT[c].a3,seg:0}; D['itens/'+c]={codigo:c,descricao:IT[c].d,linhas:IT[c].ln,ativo:true}; }
  D['pcpbase/itens']={l,atual:{SALDO:t},em:t}; D['pcpbase/meta']={em:t,hist:[]}; D['pcpbase/vendas']={mensal:{}};
  D['config/agendamentos']={transps:[],pp:{AC0005:96,AC0003:96,AC0009:96}};
- const it=(c,q)=>({cod:c,desc:IT[c].d,un:'SC',qtd:q,pend:q});
- D['agendamentos/a1']={pedido:'1',carga:'0712202601',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI A',status:'agendado',aberto:true,data:HJ,itens:[it('AC0005',300),it('AC0003',192)],hist:[]};
+ const it=(c,q,pd)=>({cod:c,desc:IT[c].d,un:'SC',qtd:q,pend:pd==null?q:pd});
+ D['agendamentos/a1']={pedido:'1',carga:'0712202601',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI A',status:'agendado',aberto:true,data:HJ,itens:[it('AC0005',300,204),it('AC0003',192)],hist:[]};
  D['agendamentos/a2']={pedido:'2',carga:'0712202602',empresa:{cod:'1',nome:'COLAFIX'},cliente:'CLI B',status:'agendado',aberto:true,data:ut[1],itens:[it('AC0005',200),it('AC0009',96)],hist:[]};
  D['ordens/6001']={num:'6001',produto:'AC0003 - '+IT.AC0003.d,linha:'Linha 1',data:HJ,turno:'Dia todo',total:1000,status:'aberta',criadaEm:t};
  D['ordens/6002']={num:'6002',produto:'AC0005 - '+IT.AC0005.d,linha:'Linha 2',data:ut[1],turno:'Dia todo',total:300,status:'aberta',criadaEm:t};

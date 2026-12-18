@@ -1438,6 +1438,8 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v501 (18/12/2026) — "lá em cima se repete as informações": o cabeçalho de Hoje na TV Agendados não repete mais Faltam chegar / No pátio (ficam só no topo); mantém "Finalizados N (escondidos)" e "N ficou de antes", que explicam a lista.
+
 ## v500 (18/12/2026) — "está muito espalhafatoso": cabeçalhos de dia da TV Agendados mais discretos — Hoje azul-escuro do tamanho normal, sem borda laranja, "Faltam chegar N" na mesma linha com só o número em laranja-claro; próximo dia cinza-azulado (#c9d9e3); outros dias claros.
 
 ## v499 (18/12/2026) — TV Agendados ("o hoje, amanhã e outros dias ficam parecendo o mesmo; falta a informação de quantos faltam chegar"): cabeçalho de dia em 3 estilos — d0 Hoje (azul-escuro, borda laranja, maior, com "⏳ Faltam chegar N" em laranja / "✓ Todas chegaram", "No pátio N", "Finalizados N (escondidos)", "N ficou de antes"), d1 próximo dia útil ("Amanhã ·" ou "Próximo dia ·", azul médio, espaço em cima), dn outros (claro, menor). Topo: Faltam chegar logo depois de Agendados hoje (o topo corta o fim quando não cabe). Testes da TV usam o próximo dia útil (falhavam na sexta). teste-tvagdias (5).

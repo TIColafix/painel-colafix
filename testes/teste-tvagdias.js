@@ -18,7 +18,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  const rows=()=>p.evaluate(()=>[...document.querySelectorAll('.bd-tvtab tbody tr')].map(t=>t.innerText.replace(/\s+/g,' ')));
  const dias=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvtab tr.dia')].map(r=>({c:r.className,t:r.innerText.replace(/\s+/g,' '),bg:getComputedStyle(r.querySelector('td')).backgroundColor})));
  ok('Três estilos de dia: hoje (azul escuro), amanhã (azul) e outros (claro)', dias.length>=3&&dias[0].c.includes('d0')&&dias.some(d=>d.c.includes('d1'))&&dias.some(d=>d.c.includes('dn'))&&new Set(dias.map(d=>d.bg)).size>=3, JSON.stringify(dias));
- ok('Hoje mostra "Faltam chegar" no cabeçalho do dia', /HOJE · .*Faltam chegar \d+/i.test(dias[0].t), dias[0].t);
+ ok('Cabeçalho de Hoje não repete o "Faltam chegar" do topo', !/Faltam chegar/i.test(dias[0].t), dias[0].t);
  ok('Próximo dia útil escrito como "Amanhã" ou "Próximo dia"', /^(AMANHÃ|PRÓXIMO DIA) ·/i.test(dias[1].t), dias.map(d=>d.t).join(' | '));
  const kp=await p.evaluate(()=>[...document.querySelectorAll('.bd-tvk span')].map(s=>s.innerText.replace(/\s+/g,' ')));
  ok('Topo: "Faltam chegar" logo depois de "Agendados hoje"', /Agendados hoje/.test(kp[0])&&/Faltam chegar/.test(kp[1]), kp.join(' | '));

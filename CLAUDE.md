@@ -1438,6 +1438,8 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v502 (18/12/2026) — "por que apareceu esse VER?" (TV do diário, LUCIANO/MADELARSELAU antecipado): a carga do caminhão vinha do agendamento sem número (cargaDaEnt k:"ag", num vazio) e o botão mostrava "ver". cgNumEnt(e,cg): número da carga do agendamento, senão a do Focco achada pelos pedidos (cargaDoAg, como a TV Agendados), senão e.carga; sem nenhum, "itens". teste-tvcgver.
+
 ## v501 (18/12/2026) — "lá em cima se repete as informações": o cabeçalho de Hoje na TV Agendados não repete mais Faltam chegar / No pátio (ficam só no topo); mantém "Finalizados N (escondidos)" e "N ficou de antes", que explicam a lista.
 
 ## v500 (18/12/2026) — "está muito espalhafatoso": cabeçalhos de dia da TV Agendados mais discretos — Hoje azul-escuro do tamanho normal, sem borda laranja, "Faltam chegar N" na mesma linha com só o número em laranja-claro; próximo dia cinza-azulado (#c9d9e3); outros dias claros.

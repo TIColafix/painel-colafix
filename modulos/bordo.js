@@ -462,6 +462,14 @@
   function kgItem(i){ const m=String(i.desc||'').match(/(\d+(?:[.,]\d+)?)\s*(?:X\s*(\d+(?:[.,]\d+)?)\s*)?KG/i); if(!m) return 0; return (+m[1].replace(',','.'))*(m[2]?+m[2].replace(',','.'):1); }
   const qtdIt=i=>i.pend!=null?Math.max(0,+i.pend||0):Math.max(0,+i.qtd||0);
   const pesoAg=xs=>(Array.isArray(xs)?xs:[xs]).reduce((t,x)=>t+(x.itens||[]).reduce((s,i)=>s+qtdIt(i)*kgItem(i),0),0);
+  /* 18/12 17h48 ("tem cargas que não estão puxando o peso"): o peso vinha só do PENDENTE dos itens do agendamento — agendamento sem itens
+     (só a carga) ou com pendente zerado por faturar antes ficava "—". Com a carga lida do Focco, o peso e os paletes saem dos itens da carga
+     (quantidade − cancelada); sem leitura, do agendamento como antes. k = chave para somar cada carga uma vez nos totais. */
+  function pesoTvDe(x){ try{ const cg=x&&x.carga?cargaDoAg(x):null; if(cg&&cg.k!=='ag'){ const its=(cg.it()||[]).filter(i=>(+i.q||0)>0); if(its.length){
+        const kg=its.reduce((t,i)=>t+(+i.q||0)*kgItem({desc:i.d||''}),0); let pal=0; try{ const r=P.agSomaItens?P.agSomaItens(its.map(i=>({c:i.c,d:i.d||'',un:i.un||'',q:+i.q||0}))):null; pal=r&&r.pal>0?r.pal:0; }catch(e){}
+        if(kg>0||pal>0) return {kg,pal,k:'c'+String(x.carga).replace(/^0+(?=\d)/,'')}; } } }catch(e){}
+    return {kg:pesoAg(x),pal:null,k:'a'+(x&&x._id)}; }
+  const kgTvSoma=xs=>{ const vz=new Set(); return xs.reduce((t,x)=>{ const p=pesoTvDe(x); if(vz.has(p.k)) return t; vz.add(p.k); return t+p.kg; },0); };
   const fT=kg=>kg>=1000?(kg/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' t':Math.round(kg).toLocaleString('pt-BR')+' kg';
   function faltaAg(x){ try{ if(!P.agendResumo||!P.agendResumo.lido||!P.agendResumo.lido()) return null; const r=P.agendResumo.pedido(pedsDe(x)[0])||[]; const y=r.find(o=>o.id===x._id)||r[0]; return y?(y.falta||[]):null; }catch(e){ return null; } }
 
@@ -1209,9 +1217,9 @@
     const fic=B.ag.filter(ficouAg).sort((a,b)=>String(a.data).localeCompare(String(b.data))), nFic=fic.length;
     dias.forEach((d,i)=>{ let xs=B.ag.filter(x=>x.status==='agendado'&&x.data===d).sort((a,b)=>(agPrio(b)-agPrio(a))||String(a.hora||'99').localeCompare(String(b.hora||'99'))||(+a.ordemDia||0)-(+b.ordemDia||0));
       if(i===0) xs=fic.concat(xs);
-      if(i===0){ hoje_=xs.length-nFic; xs.slice(nFic).forEach(x=>{ kg+=pesoAg(x); if(entDoAg(x)||x.chegou) cheg++; }); const fins=vs.filter(e=>(e.et||{}).fim&&((e.agIds||[]).length||[...vivoIdx.values()].includes(e))), fimHj=fins.length; esc_=fimHj; hoje_+=fimHj; cheg+=fimHj;
+      if(i===0){ hoje_=xs.length-nFic; kg+=kgTvSoma(xs.slice(nFic)); xs.slice(nFic).forEach(x=>{ if(entDoAg(x)||x.chegou) cheg++; }); const fins=vs.filter(e=>(e.et||{}).fim&&((e.agIds||[]).length||[...vivoIdx.values()].includes(e))), fimHj=fins.length; esc_=fimHj; hoje_+=fimHj; cheg+=fimHj;
         /* 07/12 ("Peso do dia" não somava as cargas que já saíram): soma o peso dos agendamentos dos caminhões finalizados hoje */
-        { const vz=new Set(); fins.forEach(e=>agsVivosEnt(e).forEach(a=>{ if(!vz.has(a._id)){ vz.add(a._id); kg+=pesoAg(a); } })); } }
+        { const vz=new Set(), as=[]; fins.forEach(e=>agsVivosEnt(e).forEach(a=>{ if(!vz.has(a._id)){ vz.add(a._id); as.push(a); } })); kg+=kgTvSoma(as); } }
       else prox+=xs.length;
       blocos.push({d,i,xs}); n+=xs.length; });
     const nAnt=new Set(agPool().filter(x=>(x.status==='agendado'||x.status==='carregado')&&x.data===h0&&antDe(x)).map(x=>x.carga?'c'+String(x.carga).replace(/\D/g,'').replace(/^0+/,''):'a'+x._id)).size;
@@ -1225,7 +1233,7 @@
        e a faixa do dia com o total de cargas e de peso */
     const palDe=x=>{ try{ const r=P.agSomaItens&&(x.itens||[]).length?P.agSomaItens((x.itens||[]).map(i=>({c:i.cod||i.c||'',d:i.desc||i.d||'',un:i.un||i.um||'',q:+(i.qtd!=null?i.qtd:i.q)||0}))):null; return r&&r.pal>0?r.pal:0; }catch(e){ return 0; } };
     const fN1=v=>Number(v||0).toLocaleString('pt-BR',{maximumFractionDigits:1});
-    const linha=(x,d)=>{ const s=sit(x,d), peso=pesoAg(x), pal=palDe(x), cg=cargaDoAg(x), emp=cg&&cg.emp||'';
+    const linha=(x,d)=>{ const s=sit(x,d), pT=pesoTvDe(x), peso=pT.kg, pal=pT.pal!=null?pT.pal:palDe(x), cg=cargaDoAg(x), emp=cg&&cg.emp||'';
       const clis=String(x.cliente||'').split(/\s+\/\s+/).filter(Boolean), ps=pedsDe(x), vc=veicN(x.veiculo)||'';
       const cli=clis.length?`<span class="agc1">${esc(clis[0])}</span>${clis.length>1?`<span class="agmais">+${clis.length-1} cliente${clis.length>2?'s':''}</span>`:''}`:'<span class="mut">—</span>';
       const ped=ps.slice(0,3).map(esc).join(' · ')+(ps.length>3?` <span class="agmais">+${ps.length-3}</span>`:'');
@@ -1236,7 +1244,7 @@
       const eQ=entDoAg(x), dn=eQ&&eQ.ord?String(eQ.ord):(x.diario?String(x.diario):''), q=norm([dn?'nº'+dn:'',x.carga,x.cliente,repDoAg(x),ps.join(' '),x.placa,x.transp].filter(Boolean).join(' '));
       return `<tr class="${s[2]}${pr?' prio':''}" data-q="${esc(q)}" data-emp="${esc(empCurta(emp))}"><td class="cg">${cgB}</td><td class="l b agcli" title="${esc(x.cliente||'')}">${cli.includes('class="agc1"')?cli.replace('<span class="agc1">','<span class="agc1">'+prB):prB+cli}</td><td class="l" title="${esc(repDoAg(x))}">${esc(abrev(repDoAg(x)))}</td><td class="l agped" title="${esc(ps.join(' · '))}">${ped}</td><td class="agpeso"><b>${peso?esc(fT(peso)):'—'}</b>${pal?`<small>${fN1(pal)} pal.</small>`:''}</td>${B._tvHr?`<td class="aghr">${x.hora?`<b>${esc(x.hora)}</b>`:'<span class="mut">—</span>'}${vc?`<small>${esc(vc)}</small>`:''}</td>`:''}<td class="st"><span class="agst ${s[1]}">${esc(s[0])}</span></td></tr>`; };
     const amanha=addD(h0,1), nomeDia=(d,i)=>(i===0?'Hoje · ':d===amanha?'Amanhã · ':i===1?'Próximo dia · ':'')+DSL[new Date(d+'T12:00:00').getDay()]+', '+br(d);
-    const resDia=(xs,i)=>{ if(!xs.length) return ''; const kgD=xs.reduce((t,x)=>t+pesoAg(x),0);
+    const resDia=(xs,i)=>{ if(!xs.length) return ''; const kgD=kgTvSoma(xs);
       if(i===0){         return `<span class="agdr">${xs.length} carga${xs.length>1?'s':''}${kgD?' · '+esc(fT(kgD)):''}</span><span class="agdk">${/* 18/12 14h19 ("lá em cima se repete as informações"): Faltam chegar / Já chegaram ficam só no topo; aqui só o que explica a lista */''}${esc_?`<span>Finalizados <b>${esc_}</b> (escondidos)</span>`:''}${nFic?`<span class="fic">${nFic} ficou de antes (reagendar)</span>`.replace('ficou',nFic>1?'ficaram':'ficou'):''}</span>`; }
       return `<span class="agdr">${xs.length} carga${xs.length>1?'s':''}${kgD?' · '+esc(fT(kgD)):''}</span>`; };
     /* 07/12/2026 ("por enquanto não estamos marcando horário"): a coluna Horário só aparece se alguma carga da lista tiver hora ou veículo; sem ela, o espaço vai para Cliente */

@@ -1438,6 +1438,11 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v506 — TV Agendados: peso e paletes pela carga do Focco
+- Caso (18/12 17h48): cargas com "—" no peso (18122606, 18122608, 21122603…). O peso vinha só do PENDENTE dos itens do agendamento: agendamento sem itens (só a carga) ou com pendente zerado por faturar antes = 0.
+- modulos/bordo.js pesoTvDe(x): carga lida do Focco (cargaDoAg ≠ 'ag') → kg e paletes dos itens da carga (q − ca, kgItem pela descrição, P.agSomaItens); senão pesoAg como antes. kgTvSoma soma cada carga uma vez (vários agendamentos na mesma carga) — usado no Peso do dia (topo), na faixa de cada dia e nos finalizados.
+- testes/teste-tvagpeso.js (4; o código anterior falha 3).
+
 ## v505 — Cargas do dia: com a carga lida do Focco, vale a quantidade da carga
 - v504 não bastou: o PENDENTE do pedido no agendamento também cai quando se fatura antes (AC0019: pedido pendente 96, carga 192) e cgdDados fazia min(pendente, carga).
 - js/99b-cargas-dia.js cgdDados: carga lida → q = quantidade do item na carga (q − ca), contada uma vez por carga+item (mapa `usado`; vários pedidos/agendamentos na mesma carga não duplicam). Sem carga lida → pendente do pedido, como antes. Vale também para o Controle PCP (99d usa cgdDados).

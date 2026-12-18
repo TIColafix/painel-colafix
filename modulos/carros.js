@@ -135,12 +135,13 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
   async function saida(){ const c=carDe(C.sel); if(!c||C.salv) return; if(abertaDe(c.id)){ msg('warn','Este carro já está fora. Registre a volta.'); return; }
     const m=motDe(C.f.mot), km=kmNum(C.f.km), esp=ultKm(c);
     if(!m){ campoErro('cv-mot','Escolha o motorista.'); return; } if(m.ok===false){ campoErro('cv-mot','Este motorista está bloqueado.'); return; }
-    if(motTemApp(m)&&!C.testeAntigo){ campoErro('cv-mot',m.nome+' usa o painel no celular: ele faz o checklist e pede a saída por lá. O pedido aparece aqui em "Para a portaria" e você libera quando o checklist estiver completo.'); return; }
+    /* 18/12 13h53 ("não está sendo possível selecionar o Luciano"; os QR ainda não foram impressos): a portaria pode registrar mesmo assim, sem o checklist do celular (C.f.semApp) */
+    if(motTemApp(m)&&!C.testeAntigo&&!C.f.semApp){ C.f.appMot=m.id; campoErro('cv-mot',m.nome+' usa o painel no celular: ele faz o checklist e pede a saída por lá. O pedido aparece aqui em "Para a portaria" e você libera quando o checklist estiver completo.'); return; }
     if(!Number.isFinite(km)||km<=0){ campoErro('cv-km','Digite o km do painel do carro.'); return; }
     if(km<esp){ campoErro('cv-km','O km não pode ser menor que o último registrado ('+fK(esp)+' km).'); return; }
     if(km!==esp&&!C.f.conf){ C.f.conf=true; P.render(); return; }
     const outro=C.fora.find(v=>v.mot===m.id&&v.aberta); const id=novoId('v'), agora=new Date().toISOString();
-    const doc={carro:c.id,placa:c.placa,modelo:c.modelo||'',frota:c.frota||'',mot:m.id,motNome:m.nome,motUid:m.uid||null,precisaAceite:!!m.uid,aceite:null,kmS:km,emS:agora,diaS:hoje(),porS:S.uid||null,porSN:eu(),obsS:String(C.f.obs||'').trim().slice(0,300),kmEsp:esp,kmDif:km!==esp,aberta:true};
+    const semCel=!!(C.f.semApp&&motTemApp(m)), doc={carro:c.id,placa:c.placa,modelo:c.modelo||'',frota:c.frota||'',mot:m.id,motNome:m.nome,motUid:m.uid||null,precisaAceite:!!m.uid&&!semCel,aceite:null,kmS:km,emS:agora,diaS:hoje(),porS:S.uid||null,porSN:eu(),obsS:[semCel?'Registrada pela portaria sem o celular (sem checklist)':'',String(C.f.obs||'').trim()].filter(Boolean).join(' · ').slice(0,300),kmEsp:esp,kmDif:km!==esp,aberta:true}; if(semCel) doc.semCel=true;
     C.salv=true; P.render();
     try{ await P.db().doc('carrosv/'+id).set(doc); await P.db().doc('carrosk/'+c.id).set({km,em:agora,viagem:id,placa:c.placa,fora:true,mot:m.nome});
       if(m.uid) avisaMot(m,'Confirme a saída com o '+plT(c.placa)+(c.frota?' (Frota '+c.frota+')':''),'A portaria registrou a sua saída com '+fK(km)+' km às '+hm(agora)+'. Abra o painel e confirme.');
@@ -199,8 +200,9 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
         ${aceitePend(a)?'<span class="cv-acp">Aguardando aceite do motorista</span>':a.aceite?`<span class="cv-acok">${SVG.ok}Aceite às ${esc(hm(a.aceite.em))}${a.aceite.avaria?' · avaria anotada':''}</span>`:''}
         <span class="cv-go vol">${SVG.vol}Registrar volta</span></button>`; };
     const tDentro=c=>`<button type="button" class="cv-tile" data-act="cv-abre" data-v="${esc(c.id)}"><span class="cv-tt">${placa(c)}</span><span class="cv-mod">${c.frota?`<span class="cv-fro">Frota ${esc(c.frota)}</span>`:''}<b>${esc(c.modelo||'Carro')}</b><small>${fK(ultKm(c))} km</small></span><span class="cv-go sai">${SVG.sai}Saída</span></button>`;
-    const linha=e=>{ const v=e.v; return `<li class="${e.k}"><span class="cv-tlh">${esc(hm(e.t))}</span><span class="cv-tli" aria-hidden="true">${e.k==='sai'?SVG.sai:SVG.vol}</span><span class="cv-tlt"><b>${e.k==='sai'?'Saída':'Volta'} · ${esc(plT(v.placa))}</b><small>${esc(v.motNome)} · ${e.k==='sai'?fK(v.kmS)+' km':fK(v.kmV)+' km · rodou '+fK(v.rodou)+' km'}</small></span></li>`; };
-    return `<div class="cv-ptl">`+hero+aviso+vPend()+`<div class="cv-sec"><h2>Fora agora <span>${fora.length}</span></h2>${fora.length?`<div class="cv-grid">${fora.map(tFora).join('')}</div>`:'<p class="cv-nada cv-nadab">Todos os carros estão na empresa.</p>'}</div>
+    const linha=e=>{ const v=e.v; return `<li class="${e.k}"><span class="cv-tlh">${esc(hm(e.t))}</span><span class="cv-tli" aria-hidden="true">${e.k==='sai'?SVG.sai:SVG.vol}</span><span class="cv-tlt"><b>${e.k==='sai'?'Saída':'Volta'} · ${esc(plT(v.placa))}</b><small>${esc(v.motNome)} · ${e.k==='sai'?fK(v.kmS)+' km':fK(v.kmV)+' km · rodou '+fK(v.rodou)+' km'}${v.corrigido?' · corrigido':''}</small></span>${(adm()||pode())?`<button type="button" class="lnk cv-tlc" data-act="cv-ved" data-v="${esc(v._id)}" title="Corrigir km ou motorista desta viagem">Corrigir km</button>`:''}</li>`; };
+    /* 18/12 13h51 ("colocaram os km errados no carro do Alexandre, como podemos resolver?"): o adm corrige ali mesmo na portaria (mesma correção da tela Viagens) */
+    return `<div class="cv-ptl">`+hero+(C.edV&&(adm()||pode())?vEdV():'')+aviso+vPend()+`<div class="cv-sec"><h2>Fora agora <span>${fora.length}</span></h2>${fora.length?`<div class="cv-grid">${fora.map(tFora).join('')}</div>`:'<p class="cv-nada cv-nadab">Todos os carros estão na empresa.</p>'}</div>
       <div class="cv-sec"><h2>Na empresa <span>${dentro.length}</span></h2>${dentro.length?`<div class="cv-grid cv-gridp">${dentro.map(tDentro).join('')}</div>`:'<p class="cv-nada cv-nadab">Todos os carros estão fora.</p>'}</div>
       ${ev.length?`<section class="card cv-tl"><div class="cv-h2b"><h2>Movimentos de hoje</h2>${kmHoje?`<span class="cv-sub">${fK(kmHoje)} km rodados nas voltas de hoje</span>`:''}</div><ol>${ev.slice(0,12).map(linha).join('')}</ol></section>`:''}</div>`; }
   function vFeito(M){ const d=M.d, sai=d.tipo==='saida';
@@ -208,7 +210,7 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
       <dl class="cv-fdl"><div><dt>Motorista</dt><dd>${esc(d.mot)}</dd></div><div><dt>${sai?'Km na saída':'Km na volta'}</dt><dd>${fK(d.km)}</dd></div>${sai?`<div><dt>Hora</dt><dd>${esc(d.hora)}</dd></div>`:`<div><dt>Rodou</dt><dd>${fK(d.rodou)} km</dd></div><div><dt>Ficou fora</dt><dd>${esc(d.fora)}</dd></div>`}</dl>
       ${d.alerta?`<p class="cv-falt">${esc(d.alerta)}</p>`:''}${sai&&d.aceite?`<p class="cv-fac">${SVG.rel}Peça para o ${esc(d.aceite)} abrir o painel no celular e confirmar a saída. Até lá, o carro fica "aguardando aceite".</p>`:''}${!sai&&d.devol?`<p class="cv-fac">${SVG.rel}Peça para o ${esc(d.devol)} abrir o painel e confirmar a devolução (km, abastecimento, avaria e limpeza).</p>`:''}<button type="button" class="cv-bt1" data-act="cv-feito">Voltar para a portaria</button><p class="cv-fauto">Volta sozinho em alguns segundos</p></section>`; }
   function vFluxo(){ const c=carDe(C.sel), a=abertaDe(c.id), uk=ultKm(c), F=C.f, er=F.err||{}, kmv=kmNum(F.km);
-    const errDe=id=>er.id===id?`<p class="cv-err" id="${id}-e">${esc(er.t)}</p>`:'';
+    const errDe=id=>er.id===id?`<p class="cv-err" id="${id}-e">${esc(er.t)}</p>${id==='cv-mot'&&C.f.appMot&&C.f.appMot===F.mot?`<button type="button" class="cv-bt2 cv-semapp" data-act="cv-semapp">Registrar a saída pela portaria mesmo assim (sem o celular)</button>`:''}`:id==='cv-mot'&&C.f.semApp?`<p class="cv-semok">✓ A saída vai ser registrada pela portaria, sem o checklist do celular. Confira o km e toque em <b>Registrar saída</b>.</p>`:'';
     const topo=`<div class="cv-flh ${a?'vol':'sai'}"><button type="button" class="cv-x" data-act="cv-volta-x" aria-label="Cancelar e voltar">‹ Portaria</button><p class="cv-eb">${a?'Registrar volta':'Registrar saída'}</p>${placa(c,'g')}${c.frota?`<p class="cv-frog">Frota ${esc(c.frota)}</p>`:''}<p class="cv-fmod">${esc(c.modelo||'Carro')}</p></div>`;
     const kmBox=(lab,ph,hint)=>`<label class="cv-lb" for="cv-km">${lab}</label><div class="cv-kmw${er.id==='cv-km'?' bad':''}"><input id="cv-km" class="cv-kmi" inputmode="numeric" autocomplete="off" placeholder="${esc(ph)}" value="${esc(F.km)}" data-cvf="km"${er.id==='cv-km'?' aria-invalid="true" aria-describedby="cv-km-e"':''}><span>km</span></div>${hint?`<p class="cv-hint">${hint}</p>`:''}${errDe('cv-km')}`;
     const obs=ph=>`<label class="cv-lb" for="cv-obs">Observação <small>opcional</small></label><input id="cv-obs" class="cv-in" autocomplete="off" placeholder="${esc(ph)}" value="${esc(F.obs)}" data-cvf="obs" maxlength="300">`;
@@ -302,7 +304,7 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
       <label>Km na saída<input id="cv-e-kms" class="cv-in" inputmode="numeric" value="${esc(E.kmS!=null?E.kmS:v.kmS)}"></label>
       <label>Km na volta<input id="cv-e-kmv" class="cv-in" inputmode="numeric" value="${esc(E.kmV!=null?E.kmV:(v.kmV!=null?v.kmV:''))}" placeholder="${v.aberta?'ainda fora':''}"></label></div>
       ${E.err?`<p class="cv-err">${esc(E.err)}</p>`:''}
-      <div class="cv-bts"><button type="button" class="lnk cv-del" data-act="cv-vdel">${E.del?'Toque de novo para apagar a viagem':'Apagar viagem'}</button><span style="flex:1"></span><button type="button" class="btn sec" data-act="cv-vedx">Cancelar</button><button type="button" class="btn" data-act="cv-vsalva">${v.aberta?'Salvar (e encerrar se tiver km da volta)':'Salvar correção'}</button></div></section>`; }
+      <div class="cv-bts">${adm()?`<button type="button" class="lnk cv-del" data-act="cv-vdel">${E.del?'Toque de novo para apagar a viagem':'Apagar viagem'}</button>`:''}<span style="flex:1"></span><button type="button" class="btn sec" data-act="cv-vedx">Cancelar</button><button type="button" class="btn" data-act="cv-vsalva">${v.aberta?'Salvar (e encerrar se tiver km da volta)':'Salvar correção'}</button></div></section>`; }
   async function salvaEdV(){ const v=C.viag.find(x=>x._id===C.edV)||C.fora.find(x=>x._id===C.edV); if(!v) return;
     const mot=(document.getElementById('cv-e-mot')||{}).value||v.mot, kmS=kmNum((document.getElementById('cv-e-kms')||{}).value), kvT=String((document.getElementById('cv-e-kmv')||{}).value||'').trim(), kmV=kvT?kmNum(kvT):null;
     const err=t=>{ C.f.ed={mot,kmS:(document.getElementById('cv-e-kms')||{}).value,kmV:kvT,err:t}; P.render(); };
@@ -625,7 +627,8 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
     const m={'cv-q-per':'per','cv-q-de':'de','cv-q-ate':'ate','cv-q-car':'car','cv-q-mot':'mot','cv-q-st':'st'}[t.id]; if(m){ C.q[m]=t.value; P.render(); } });
   document.addEventListener('keydown',ev=>{ if(ev.key!=='Enter') return; const t=ev.target; if(!t||!t.dataset||!t.dataset.cvf||t.tagName==='SELECT') return; ev.preventDefault(); const a=C.sel&&abertaDe(C.sel); if(a) volta(); else saida(); });
   document.addEventListener('click',async ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="cv-"]'); if(!b) return; const a=b.dataset.act, v=b.dataset.v; if(a==='cv-mt-c'){ C.mt.ok=!!b.checked; C.mt.err=''; const e=b.closest('.cv-ace')&&b.closest('.cv-ace').querySelector('.cv-err[role="alert"]'); if(e) e.remove(); return; } if(a==='cv-mr-t'){ C.mr.termo=!!b.checked; C.mr.err=''; const e=b.closest('.cv-ace')&&b.closest('.cv-ace').querySelector('.cv-err[role="alert"]'); if(e) e.remove(); return; } if(a==='cv-ma-t'){ const M=C.ma[v]||(C.ma[v]={}); M.termo=!!b.checked; M.err=''; const e=b.closest('.cv-ace')&&b.closest('.cv-ace').querySelector('.cv-err[role="alert"]'); if(e) e.remove(); return; } ev.preventDefault();
-    if(a==='cv-mot'){ C.f.mot=v; if(C.f.err&&C.f.err.id==='cv-mot') C.f.err=null; P.render(); return; }
+    if(a==='cv-semapp'){ C.f.semApp=true; C.f.err=null; P.render(); return; }
+    if(a==='cv-mot'){ C.f.mot=v; C.f.semApp=false; if(C.f.err&&C.f.err.id==='cv-mot') C.f.err=null; P.render(); return; }
     if(a==='cv-feito'){ C.msg=null; _autoCam=true; P.render(); return; }
     if(a==='cv-sn'){ const sec=b.closest('.cv-ace'); if(!sec) return; const [g,val]=String(v).split('|'); let st;
       if(sec.id==='cv-mr') st=C.mr; else if(sec.id.startsWith('cv-dv-')){ const id=sec.id.slice(6); st=C.dv[id]||(C.dv[id]={}); } else { const dev=sec.id.startsWith('cv-dev-'), id=sec.id.replace(/^cv-(ace|dev)-/,''); st=dev?(C.md[id]||(C.md[id]={})):(C.ma[id]||(C.ma[id]={})); }
@@ -648,9 +651,11 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
     if(a==='cv-q-limpa'){ C.q={per:'7',de:'',ate:'',car:'',mot:'',st:''}; P.render(); return; }
     if(a==='cv-csv') return csv();
     if(a==='cv-aba'){ C.abaCad=v; P.render(); return; }
-    if(!adm()&&/^cv-(c-|m-|t-|qr|ved|vsalva|vdel)/.test(a)){ P.toast('Só o administrador muda o cadastro.'); return; }
+    if(!adm()&&pode()&&/^cv-(ved|vedx|vsalva)$/.test(a)&&P.S.view==='portaria'){ /* 18/12: a portaria corrige o km pela tela da portaria */ }
+    else if(!adm()&&/^cv-(c-|m-|t-|qr|ved|vsalva|vdel)/.test(a)){ P.toast('Só o administrador muda o cadastro.'); return; }
     if(a==='cv-ved'){ C.edV=v; C.f.ed=null; P.render(); window.scrollTo({top:0,behavior:'smooth'}); return; } if(a==='cv-vedx'){ C.edV=null; C.f.ed=null; P.render(); return; }
     if(a==='cv-vsalva') return salvaEdV();
+    if(a==='cv-vdel'&&!adm()) return; /* 18/12 14h01 ("deixe a portaria corrigir km"): a portaria corrige, mas só o adm apaga */
     if(a==='cv-vdel'){ const E=C.f.ed||{}; if(!E.del){ C.f.ed=Object.assign({},E,{del:true}); P.render(); return; } try{ await P.db().doc('carrosv/'+C.edV).update({removido:true,aberta:false,removidoPor:eu(),removidoEm:new Date().toISOString()}); C.edV=null; C.f.ed=null; P.toast('Viagem apagada.'); }catch(e){ P.erro(e); } P.render(); return; }
     if(a==='cv-c-salva') return salvaCarro(); if(a==='cv-c-x'){ C.edC=null; P.render(); return; }
     if(a==='cv-c-ed'){ const c=carDe(v); if(c){ C.edC={id:c.id,placa:c.placa,modelo:c.modelo,km:c.km,frota:c.frota||''}; P.render(); window.scrollTo({top:0,behavior:'smooth'}); } return; }
@@ -762,6 +767,7 @@ Eu, {NOME}, CPF {CPF}, declaro que estou ciente e de acordo com as regras abaixo
   .cv-x{all:unset;cursor:pointer;position:absolute;left:12px;top:12px;font-size:14px;font-weight:600;padding:6px 10px;border-radius:999px;background:rgba(255,255,255,.12)}.cv-x:focus-visible{outline:2px solid #fff}
   .cv-flb{padding:18px 20px 20px}.cv-flb .cv-lb:first-child{margin-top:0}
   .cv-obs0{margin:10px 0 0;padding:8px 12px;border-radius:10px;background:color-mix(in srgb,var(--line) 40%,transparent);font-size:14px}
+  .cv-semapp{margin-top:6px;width:100%}.cv-semok{margin:6px 0 0;padding:8px 10px;border-radius:8px;background:#e8f4ec;color:#1d5b36;font-size:13px}
   .cv-mots{display:grid;grid-template-columns:repeat(auto-fill,minmax(190px,1fr));gap:8px}
   .cv-mt{all:unset;box-sizing:border-box;cursor:pointer;display:flex;align-items:center;gap:10px;padding:10px 12px;border-radius:14px;border:1.5px solid var(--line);min-height:58px}
   .cv-mt span:last-child{display:flex;flex-direction:column;min-width:0}.cv-mt small{font-size:12px;color:var(--warn-ink,var(--warn))}.cv-mt:hover{border-color:var(--teal)}.cv-mt:focus-visible{outline:3px solid var(--teal);outline-offset:2px}

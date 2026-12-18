@@ -1,0 +1,37 @@
+/* 18/12/2026 · (3) "deixe a portaria corrigir km". (2) "não está sendo possível selecionar o Luciano": motorista com celular pode sair pela portaria mesmo assim. (1) "a portaria está registrando sem o QR ... sem querer colocaram os km errados no carro do Alexandre, como podemos resolver?":
+   o adm corrige o km da saída direto na Portaria (Movimentos de hoje → Corrigir km). Dados inventados. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,300):'')); };
+const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), EM=new Date(Date.now()-150*60000).toISOString();
+ D['carros/cad']={carros:[{id:'c1',placa:'TRM6E53',modelo:'Strada',km:4300,ativo:true}],mot:[{id:'m1',nome:'ALEXANDRE TEIXEIRA DA ROSA',ok:true},{id:'m2',nome:'LUCIANO DE DEUS',ok:true,uid:'uLUC'}]};
+ D['carros/cad'].carros.push({id:'c2',placa:'IYI9G14',modelo:'POLO',km:4081,ativo:true});
+ D['carrosv/v1']={carro:'c1',placa:'TRM6E53',modelo:'Strada',mot:'m1',motNome:'ALEXANDRE TEIXEIRA DA ROSA',kmS:19470,emS:EM,diaS:HJ,porS:'uP',porSN:'Portaria',kmEsp:4300,kmDif:true,aberta:true};
+ D['carrosk/c1']={km:19470,em:EM,viagem:'v1',placa:'TRM6E53'};
+ d.users['portaria@painel-colafix.app']={uid:'uPORT',pass:'por123',nome:'Porteiro'}; D['perfis/uPORT']={nome:'Porteiro',usuario:'portaria'}; D['acessos/uPORT']={perfil:'portaria',mods:['portaria'],locais:[],ativo:true};
+ const B=await H.abrir({viewport:{width:1300,height:900}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message));
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('portaria')); await H.dorme(1200);
+ ok('Movimentos de hoje: "Corrigir km" para o adm', !!(await p.$('[data-act="cv-ved"][data-v="v1"]')));
+ await p.click('[data-act="cv-ved"][data-v="v1"]'); await H.dorme(500);
+ ok('Abre "Corrigir viagem" na própria portaria', /Corrigir viagem/.test(await p.evaluate(()=>document.body.innerText)));
+ await p.fill('#cv-e-kms','4300'); await p.click('[data-act="cv-vsalva"]'); await H.dorme(1200);
+ const s=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs);
+ ok('Km da saída corrigido (19.470 → 4.300), com quem corrigiu, e o último km do carro também', s['carrosv/v1'].kmS===4300&&s['carrosv/v1'].corrigido.antes.kmS===19470&&s['carrosk/c1'].km===4300&&s['carrosv/v1'].aberta===true, JSON.stringify({v:s['carrosv/v1'].kmS,k:s['carrosk/c1'].km}));
+ ok('Cartão "Fora agora" mostra 4.300 km', /4\.300 km/.test(await p.evaluate(()=>document.querySelector('.cv-tile.fora').innerText)));
+ await B.browser.close();
+ const B2=await H.abrir({viewport:{width:1300,height:900}}); const p2=B2.page; await H.preparar(p2,d); await p2.goto(H.BASE); await H.entrar(p2,'portaria','por123'); await H.dorme(2500);
+ await p2.evaluate(()=>__T.go('portaria')).catch(()=>{}); await H.dorme(1000);
+ ok('Porteiro também tem "Corrigir km"', !!(await p2.$('[data-act="cv-ved"][data-v="v1"]')));
+ await p2.click('[data-act="cv-ved"][data-v="v1"]'); await H.dorme(500);
+ ok('Porteiro: corrige o km, mas não tem "Apagar viagem"', /Corrigir viagem/.test(await p2.evaluate(()=>document.body.innerText))&&!(await p2.$('[data-act="cv-vdel"]')));
+ await p2.fill('#cv-e-kms','4310'); await p2.click('[data-act="cv-vsalva"]'); await H.dorme(1200);
+ ok('Porteiro salva a correção (4.310), com o nome dele', await p2.evaluate(()=>{ const v=JSON.parse(localStorage.getItem('__srv')).docs['carrosv/v1']; return v.kmS===4310&&v.corrigido.por==='Porteiro'; }));
+ await p2.click('[data-act="cv-abre"][data-v="c2"]'); await H.dorme(700); await p2.click('[data-act="cv-mot"][data-v="m2"]'); await H.dorme(300);
+ await p2.click('[data-act="cv-saida"]'); await H.dorme(600);
+ ok('Luciano (usa o celular): avisa e oferece "Registrar a saída pela portaria mesmo assim"', !!(await p2.$('[data-act="cv-semapp"]')), await p2.evaluate(()=>(document.querySelector('.cv-err')||{}).innerText||''));
+ await p2.click('[data-act="cv-semapp"]'); await H.dorme(300); await p2.click('[data-act="cv-saida"]'); await H.dorme(1200);
+ let s2=await p2.evaluate(()=>JSON.parse(localStorage.getItem('__srv')).docs); let vv=Object.values(s2).find(v=>v&&v.carro==='c2'&&v.aberta);
+ ok('Saída registrada pela portaria: sem aceite pendente, marcada "sem o celular"', vv&&vv.mot==='m2'&&vv.precisaAceite===false&&vv.semCel===true&&/sem o celular/.test(vv.obsS), JSON.stringify(vv||{}).slice(0,250));
+ await B2.browser.close();
+ ok('Sem erros', !er.length, er.join('|'));
+ const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

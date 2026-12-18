@@ -1438,6 +1438,10 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v498 (18/12/2026) — "deixe a portaria corrigir km": na tela Portaria quem grava (pode()) também tem "Corrigir km" e salva a correção (cv-ved/vedx/vsalva liberados só na view portaria); "Apagar viagem" continua só do adm. teste-carros-corrige (10).
+
+## v497 (18/12/2026) — Carros/portaria (QR ainda não impressos): (1) "colocaram os km errados no carro do Alexandre": o adm (dono ou quem vê Carros e motoristas) tem "Corrigir km" em cada linha de Movimentos de hoje na Portaria; abre o mesmo "Corrigir viagem" da tela Viagens ali mesmo (atualiza carrosk se for a viagem do último km). (2) "não está sendo possível selecionar o Luciano": motorista com login (motTemApp) era barrado na portaria; agora o aviso tem o botão "Registrar a saída pela portaria mesmo assim (sem o celular)" (C.f.semApp) → viagem com precisaAceite:false, semCel:true e obs. teste-carros-corrige (8). teste-carros precisa de /tmp/avaria.jpg.
+
 ## v496 (17/12/2026) — TV Agendados: agendamento sem x.carga mostrava "itens" no lugar do número ("o número de carga está como itens"). Agora usa a carga do Focco achada pelos pedidos (cargaDoAg); sem nenhuma, botão "sem carga" (amarelo; title diz o pedido). teste-semcarga (3).
 
 ## v495 (17/12/2026) — Confirmar agendamento com dia que já passou só no login do dono ("libera para escolher o dia de agendamento só no meu login" · "confirmar agendamento"): diaLivre() = S.acs.dono (que fica falso no "ver como"); sem min no campo Dia do Confirmar (formLib) e da janela Ver itens, e liberar/itdOk não barram dia passado. Os outros logins continuam só de hoje em diante. teste-diadono (9).

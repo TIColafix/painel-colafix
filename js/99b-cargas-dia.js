@@ -25,10 +25,11 @@ function cgdDados(){ if(S.cgd._c) return S.cgd._c; const A=window.__agend, ds=ag
   (A&&A.abertos||[]).forEach(x=>{ if(x.status!=='agendado'||x.aberto===false||!x.data||x.data>fim) return; const k=x.data<=ds[0]?0:ds.findIndex(d=>d>=x.data); if(k<0) return;
     const em=(x.empresa&&x.empresa.nome)||'Sem empresa', cg=x.carga?String(x.carga).replace(/^0+(?=\d)/,''):''; let tem=false;
     /* 15/12: com a carga lida do Focco, item zerado (ou já atendido) na carga não conta, mesmo que o pedido ainda tenha saldo pendente */
-    const fr=x.carga&&window.Painel&&window.Painel.agFocResto?window.Painel.agFocResto(x.carga,x):null;
+    const fr=x.carga&&window.Painel&&window.Painel.agFocResto?window.Painel.agFocResto(x.carga,x):null; const ff=x.carga&&window.Painel&&window.Painel.agFocFat?window.Painel.agFocFat(x.carga,x):null;
+    /* 18/12: faturado antecipado NÃO sai da conta (o material ainda vai na carga: 192 sc = 2 paletes, não 96); só mostra "já faturado" */
     (x.itens||[]).forEach(i=>{ const c=String(i.cod||'').toUpperCase().trim(); let q=Math.max(0,+i.pend||0); if(fr) q=Math.min(q,fr[c]||0); if(!q||!c) return; tem=true;
       const o=m[c]||(m[c]={c,d:i.desc||'',un:i.un||'',q:[0,0,0],pe:{},cargas:[]}); o.q[k]+=q; (o.pe[em]||(o.pe[em]=[0,0,0]))[k]+=q; if(!o.d&&i.desc) o.d=i.desc;
-      const ja=o.cargas.find(z=>z.k===k&&z.carga===cg&&z.id===x._id); if(ja) ja.q+=q; else o.cargas.push({k,carga:cg,cli:x.cliente||'',emp:em,q,atr:x.data<ds[0]?x.data:'',id:x._id}); });
+      const ja=o.cargas.find(z=>z.k===k&&z.carga===cg&&z.id===x._id); const fa=ff&&ff[c]?Math.min(q,ff[c]):0; if(ja){ ja.q+=q; } else o.cargas.push({k,carga:cg,cli:x.cliente||'',emp:em,q,fat:fa,atr:x.data<ds[0]?x.data:'',id:x._id}); });
     if(tem) cargas[k].add(cg?'c'+cg:'a'+x._id); });
   S.cgd._c={ds,m,cargas}; Promise.resolve().then(()=>{ S.cgd._c=null; }); return S.cgd._c; }
 /* quantidade do item no período escolhido (k = 0,1,2 ou 'ac') */
@@ -121,7 +122,7 @@ function cgdCorpo(c,ext){ const L=cgdLista(), D=L.D, ds=D.ds, k=S.cgd.d, R=L.R, 
   const porDia=[0,1,2].map(j=>({j,cs:o.cargas.filter(z=>z.k===j&&(ext||k==='ac'||k===j||true)).sort((a,b)=>b.q-a.q)})).filter(g=>g.cs.length);
   const cg=porDia.length?porDia.map(g=>{ const t=g.cs.reduce((a,z)=>a+z.q,0);
       return `<div class="cgw-gh"><b>${esc(cgdNomeD(g.j,ds))}</b><span>${g.cs.length} carga${g.cs.length>1?'s':''} · ${cgdN(t,1)} ${esc(u)}${pp?' · '+esc(pal(t)):''}</span></div>
-      ${g.cs.map(z=>`<div class="cgw-c${ext&&z.id===ext.id?' este':''}"><div class="cgw-cn"><b class="num">${z.carga?esc(z.carga):'sem nº'}</b>${ext&&z.id===ext.id?'<em>este pedido</em>':''}${z.atr?`<em class="atr">ficou de ${esc(dm(z.atr))}</em>`:''}</div><div class="cgw-cc"><span>${esc(z.cli||'—')}</span>${tg(z.emp)}</div><div class="cgw-cq"><b class="num">${cgdN(z.q,1)} ${esc(u)}</b>${pp?`<small>${esc(pal(z.q))}</small>`:''}</div></div>`).join('')}`; }).join('')
+      ${g.cs.map(z=>`<div class="cgw-c${ext&&z.id===ext.id?' este':''}"><div class="cgw-cn"><b class="num">${z.carga?esc(z.carga):'sem nº'}</b>${ext&&z.id===ext.id?'<em>este pedido</em>':''}${z.atr?`<em class="atr">ficou de ${esc(dm(z.atr))}</em>`:''}</div><div class="cgw-cc"><span>${esc(z.cli||'—')}</span>${tg(z.emp)}</div><div class="cgw-cq"><b class="num">${cgdN(z.q,1)} ${esc(u)}</b>${pp?`<small>${esc(pal(z.q))}</small>`:''}${z.fat?`<small class="cgw-fat">já faturado ${cgdN(z.fat,1)}</small>`:''}</div></div>`).join('')}`; }).join('')
     :'<p class="cgw-vz">Nenhuma carga agendada com este item nos próximos 3 dias úteis.</p>';
   const od=ords.length?ords.map(z=>`<button type="button" class="cgw-o" data-act="anl-ordem" data-id="${esc(z.id)}"><b class="num">${esc(String(z.num))}</b><span>${z.prog?`<i class="cgw-l">${esc(z.linha)}</i> ${esc(dm(z.d0))}${z.atr?' <em class="atr">atrasada</em>':''}`:'<em class="fila">na fila, sem dia</em>'}</span><b class="num">${cgdN(z.q)}</b></button>`).join('')
     :'<p class="cgw-vz">Nenhuma ordem aberta.</p>';

@@ -1438,6 +1438,12 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v504 — Cargas do dia: faturado antecipado não tira material da carga
+- Caso: carga 18122610, AC0019 192 sc (2 paletes) com 96 já faturados → a janela do item mostrava 96 sc / 1 palete.
+- modulos/agendamentos.js P.agFocResto = q − ca (antes q − ca − at: a coluna Atendida do Focco é o FATURADO, não o carregado). Novo P.agFocFat → {COD: at}.
+- js/99b-cargas-dia.js: carga guarda z.fat; a linha da carga na janela mostra "já faturado N". O que já foi carregado sai pelo status do agendamento (carregado / ✓ Atendido).
+- testes/teste-cgdfat.js (5).
+
 ## v503 — upload que "sumia" (Base de dados › Importar dados)
 - Causa: com a janela de escolher arquivo aberta a tela era redesenhada (robô/Focco/outros usuários); o <input type=file> antigo saía da página e o change não chegava ao document.
 - js/01-base-producao.js: clique em input[type=file] marca window.__escArq → rerenderSeguro não redesenha até escolher/cancelar (focus +2s). Se o input já saiu da página, o arquivo passa ao novo input de mesmo id (files=) ou o antigo é reinserido escondido e dispara change. Vale para todos os uploads.

@@ -1,0 +1,12 @@
+const H=require('./harness');
+require('fs').writeFileSync(require('path').join(require('os').tmpdir(),'x.pdf'),'%PDF-1.4\n%%EOF');
+(async()=>{ const {d}=H.seed(); const B=await H.abrir({viewport:{width:1700,height:900}}); const p=B.page;
+ await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2500);
+ await p.evaluate(()=>__T.go('anlbase')); await H.dorme(1500);
+ const fc=p.waitForEvent('filechooser'); await p.click('#anl-drop'); const ch=await fc;
+ console.log('focado:',await p.evaluate(()=>document.activeElement.tagName));
+ await p.evaluate(()=>{ window.Painel&&Painel.rerender?Painel.rerender():null; }); await H.dorme(600);
+ await p.evaluate(()=>{ try{ rerenderSeguro(); }catch(e){} }); await H.dorme(300);
+ await ch.setFiles(require('path').join(require('os').tmpdir(),'x.pdf')); await H.dorme(2500);
+ console.log('apareceu nome?', await p.evaluate(()=>/x\.pdf/.test(document.getElementById('anl-imp-card').innerText)));
+ await B.browser.close(); })();

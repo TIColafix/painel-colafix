@@ -877,7 +877,20 @@ function render(){
   { const bx=S.rep&&S.rep.aberto&&document.querySelector('.rep.dbmbox'); if(bx&&S.rep.st) bx.scrollTop=S.rep.st; }
   try{ tpAtualiza(); }catch(e){ console.warn('topo',e); }
 }
-function rerenderSeguro(){ if(S.cal&&S.cal.drag) return; if(S.view==='medicao'||S.view==='ajustes') return; const a=document.activeElement; if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.tagName==='IFRAME'||a.isContentEditable)&&a.closest('#view')) return; render(); }
+function rerenderSeguro(){ if(S.cal&&S.cal.drag) return; if(window.__escArq&&Date.now()-window.__escArq<120000) return; if(S.view==='medicao'||S.view==='ajustes') return; const a=document.activeElement; if(a&&(a.tagName==='INPUT'||a.tagName==='TEXTAREA'||a.tagName==='SELECT'||a.tagName==='IFRAME'||a.isContentEditable)&&a.closest('#view')) return; render(); }
+
+/* 18/12: janela de escolher arquivo aberta — a tela era redesenhada enquanto a pessoa escolhia (robô, Focco, outros usuários),
+   o <input type=file> antigo saía da página e o arquivo escolhido "sumia" (Importar dados não subia nada).
+   Agora: não redesenha com a janela aberta e, se o input já saiu da página, o arquivo é entregue ao novo (mesmo id) ou ao antigo reinserido. */
+document.addEventListener('click',ev=>{ const el=ev.target; if(!el||el.tagName!=='INPUT'||el.type!=='file') return;
+  window.__escArq=Date.now(); if(el.__arqVigia) return; el.__arqVigia=true;
+  el.addEventListener('change',()=>{ window.__escArq=0; if(el.isConnected||!el.files||!el.files.length) return;
+    let alvo=el.id?document.getElementById(el.id):null;
+    if(alvo&&alvo!==el&&alvo.type==='file'){ try{ alvo.files=el.files; }catch(e){ alvo=null; } } else alvo=null;
+    let tirar=false; if(!alvo){ alvo=el; el.hidden=true; document.body.appendChild(el); tirar=true; }
+    alvo.dispatchEvent(new Event('change',{bubbles:true})); if(tirar) setTimeout(()=>{ try{ el.remove(); }catch(e){} },0); });
+},true);
+window.addEventListener('focus',()=>{ if(window.__escArq) setTimeout(()=>{ if(window.__escArq&&Date.now()-window.__escArq>1500){ window.__escArq=0; try{ rerenderSeguro(); }catch(e){} } },2000); });
 
 // ================= ORDENS DE PRODUÇÃO =================
 const ORD_LINHAS_PADRAO=['Linha 1','Linha 2','Linha 3','Área líquida','Rejunte M1','Rejunte M2','Rejunte M3','Fixcol'];

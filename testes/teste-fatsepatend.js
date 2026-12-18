@@ -2,7 +2,7 @@
    que já foram carregadas, tem como colocar um botão que nem o cancelado escrito atendido?". Dados inventados. */
 const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,350):'')); };
 const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
-(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), AM=ymd(new Date(Date.now()+864e5)), T=m=>new Date(Date.now()-m*60000).toISOString();
+(async()=>{ const {d}=H.seed(); const D=d.docs, HJ=ymd(new Date()), AM=(()=>{ let x=new Date(); do{ x=new Date(x.getTime()+864e5); }while(x.getDay()===0||x.getDay()===6); return ymd(x); })() /* próximo dia útil (a TV só mostra dias úteis) */, T=m=>new Date(Date.now()-m*60000).toISOString();
  const gi=(c,q)=>({c,d:'ARGAMASSA '+c,q,ca:0,at:0,um:'SC',kg:q*20});
  const cg=(cli,fat)=>({dia:HJ,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat,peds:[{n:'1'+cli.length,cli,it:[gi('AC0005',96)]}]});
  D['cargasfocco/gerenciar']={lido:T(2),em:T(2),cargas:{'17120001':cg('CLIENTE FATURADO','Faturada total'),'17120002':cg('CLIENTE SEPARADO','Pendente'),'17120003':cg('CLIENTE JA FOI','Pendente'),'17120004':cg('CLIENTE PARCIAL','Faturada parcial')}};

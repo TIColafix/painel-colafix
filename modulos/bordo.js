@@ -217,8 +217,13 @@
   /* 03/12 ("DAISA está agendado para hoje e não apareceu"): a chegada sem pedido entra como "sem agenda". Procura a solicitação
      liberada do caminhão (pelos pedidos, pelo agendamento ligado, pelo nº do diário ou, no mesmo dia, pelo nome do cliente) */
   const solDaEnt=e=>{ const L=(B.sol||[]).concat(B.solC||[]).filter(s=>s.st!=='cancelado'&&s.st!=='cancelada').sort((a,b)=>String(b.recebido||'').localeCompare(String(a.recebido||''))), ps=(e.peds||[]).map(String), ag=e.agIds||[];
-    return L.find(s=>(s.peds||[]).some(p=>ps.includes(String(p))))||L.find(s=>s.lib&&s.lib.agId&&ag.includes(s.lib.agId))||L.find(s=>s.diario&&+s.diario===+e.ord&&s.chegou&&diaDe(s.chegou)===e.dia)
-      ||L.find(s=>s.lib&&s.lib.dia===e.dia&&s.cli&&e.cli&&norm(s.cli).trim()===norm(e.cli).trim())||null; };
+    /* 21/12 09h25 ("essa carga não foi agendada e conta como agendada"): a JR Com de Cimento tinha DOIS caminhões hoje; o 2º (carga 2112202611,
+       sem agendamento) pegava pelo NOME do cliente a solicitação do 1º (carga 2112202608) e a sincronização gravava o agendamento dela nele
+       (agAutoAg). Agora: o agendamento gravado pela sincronização não conta para achar a solicitação; nome do cliente só quando o caminhão não tem
+       pedido nem carga; pelo nº do diário, só se os pedidos batem (quando os dois têm pedidos). */
+    const agF=ag.filter(i=>!e.agAutoAg||i!==e.agAutoAg), temId=ps.length||!!String(e.carga||'').replace(/\D/g,''), bate=s=>!ps.length||!(s.peds||[]).length||(s.peds||[]).some(p=>ps.includes(String(p)));
+    return L.find(s=>(s.peds||[]).some(p=>ps.includes(String(p))))||L.find(s=>s.lib&&s.lib.agId&&agF.includes(s.lib.agId))||L.find(s=>s.diario&&+s.diario===+e.ord&&s.chegou&&diaDe(s.chegou)===e.dia&&bate(s))
+      ||(temId?null:L.find(s=>s.lib&&s.lib.dia===e.dia&&s.cli&&e.cli&&norm(s.cli).trim()===norm(e.cli).trim()))||null; };
   const kDe=(dAg,dia)=>dAg===dia?'agendado':dAg>dia?'antecipado':'atrasado';
   /* 07/12/2026 (antecipar para hoje): chegou "veio antes" e depois a carga foi antecipada para o dia dele → "✓ Agendado p/ hoje" */
   const antecipouEnt=e=>{ if(!e||e.agKind!=='antecipado') return null; try{ const xs=agsVivosEnt(e).filter(a=>a.status!=='cancelado'&&a.data&&a.data<=e.dia&&antDe(a)); return xs.length?xs[0]:null; }catch(er){ return null; } };
@@ -238,9 +243,12 @@
      pelos pedidos do caminhão e pelo nº da carga (o mesmo que aparece na coluna Carga). Só para quem chegou "sem agenda": a agenda da
      chegada (ex.: "Atrasado · era 03/12") continua como foi gravada. */
   /* abertos + os de hoje a 2 dias úteis já fechados (o caminhão que carregou fecha o agendamento) */
+  /* 21/12 09h25: o agendamento que a sincronização ligou por uma solicitação (agAutoAg) só vale enquanto essa solicitação ainda é a deste
+     caminhão (senão a JR do 2º caminhão "herdava" o agendamento do 1º). Todos os usos de e.agIds passam por aqui. */
+  const agIdsDe=e=>{ const ids=e&&e.agIds||[]; if(!e||!e.agAutoAg||!ids.includes(e.agAutoAg)) return ids; return memo('aid',e._id+'|'+e.agAutoAg+'|'+ids.join(','),()=>{ const s=solDaEnt(e); return s&&s.lib&&s.lib.agId===e.agAutoAg?ids:ids.filter(i=>i!==e.agAutoAg); }); };
   const agPool=()=>{ const v=new Map(); (B.agD||[]).concat(B.ag||[]).forEach(a=>v.set(a._id,a)); return [...v.values()]; };
   function agsVivosEnt(e){ if(!e||e.tipo==='desc') return []; const m=new Map(), zN=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,''), pool=agPool();
-    (e.agIds||[]).map(id=>pool.find(a=>a._id===id)).filter(Boolean).forEach(a=>m.set(a._id,a));
+    agIdsDe(e).map(id=>pool.find(a=>a._id===id)).filter(Boolean).forEach(a=>m.set(a._id,a));
     try{ agsLocal(e.peds||[]).forEach(a=>m.set(a._id,a)); }catch(er){}
     let cs=[e.carga]; try{ const cg=cargaDaEnt0(e); if(cg&&cg.num) cs.push(cg.num); }catch(er){}
     cs=[...new Set(cs.map(zN).filter(Boolean))]; if(cs.length) pool.forEach(a=>{ if(a.carga&&cs.includes(zN(a.carga))&&a.status!=='cancelado'&&a.status!=='devolvido') m.set(a._id,a); });
@@ -251,7 +259,7 @@
     let xs=[...m.values()]; try{ const fset=new Set(focAtuais(e.peds||[]).map(o=>zN(o.num))); if(fset.size) xs=xs.filter(a=>!a.carga||fset.has(zN(a.carga))); }catch(er){} /* pedido que mudou de carga no Focco: vale a carga de agora */
     return xs; }
   const solEmDe=e=>{ const s=solDaEnt(e); return (s&&(s.recebido||(s.hist&&s.hist[0]&&s.hist[0].em)))||(e.agAuto?'':e.solEm)||''; };
-  const agEmDe=e=>{ if(e.agEm) return e.agEm; const xs=(e.agIds||[]).map(id=>B.ag.find(a=>a._id===id)).filter(Boolean); const v=xs.map(agFeito).filter(Boolean).sort().pop(); if(v) return v; const s=solDaEnt(e); return (s&&s.lib&&s.lib.em)||''; };
+  const agEmDe=e=>{ if(e.agEm) return e.agEm; const xs=agIdsDe(e).map(id=>B.ag.find(a=>a._id===id)).filter(Boolean); const v=xs.map(agFeito).filter(Boolean).sort().pop(); if(v) return v; const s=solDaEnt(e); return (s&&s.lib&&s.lib.em)||''; };
   const agTxt=e=>e.tipo==='desc'?'Descarga':e.agKind==='agendado'?'Agendado':e.agKind==='antecipado'?'Agendado para '+br(e.agData)+' (veio antes)':e.agKind==='atrasado'?'Atrasado · era '+br(e.agData):'Sem agenda';
   async function gravaAg(x,o,t){ const em=new Date().toISOString(); o=Object.assign({},o,{alteradoEm:em,alteradoPor:S.uid,alteradoPorNome:eu()}); if(t) o.hist=(x.hist||[]).concat([{em,por:eu(),t}]).slice(-40);
     await P.db().collection('agendamentos').doc(x._id).set(o,{merge:true}); Object.assign(x,o); }
@@ -390,7 +398,7 @@
          É o que a Tendência do mês usa; não depende de a carga/agendamento ainda estar na memória daqui a 20 dias. */
       if(on&&mk.includes('fim')&&!ehDesc(e)){ try{ const cg=cargaDaEnt(e); const its=cg&&typeof cg.it==='function'?(cg.it()||[]).filter(i=>+i.q>0).map(i=>({c:String(i.c||''),d:String(i.d||'').slice(0,80),un:String(i.un||''),q:+i.q})):[];
         if(its.length){ const sa={em:agora,num:String(cg.num||''),its}; await P.db().collection('bordo').doc(id).update({saiu:sa}); e.saiu=sa; } }catch(er){ console.warn('[bordo] saiu',er); } }
-      for(const k of mk.filter(x=>on&&(x==='fat'||x==='fim'))){ const ags=(e.agIds||[]).map(agDe).filter(Boolean); const lst0=ags.length?ags:await agsDosPeds(e.peds||[]); let viv=[]; try{ viv=agsVivosEnt(e); }catch(er){} const lst=[...new Map(lst0.concat(viv).map(a=>[a._id,a])).values()]; /* 07/12: também o agendamento ligado só pelo nº da carga */
+      for(const k of mk.filter(x=>on&&(x==='fat'||x==='fim'))){ const ags=agIdsDe(e).map(agDe).filter(Boolean); const lst0=ags.length?ags:await agsDosPeds(e.peds||[]); let viv=[]; try{ viv=agsVivosEnt(e); }catch(er){} const lst=[...new Map(lst0.concat(viv).map(a=>[a._id,a])).values()]; /* 07/12: também o agendamento ligado só pelo nº da carga */
         for(const x of lst){ try{ if(k==='fat'&&!x.fat) await gravaAg(x,{fat:agora},'Faturado às '+hm(agora)+' (diário de bordo)');
           if(k==='fim'&&x.aberto){ const ac=antCarregou(x,agora); await gravaAg(x,Object.assign({status:'carregado',aberto:false,fechadoEm:agora,carregadoEm:agora,carregadoDia:hoje()},ac||{}),'Carregado às '+hm(agora)+' (diário de bordo nº '+e.ord+')'+(ac?' · antecipado (era '+br(x.data)+')':'')); } }catch(er){ console.warn('[bordo] agendamento',er); } } }
       P.toast(on?nomeMk+' às '+hm(agora)+' · '+e.mot:nomeMk+(mk.length>1?' desmarcados.':' desmarcado.')); if(escritorio()) sincroniza(); }
@@ -560,7 +568,7 @@
         <button type="button" role="menuitem" data-act="bd-ed" data-v="${id}">Corrigir</button></div>`:''}</div>`:'';
     return `<td class="bd-pxc">${px}</td><td class="bd-pdc">${pd}</td><td class="bd-mnc">${mn}</td>`; }
   /* 28/11/2026 · carga do Focco no diário: atendido e a hora real do carregamento (robô das cargas, pelo módulo Agendamentos) */
-  function focDaEnt(e){ if(!P.agFoc) return null; const cg=e.carga||((e.agIds||[]).map(agDe).find(x=>x&&x.carga)||{}).carga; return cg?P.agFoc(cg,(e.peds||[]).length?{pedidos:e.peds}:null):null; }
+  function focDaEnt(e){ if(!P.agFoc) return null; const cg=e.carga||(agIdsDe(e).map(agDe).find(x=>x&&x.carga)||{}).carga; return cg?P.agFoc(cg,(e.peds||[]).length?{pedidos:e.peds}:null):null; }
   function focLinha(e){ const fj=fjTxt(e)?`<small class="bd-fo">+ pedidos ${esc(fjTxt(e))} (fora do Focco)</small>`:''; return focLinha0(e)+fj; }
   function focLinha0(e){ if(e.fora) return `<small class="bd-fo">${esc(e.fora)} · fora do Focco</small>`; const f=focDaEnt(e); if(!f) return ''; const pc=f.q?Math.round(f.at/f.q*100):0, et=e.et||{};
     const t=f.ok?'Focco: itens atendidos'+(f.okEm?' às '+hm(f.okEm):'')+(f.fat&&!/fatur/i.test(f.fat)?' · faturamento '+String(f.fat).toLowerCase():''):f.at>0?'Focco: carregando'+(f.iniEm?' desde '+hm(f.iniEm):'')+' · '+pc+'%':'Focco: carga '+f.num+' · nada atendido';
@@ -715,9 +723,9 @@
   /* 03/12 noite ("esses que ficaram hoje vão para amanhã né?"): não mudam de dia sozinhos (a data só muda reagendando, com o motivo);
      até alguém reagendar, o agendamento que não veio (de até 7 dias atrás, sem caminhão no diário) aparece no Hoje como "ficou de dd/mm" e conta no que falta */
   const diaMenos=(d,n)=>{ const x=new Date(d+'T12:00:00'); x.setDate(x.getDate()-n); return x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0'); };
-  const entLig=x=>vivos(B.ent||[]).find(e=>(e.agIds||[]).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p)));
+  const entLig=x=>vivos(B.ent||[]).find(e=>agIdsDe(e).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p)));
   const ficouAg=x=>{ const h=B.diaLive; return !!(h&&x.status==='agendado'&&x.aberto!==false&&!x.chegou&&x.data&&x.data<h&&x.data>=diaMenos(h,7)&&!entLig(x)); };
-  const jaFoi=x=>{ if(x.status==='carregado') return true; const e=vivos(B.ent||[]).find(e=>(e.agIds||[]).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p))); return !!(e&&e.et&&(e.et.carr||e.et.fim)); };
+  const jaFoi=x=>{ if(x.status==='carregado') return true; const e=vivos(B.ent||[]).find(e=>agIdsDe(e).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p))); return !!(e&&e.et&&(e.et.carr||e.et.fim)); };
   function totDia(d,ver){ const h0=B.diaLive, ds=d==='prox'?[h0,proxUtil(h0,1),proxUtil(h0,2)]:[d], vis=new Set(), base=(B.ag||[]).concat(B.agD||[]).filter(x=>!vis.has(x._id)&&vis.add(x._id)), todos=base.filter(x=>(ds.includes(x.data)&&(x.status==='agendado'||x.status==='carregado'))||(ds.includes(h0)&&ficouAg(x))), vistos=new Set(), it={}; let nC=0, semIt=0, nFoi=0, nFal=0;
     const vk=new Set(); todos.forEach(x=>{ const k=x.carga?'c'+x.carga:'a'+x._id; if(vk.has(k)) return; vk.add(k); if(jaFoi(x)) nFoi++; else nFal++; });
     /* 17/12 16h58 ("esse PDF não está batendo com a realidade, está puxando os caminhões que ficaram para amanhã"): hoje, sem os caminhões em pernoite */
@@ -847,7 +855,7 @@
       qb.docs.map(d=>Object.assign({_id:d.id},d.data())).filter(e=>!e.removido&&!e.des&&!e.fora&&!ehDesc(e)&&(e.et||{}).fim&&diaDe(e.et.fim).slice(0,7)===mes).forEach(e=>{
         const dd=diaDe(e.et.fim); nC++; let its=null, num='', fonte='';
         if(e.saiu&&(e.saiu.its||[]).length){ its=e.saiu.its; num=String(e.saiu.num||'').split(/\s*\+\s*/).map(x=>z(x)||x).filter(Boolean).join('+'); fonte='saiu'; }
-        if(!its){ let xs=(e.agIds||[]).map(id=>agId[id]).filter(Boolean); if(!xs.length) xs=[...new Map((e.peds||[]).flatMap(p=>agPed[String(p).replace(/\D/g,'')]||[]).map(x=>[x._id,x])).values()];
+        if(!its){ let xs=agIdsDe(e).map(id=>agId[id]).filter(Boolean); if(!xs.length) xs=[...new Map((e.peds||[]).flatMap(p=>agPed[String(p).replace(/\D/g,'')]||[]).map(x=>[x._id,x])).values()];
           const n1=[...new Set(xs.map(x=>x.carga).filter(Boolean))]; if(n1.length){ const v2=new Set(); xs=ags.filter(x=>x.carga&&n1.includes(x.carga)).concat(xs).filter(x=>!v2.has(x._id)&&v2.add(x._id)); }
           const ii=xs.flatMap(y=>(y.itens||[]).map(i=>({c:i.cod||i.c||'',d:i.desc||i.d||'',un:i.un||i.um||'',q:+(i.qtd!=null?i.qtd:i.q)||0}))).filter(i=>i.q>0);
           if(ii.length){ its=ii; num=n1.map(z).join('+'); fonte='ag'; }
@@ -980,7 +988,7 @@
   function itemBuscaAg(q){ const t=String(q||'').trim(); if(t.length<2) return null; const qn=cdN(t), toks=norm(t).split(/\s+/).filter(Boolean);
     const bate=i=>{ const c=String(i.c||'').toUpperCase(); if(cdN(c)===qn||c===t.toUpperCase()||cdN(c).startsWith(qn)&&qn.length>=3) return true; const d=norm(i.d||''); return toks.every(w=>d.split(/[^a-z0-9]+/).includes(w)||d.includes(w)&&w.length>=4); };
     const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], vs=vivos(B.ent);
-    const caminhao=x=>vs.find(e=>!e.des&&((e.agIds||[]).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p))||agsVivosEnt(e).some(a=>a._id===x._id)));
+    const caminhao=x=>vs.find(e=>!e.des&&(agIdsDe(e).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p))||agsVivosEnt(e).some(a=>a._id===x._id)));
     const xs=(B.ag||[]).filter(ficouAg).map(x=>[x,h0]).concat(dias.flatMap(d=>(B.ag||[]).filter(x=>x.status==='agendado'&&x.data===d&&!ficouAg(x)).map(x=>[x,d])));
     const it={}, vistos=new Set();
     xs.forEach(([x,d])=>{ const cg=cargaDoAg(x); if(!cg) return; const chave=cg.num?'c'+String(cg.num).replace(/\D/g,'').replace(/^0+/,''):'a'+x._id; if(vistos.has(chave)) return; vistos.add(chave);
@@ -1228,7 +1236,7 @@
     const h0=B.diaLive, dias=[h0,proxUtil(h0,1),proxUtil(h0,2)], vs=vivos(B.ent), agora=new Date();
     /* 07/12: também o caminhão ligado só pelo nº da carga (agsVivosEnt), calculado uma vez por tela */
     const vivoIdx=new Map(); vs.forEach(e=>{ try{ agsVivosEnt(e).forEach(a=>{ if(!vivoIdx.has(a._id)) vivoIdx.set(a._id,e); }); }catch(er){} });
-    const entDoAg=x=>vs.find(e=>(e.agIds||[]).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p)))||vivoIdx.get(x._id);
+    const entDoAg=x=>vs.find(e=>agIdsDe(e).includes(x._id)||(e.peds||[]).some(p=>pedsDe(x).includes(p)))||vivoIdx.get(x._id);
     const repDoAg=x=>{ const s=B.sol.find(s=>(s.lib||{}).agId===x._id)||solDosPeds(pedsDe(x)), a=(s&&s.repNome)||'', b=x.rep||''; return a&&!repEmpresa(a)?a:b&&!repEmpresa(b)?b:a||b; };
     /* 03/12 ("no agendamento marcar qual o número no diário de bordo"): a situação começa com o nº do caminhão no Diário */
     const sit=(x,d)=>{ if(d===h0&&x.data&&x.data<h0&&ficouAg(x)) return ['Ficou de '+dsem(x.data)+' '+br(x.data)+' · reagendar','atr',''];
@@ -1240,7 +1248,7 @@
     const fic=B.ag.filter(ficouAg).sort((a,b)=>String(a.data).localeCompare(String(b.data))), nFic=fic.length;
     dias.forEach((d,i)=>{ let xs=B.ag.filter(x=>x.status==='agendado'&&x.data===d).sort((a,b)=>(agPrio(b)-agPrio(a))||String(a.hora||'99').localeCompare(String(b.hora||'99'))||(+a.ordemDia||0)-(+b.ordemDia||0));
       if(i===0) xs=fic.concat(xs);
-      if(i===0){ hoje_=xs.length-nFic; kg+=kgTvSoma(xs.slice(nFic)); xs.slice(nFic).forEach(x=>{ if(entDoAg(x)||x.chegou) cheg++; }); const fins=vs.filter(e=>(e.et||{}).fim&&((e.agIds||[]).length||[...vivoIdx.values()].includes(e))), fimHj=fins.length; esc_=fimHj; hoje_+=fimHj; cheg+=fimHj;
+      if(i===0){ hoje_=xs.length-nFic; kg+=kgTvSoma(xs.slice(nFic)); xs.slice(nFic).forEach(x=>{ if(entDoAg(x)||x.chegou) cheg++; }); const fins=vs.filter(e=>(e.et||{}).fim&&(agIdsDe(e).length||[...vivoIdx.values()].includes(e))), fimHj=fins.length; esc_=fimHj; hoje_+=fimHj; cheg+=fimHj;
         /* 07/12 ("Peso do dia" não somava as cargas que já saíram): soma o peso dos agendamentos dos caminhões finalizados hoje */
         { const vz=new Set(), as=[]; fins.forEach(e=>agsVivosEnt(e).forEach(a=>{ if(!vz.has(a._id)){ vz.add(a._id); as.push(a); } })); kg+=kgTvSoma(as); } }
       else prox+=xs.length;
@@ -1380,7 +1388,7 @@
         avisaRep(s.repId,'Agendamento antecipado','Pedido '+(s.peds||[]).join(', ')+(s.cli?' · '+s.cli:'')+': antecipado para hoje, '+DSL[new Date(h+'T12:00:00').getDay()]+' '+br(h)+'.'); }
       P.toast((xs.length||ss.length)+' antecipado'+((xs.length||ss.length)>1?'s':'')+' para hoje.'); }
     catch(e){ P.erro(e); } P.render(); }
-  const entPrioAg=e=>{ try{ return (e.agIds||[]).map(agDe).filter(Boolean).concat(agsLocal(e.peds||[])).some(agPrio); }catch(er){ return false; } };
+  const entPrioAg=e=>{ try{ return agIdsDe(e).map(agDe).filter(Boolean).concat(agsLocal(e.peds||[])).some(agPrio); }catch(er){ return false; } };
   /* a portaria não lê os agendamentos: o escritório copia a marca para o caminhão (bordo.prio) */
   const entPrio=e=>B.lido.ag?entPrioAg(e):!!e.prio;
   async function prioToggle(id){ const x=agDe(id)||(B.ag||[]).find(y=>y._id===id); if(!x) return; if(!pode()) return P.toast('Seu acesso é só para ver.');
@@ -1408,7 +1416,7 @@
       /* agendamento ainda sem nº de carga: só os pedidos dele, não a carga inteira do Focco */ const ps=new Set(cg.peds.map(nPed)), so=i=>cg.num||ps.has(nPed(i.ped)), fi=f.it().filter(so); if(!fi.length) return cg;
       return Object.assign({},f,{emp:f.emp||cg.emp,cli:f.cli||cg.cli,it:()=>f.it().filter(so).map(i=>Object.assign(i,{emp:i.emp||cg.emp}))}); }catch(er){ return cg; } }
   function cargaDaEnt0(e){ return focPrefere(cargaDaEnt00(e)); }
-  function cargaDaEnt00(e){ if(e&&e.fora) return null; try{ const vz=new Set(); let ags=(e.agIds||[]).map(agDe).filter(Boolean).concat(agsLocal(e.peds||[])).filter(x=>x&&x.status!=='cancelado'&&x.status!=='devolvido'&&!vz.has(x._id)&&vz.add(x._id));
+  function cargaDaEnt00(e){ if(e&&e.fora) return null; try{ const vz=new Set(); let ags=agIdsDe(e).map(agDe).filter(Boolean).concat(agsLocal(e.peds||[])).filter(x=>x&&x.status!=='cancelado'&&x.status!=='devolvido'&&!vz.has(x._id)&&vz.add(x._id));
       /* 04/12 tarde ("tá puxando errado a carga dele: no Focco está uma e no diário duas"): o pedido muda de carga no Focco e os agendamentos
          antigos com o mesmo pedido continuavam entrando. Quando o Focco sabe em que carga os pedidos do caminhão estão AGORA, só valem os
          agendamentos dessa(s) carga(s); se nenhum bate, a carga é a do Focco. */
@@ -1890,6 +1898,13 @@
   /* 28/11/2026: o Agendamentos confirma a data e libera a solicitação do representante pelos mesmos passos do "Liberar" daqui */
   P.bordoSolDe=peds=>{ const ps=(peds||[]).map(String); return (B.sol||[]).filter(s=>s.aberto!==false&&s.st!=='cancelado'&&(s.peds||[]).some(p=>ps.includes(String(p)))); };
   P.bordoLibera=(id,pre)=>liberar(id,pre);
+  /* 21/12 09h: diagnóstico da agenda de um caminhão do diário de hoje — no console: Painel.bordoDiag(6) (copia o resultado) */
+  P.bordoDiag=ord=>{ const e=(B.ent||[]).concat(B.antes||[]).find(x=>+x.ord===+ord&&x.dia===hoje())||(B.ent||[]).find(x=>+x.ord===+ord); if(!e) return 'Nº '+ord+' não achado hoje';
+    const ag=a=>({id:a._id,data:a.data,st:a.status,aberto:a.aberto,carga:a.carga||'',peds:pedsDe(a),cli:a.cliente,porQue:[(e.agIds||[]).includes(a._id)?'agIds':'',agsLocal(e.peds||[]).some(y=>y._id===a._id)?'pedidos':'',a.carga&&String(a.carga).replace(/\D/g,'').replace(/^0+/,'')===String(e.carga||'').replace(/\D/g,'').replace(/^0+/,'')?'carga':''].filter(Boolean).join('+')||'carga do Focco'});
+    let cg=null; try{ const c=cargaDaEnt0(e); cg=c&&{k:c.k,num:c.num,emp:c.emp}; }catch(er){ cg='erro '+er.message; }
+    const s=solDaEnt(e), out={ent:{ord:e.ord,dia:e.dia,mot:e.mot,cli:e.cli,peds:e.peds,carga:e.carga,agIds:e.agIds,agKind:e.agKind,agData:e.agData,solEm:e.solEm,agAuto:e.agAuto,agAutoAg:e.agAutoAg},
+      agenda:agEf(e), cargaDaEnt:cg, ags:agsVivosEnt(e).map(ag), sol:s&&{id:s._id,st:s.st,peds:s.peds,cli:s.cli,recebido:s.recebido,lib:s.lib,diario:s.diario}, versao:(document.querySelector('script[src*="sw"]')||{}).src||''};
+    const t=JSON.stringify(out,null,1); try{ navigator.clipboard.writeText(t); }catch(er){} console.log(t); return 'Copiado. Cole na conversa com o Claude.'; };
 
   /* ---------- redesenhar sem perder o campo em que a pessoa está digitando ---------- */
   function rr(){ const a=document.activeElement, id=a&&a.id, s=a&&a.selectionStart; P.render(); if(id){ const n=document.getElementById(id); if(n){ n.focus(); try{ if(s!=null) n.setSelectionRange(s,s); }catch(e){} } } }

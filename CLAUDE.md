@@ -1438,6 +1438,16 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v514 — Diário: solicitação errada pelo nome do cliente e agendamento herdado
+- Caso (21/12 09h25): JR Com de Cimento com dois caminhões hoje. RODRIGO (carga 2112202611, sem agendamento — está em "Do Focco, sem agendamento") aparecia "✓ Agendado p/ hoje · sol. 18/12": solDaEnt achava PELO NOME a solicitação do INACIO (carga 2112202608, liberada para hoje) e a sincronização gravava nele o agendamento dela (agAutoAg em agIds), que depois entrava também pela carga (cargaDaEnt).
+- Provável causa também do GABRIEL (R2, nº 6).
+- modulos/bordo.js solDaEnt: o agAutoAg não conta para achar a solicitação; pelo nome do cliente só quando o caminhão não tem pedido nem carga; pelo nº do diário só se os pedidos batem. agIdsDe(e): agIds sem o agAutoAg quando a solicitação dele não é mais a do caminhão — usado em todos os lugares que liam e.agIds (agsVivosEnt, cargaDaEnt, focDaEnt, entLig, jaFoi, entDoAg, totais...), menos sincroniza/solDaEnt/diag.
+- Inclui o diagnóstico da v513 (Painel.bordoDiag).
+- testes/teste-tvsolerrada.js (3, login da TV). Testes de solicitação/agenda iguais à base (falhas já existentes: agendcalc 2, antecipa 5, cargaemp 1, emailrecv 5, tvagdata 1, bordo 3, bordodesc 4).
+
+## v513 — Diagnóstico da agenda no console
+- v512 também não resolveu o GABRIEL (nº 6, 21/12): a causa real não está nos dados que eu imaginei. modulos/bordo.js P.bordoDiag(ord): no console `Painel.bordoDiag(6)` → copia JSON com o registro (peds, carga, agIds, agKind, agData, solEm, agAuto), agEf, cargaDaEnt, os agendamentos ligados (agsVivosEnt, com o porquê: agIds/pedidos/carga/carga do Focco) e a solicitação achada.
+
 ## v512 — Diário: agenda gravada pela sincronização é recalculada sempre
 - v511 não resolveu na TV (21/12 08h45): o registro do GABRIEL já tinha sido gravado pela sincronização antiga com agKind 'agendado' / agData hoje e agAuto, mas solEm vazio (a solicitação não tem `recebido`; o "sol. 18/12" vem do hist). agEf0 devolvia o gravado quando !e.solEm. A TV da expedição não sincroniza (não é escritório), então nunca corrigia.
 - modulos/bordo.js agEf0: o gravado só vale se !e.solEm && !e.agAuto (gravado pela sincronização = recalcula). sincroniza grava solEm = recebido || hist[0].em.

@@ -1438,6 +1438,24 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v509 — Confirmar o 1º dia do agendamento: só o dono (e quem ele liberar)
+- Pedido (19/12 23h44): "só o meu login marca o dia; faturamento e analista comercial podem reagendar e pedir agendamento". Antes qualquer login que edita confirmava; o dono só tinha o dia passado (v495).
+- modulos/agendamentos.js P.agConfirma() = dono || config/agendamentos.confirmam inclui o uid; P.agConfirmaMsg. Bloqueia: salvar o pedido com dia quando ainda não estava agendado (toast: salve sem data, fica Aguardando); moverPara (arrastar/reagendar em lote) com quem está sem dia — os já agendados seguem. Ajustes do Agendamento (só o dono vê): "Quem confirma o dia" com checkbox por login (P.S.nomes) → confirmam.
+- modulos/bordo.js confirma() = dono || P.agConfirma || B.confirmam (lido de config/agendamentos para quem não tem o módulo de Agendamentos). liberar(): sem permissão e sem todos os agendamentos já agendados → F.err e retorna 'nao' (F.manter/reagendar seguem). itdOk (Ver itens): agendamento sem dia ou solicitação → I.err.
+- Reagendar (mudar dia de quem já está agendado, antecipar) e pedir agendamento (solicitação) continuam para quem edita.
+- testes/teste-agconfirma.js (8). teste-bordo: a Juliana (faturamento) do teste ficou liberada em confirmam; continua com as 3 falhas de sempre.
+
+## v508 — Peso por item direto do Focco
+- Pedido (19/12, "só o peso"): o robô já lia a coluna "Peso (kg)" de cada item no Gerenciar cargas (peds[].it[].kg = peso da linha para a Quantidade) e ninguém usava.
+- modulos/agendamentos.js P.kgFoc(cod): kg/un = Σkg ÷ Σq do código em todas as cargas lidas (A.ger, refeito quando muda o em). kgUn(desc,cod) usa o Focco primeiro, senão a descrição (kgUnD). Vale para peso do agendamento, capacidade, exportações.
+- modulos/bordo.js kgItem(i): P.kgFoc primeiro (TV Agendados, Peso do dia, totais, PDF).
+- testes/teste-pesofoc.js (4; código anterior falha 2). Falhas já existentes iguais à base: agendcalc 2, agendger 1, agvivo 7, tvagend2 1.
+
+## v507 — TV Agendados: peso direto do robô
+- Pedido (18/12 17h55, cargas Fixcol ainda com "—"): "o robô pode pegar o peso direto?". O robô já gravava pl/pb (Peso líquido/bruto da carga) no Gerenciar cargas.
+- modulos/bordo.js pesoGer(x): B.ger.cargas[nº] (sem zeros; .outras = mesma carga na outra empresa → a do agendamento) → pl, senão pb. pesoTvDe usa esse peso primeiro; a conta pelos itens (v506) e depois o agendamento ficam de reserva. Paletes continuam pelos itens.
+- teste-tvagpeso (5): carga Fixcol sem itens com pl 12.500 → 12,5 t.
+
 ## v506 — TV Agendados: peso e paletes pela carga do Focco
 - Caso (18/12 17h48): cargas com "—" no peso (18122606, 18122608, 21122603…). O peso vinha só do PENDENTE dos itens do agendamento: agendamento sem itens (só a carga) ou com pendente zerado por faturar antes = 0.
 - modulos/bordo.js pesoTvDe(x): carga lida do Focco (cargaDoAg ≠ 'ag') → kg e paletes dos itens da carga (q − ca, kgItem pela descrição, P.agSomaItens); senão pesoAg como antes. kgTvSoma soma cada carga uma vez (vários agendamentos na mesma carga) — usado no Peso do dia (topo), na faixa de cada dia e nos finalizados.

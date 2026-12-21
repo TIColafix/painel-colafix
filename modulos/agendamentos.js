@@ -38,6 +38,12 @@
   window.__agend=A;
   const esc=P.esc, U=()=>P.ui, hoje=()=>P.hojeStr();
   const eu=()=>(P.S.nomes||{})[P.S.uid]||P.nomeDe(P.S.uid)||'';
+  /* 19/12 23h44 ("só o meu login marca o dia; faturamento e analista comercial podem reagendar e pedir agendamento"):
+     CONFIRMAR o 1º dia de um agendamento (aguardando → agendado, solicitação → agendado, pedido novo com dia) só o dono do painel
+     e quem ele liga em Ajustes do Agendamento › "Quem confirma o dia" (config/agendamentos.confirmam = [uid]). Reagendar (mudar o dia de quem
+     já está agendado, antecipar) e pedir agendamento continuam para quem edita. */
+  P.agConfirma=()=>{ const a=P.S.acs||{}; if(a.dono) return true; return !!(P.S.uid&&A.cfg&&(A.cfg.confirmam||[]).includes(P.S.uid)); };
+  P.agConfirmaMsg='Só o dono do painel (ou quem ele liberar em Ajustes do Agendamento) confirma o primeiro dia. Você pode reagendar e pedir agendamento.';
   /* só ver: perfil só leitura OU o módulo em "só ver" para a pessoa (Equipe e cargos › soVerMods; ex.: o faturamento) */
   const pode=()=>{ if(P.soVer()) return false; const d=P.S.acs&&P.S.acs.doc; return !(d&&!(P.S.acs&&P.S.acs.dono)&&(d.soVerMods||[]).includes('agend')); };
   const br=d=>d&&/^\d{4}-\d\d-\d\d/.test(d)?d.slice(8,10)+'/'+d.slice(5,7)+'/'+d.slice(0,4):'';
@@ -183,7 +189,7 @@
     if(tickA.m.has(k)) return tickA.m.get(k); const r=soma0(xs); tickA.m.set(k,r); return r; }
   function soma0(xs){ const r={un:{},it:[],pal:0,semPal:[],n:xs.length,val:0,kg:0,semKg:0}, m=new Map();
     xs.forEach(x=>{ r.val+=+x.total||0; (x.itens||[]).forEach(i=>{ const q=qtdDe(i); if(!(q>0)) return; const c=String(i.cod).toUpperCase();
-      const u=i.un||'un'; r.un[u]=(r.un[u]||0)+q; const o=m.get(c)||{cod:i.cod,desc:i.desc,un:u,q:0,pp:0,kg:0}; o.q+=q; const ku=kgUn(i.desc); o.kg+=q*ku; r.kg=(r.kg||0)+q*ku; if(!ku) r.semKg=(r.semKg||0)+1; o.v=(o.v||0)+(+i.qtd>0?(+i.valor||0)*q/(+i.qtd):(+i.valor||0)); if(!o.pp) o.pp=ppDe(i);
+      const u=i.un||'un'; r.un[u]=(r.un[u]||0)+q; const o=m.get(c)||{cod:i.cod,desc:i.desc,un:u,q:0,pp:0,kg:0}; o.q+=q; const ku=kgUn(i.desc,i.cod); o.kg+=q*ku; r.kg=(r.kg||0)+q*ku; if(!ku) r.semKg=(r.semKg||0)+1; o.v=(o.v||0)+(+i.qtd>0?(+i.valor||0)*q/(+i.qtd):(+i.valor||0)); if(!o.pp) o.pp=ppDe(i);
       /* empresa: quanto o pedido pede e o saldo daquela empresa no PDF mais recente (para saber o que transferir) */
       const ek=empTxt(x)||'Sem empresa', e=(o.emp=o.emp||{})[ek]||(o.emp[ek]={q:0,saldo:null,rel:''}); e.q+=q;
       if(e.saldo==null||String(x.relData||'')>=e.rel){ e.saldo=+i.saldo||0; e.rel=String(x.relData||''); } m.set(c,o); }); });
@@ -396,6 +402,7 @@
     if(comSaldo()&&o.data&&(!x||!x.data)){ const si=saldoIdade(); if(si.k==='crit'&&!confirm('O saldo do Focco tem '+si.t+'. Agendar mesmo assim?')) return; }
     const rg=x?reagDe(x,o.data,val('#ag-motivo')):null; if(rg) Object.assign(o,rg);
     const st=x&&(x.status==='carregado'||x.status==='cancelado')?x.status:(o.data?'agendado':'aguardando');
+    if(st==='agendado'&&!(x&&x.status==='agendado')&&!P.agConfirma()){ P.toast('Sem permissão para confirmar o dia: salve sem data (fica Aguardando). '+P.agConfirmaMsg); return; }
     o.status=st; o.aberto=st==='aguardando'||st==='agendado';
     const mud=[]; if(vt) mud.push(vt.txt); if(!x&&!vt) mud.push('Criado à mão (PDF sem número)');
     if(x){ if((x.data||'')!==o.data) mud.push(o.data?(x.data?(rg?'Reagendado de ':'Data mudou de ')+br(x.data)+' para '+br(o.data):'Agendado para '+br(o.data)):'Data tirada (voltou a esperar data)');
@@ -468,8 +475,9 @@
     const o={reag:(x.reag||[]).concat([Object.assign({de:x.data,para,motivo:m,em,por:eu()},ant?{ant:true}:{})]).slice(-20)};
     if(ant) o.antecip=(x.antecip||[]).concat([{de:x.data,em,por:eu()}]).slice(-10);
     else if(x.data<hoje()&&m) o.atrasos=(x.atrasos||[]).concat([{de:x.data,para,motivo:m,em}]).slice(-20); return o; }
-  async function moverPara(ids,d,como,motivoDado){ const xs=ids.map(deId).filter(x=>x&&x.aberto); if(!xs.length||!d) return; const h=hoje();
+  async function moverPara(ids,d,como,motivoDado){ let xs=ids.map(deId).filter(x=>x&&x.aberto); if(!xs.length||!d) return; const h=hoje();
     const atr=xs.filter(x=>x.status==='agendado'&&x.data&&x.data<h&&x.data!==d);
+    const naoConf=P.agConfirma()?[]:xs.filter(x=>x.status!=='agendado'); if(naoConf.length){ P.toast((naoConf.length===xs.length?'':naoConf.length+' sem dia ficaram como estavam. ')+P.agConfirmaMsg); xs=xs.filter(x=>x.status==='agendado'); if(!xs.length) return; }
     const vai=async motivo=>{ for(const x of xs){ if(x.data===d&&x.status==='agendado') continue; const o=Object.assign({data:d,status:'agendado',aberto:true},reagDe(x,d,motivo)||{});
         await grava(x._id,o,(x.data?(x.status==='agendado'?(d<x.data?'Antecipado de ':'Reagendado de '):'Data mudou de ')+br(x.data)+' para '+br(d):'Agendado para '+br(d))+' ('+como+')'+(motivo&&motivo!=='-'?' · Motivo: '+motivo:'')); }
       P.toast(xs.length+' pedido'+(xs.length>1?'s':'')+' reagendado'+(xs.length>1?'s':'')+' para '+br(d)+' ('+semana(d)+').'); A.cal=d; A.mes=d.slice(0,7); P.rerender(); };
@@ -759,7 +767,17 @@
   const veics=()=>Array.isArray(A.cfg.veics)&&A.cfg.veics.length?A.cfg.veics:VEIC_PAD;
   const veicDe=k=>veics().find(v=>v.k===k)||null;
   /* peso por unidade, pela descrição do Focco: "20 KG", "20X1 KG" (fardo de 20 de 1 kg), "25KG" */
-  function kgUn(desc){ const d=String(desc||'').toUpperCase().replace(/,/g,'.'); let m=d.match(/(\d+(?:\.\d+)?)\s*X\s*(\d+(?:\.\d+)?)\s*KG/); if(m) return (+m[1])*(+m[2]);
+  /* 19/12 ("só o peso"): peso por unidade DIRETO DO FOCCO — o robô lê a coluna "Peso (kg)" de cada item no Gerenciar cargas (peso da linha
+     para a Quantidade). kg/un = soma dos kg ÷ soma das quantidades do código em todas as cargas lidas. Sem o código lá, vale a descrição como antes. */
+  let KGF=null, KGFem=null;
+  P.kgFoc=cod=>{ const c=String(cod||'').toUpperCase().trim(); if(!c||!A.ger||!A.ger.cargas) return 0;
+    if(KGFem!==(A.ger.em||A.ger.lido||'x')||!KGF){ KGF=new Map(); KGFem=A.ger.em||A.ger.lido||'x'; const sm=new Map();
+      Object.values(A.ger.cargas).forEach(c0=>[c0].concat(c0.outras||[]).forEach(cg=>(cg.peds||[]).forEach(p=>(p.it||[]).forEach(i=>{ const k=String(i.c||'').toUpperCase().trim(), q=+i.q||0, kg=+i.kg||0;
+        if(k&&q>0&&kg>0){ const o=sm.get(k)||{q:0,kg:0}; o.q+=q; o.kg+=kg; sm.set(k,o); } }))));
+      sm.forEach((o,k)=>KGF.set(k,Math.round(o.kg/o.q*1000)/1000)); }
+    return KGF.get(c)||0; };
+  function kgUn(desc,cod){ const f=cod?P.kgFoc(cod):0; if(f>0) return f; return kgUnD(desc); }
+  function kgUnD(desc){ const d=String(desc||'').toUpperCase().replace(/,/g,'.'); let m=d.match(/(\d+(?:\.\d+)?)\s*X\s*(\d+(?:\.\d+)?)\s*KG/); if(m) return (+m[1])*(+m[2]);
     m=d.match(/(\d+(?:\.\d+)?)\s*KG/); return m?+m[1]:0; }
   const fKg=kg=>kg>=1000?fN(kg/1000,1)+' t':fN(kg)+' kg';
   /* dias úteis de expedição: sem domingo, sem sábado (a não ser que os Ajustes liguem) e sem feriado do painel */
@@ -883,6 +901,8 @@
         <label class="ag-chk"><input type="checkbox" id="ag-usal"${A.cfg.usarSaldo===true?' checked':''}> Usar o saldo do estoque (falta material, análise e transferências). Desligado: só o somatório dos agendados</label>
         <label class="ag-chk"><input type="checkbox" id="ag-base"${A.cfg.usarBase!==false?' checked':''}> Usar o saldo da base do PCP quando for mais novo que o PDF</label>
         <small>Base do PCP: ${baseEm()?esc(br(baseEm().slice(0,10))+' '+baseEm().slice(11)):'não carregada'}</small></div></div>
+      ${P.S.acs&&P.S.acs.dono?`<h3 class="ag-h3">Quem confirma o dia</h3><p class="ag-dica">Confirmar o primeiro dia de um agendamento é só seu. Marque aqui quem mais pode (ex.: nas suas férias). Os outros continuam podendo reagendar e pedir agendamento.</p>
+      <div class="ag-confl">${Object.entries(P.S.nomes||{}).filter(([id,n])=>n&&id!==P.S.uid).sort((a,b)=>String(a[1]).localeCompare(String(b[1]))).map(([id,n])=>`<label class="ag-chk"><input type="checkbox" class="ag-conf" value="${esc(id)}"${(A.cfg.confirmam||[]).includes(id)?' checked':''}> ${esc(n)}</label>`).join('')||'<small>Nenhum outro login.</small>'}</div>`:''}
       <h3 class="ag-h3">Veículos</h3><p class="ag-dica">Quantos paletes e quantos quilos cada veículo leva. O painel avisa quando a carga passa.</p>
       <table class="ag-pit ag-vt"><thead><tr><th>Veículo</th><th class="dir">Paletes</th><th class="dir">Peso (kg)</th><th></th></tr></thead><tbody>${vs.map(v=>vLinha(v)).join('')}</tbody></table>
       <button type="button" class="lnk" data-act="ag-vadd">+ Adicionar veículo</button> <small class="ag-dica">Ex.: Bitrem, Rodotrem, Vanderléia.</small>
@@ -894,6 +914,7 @@
     if(!vs.length){ P.toast('Deixe pelo menos um veículo.'); return; }
     const tels=Object.assign({},A.cfg.tels||{}); el.querySelectorAll('.ag-tel').forEach(i=>{ const t=i.dataset.t, v=i.value.trim(); if(v) tels[t]=v; else delete tels[t]; });
     const o={limiteDia:Math.max(0,+val('#ag-lim')||0),sabado:el.querySelector('#ag-sab').checked,usarBase:el.querySelector('#ag-base').checked,usarSaldo:!!(el.querySelector('#ag-usal')||{}).checked,veics:vs,tels};
+    if(P.S.acs&&P.S.acs.dono&&el.querySelector('.ag-confl')) o.confirmam=[...el.querySelectorAll('.ag-conf:checked')].map(i=>i.value);
     if(!pode()){ P.toast('Seu acesso é só para ver.'); return; }
     await salvarCfg(o); A.cfg.tels=tels; A.cfg.veics=vs; A._pl=null; A.jan.fechar(); P.toast('Ajustes salvos.'); P.rerender(); }
 
@@ -1056,7 +1077,7 @@
     const q=v=>{ const t=String(v==null?'':v); return /[;"\n]/.test(t)?'"'+t.replace(/"/g,'""')+'"':t; }, n=v=>String(Math.round((+v||0)*100)/100).replace('.',',');
     const L=[['Data','Situação','Faturado','Ordem','Carga','Diário','Transportadora','Placa','Veículo','Horário','Pedido(s)','Reagendado de','Empresa','Cliente','Item','Descrição','Pendente','Un','Paletes','Peso kg'].join(';')];
     xs.forEach(x=>(x.itens||[]).filter(i=>qtdDe(i)>0).forEach(i=>{ const pp=ppDe(i), q2=qtdDe(i);
-      L.push([x.data?br(x.data):'',STN[x.status]||x.status,x.fat?new Date(x.fat).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'',x.ordemDia||'',x.carga||(ehCarga(x)?'(sem número)':''),x.diario||'',x.transp||'',x.placa||'',(veicDe(x.veiculo)||{}).nome||'',x.hora||'',pedTodos(x),(x.reag&&x.reag.length?br(x.reag[0].de):''),empTxt(x),x.cliente||'',i.cod,i.desc||'',n(q2),i.un||'',pp>0?n(q2/pp):'',n(q2*kgUn(i.desc))].map(q).join(';')); }));
+      L.push([x.data?br(x.data):'',STN[x.status]||x.status,x.fat?new Date(x.fat).toLocaleString('pt-BR',{dateStyle:'short',timeStyle:'short'}):'',x.ordemDia||'',x.carga||(ehCarga(x)?'(sem número)':''),x.diario||'',x.transp||'',x.placa||'',(veicDe(x.veiculo)||{}).nome||'',x.hora||'',pedTodos(x),(x.reag&&x.reag.length?br(x.reag[0].de):''),empTxt(x),x.cliente||'',i.cod,i.desc||'',n(q2),i.un||'',pp>0?n(q2/pp):'',n(q2*kgUn(i.desc,i.cod))].map(q).join(';')); }));
     const blob=new Blob(['﻿'+L.join('\r\n')],{type:'text/csv;charset=utf-8'}), a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download='agendamentos-'+hoje()+(A.emp?'-'+norm(A.emp).replace(/[^a-z0-9]+/g,'-').replace(/-+$/,''):'')+'.csv'; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },500);
     P.toast('Planilha baixada ('+(L.length-1)+' linhas). Abre no Excel.'); }
   /* 28/11/2026 ("sempre fazer os pdfs e excel detalhados e bonitos"): Excel no padrão do painel (PainelXls),
@@ -1070,7 +1091,7 @@
     const pedidos=xs.map(x=>{ const r=soma([x]), ss=faltasDe(x);
       return [x.data?br(x.data):'',STN[x.status]||x.status,x.carga||(ehCarga(x)?'(sem número)':''),diarioDe(x),pedTodos(x),x.cliente||'',empTxt(x),x.transp||'',x.placa||'',(veicDe(x.veiculo)||{}).nome||'',x.hora||'',r2(r.pal),r2(r.kg||0),fat(x),(x.reag&&x.reag.length?br(x.reag[0].de):''),ss.length?ss.map(o=>o.cod+' ('+fN(o._falta)+')').join(', '):'Tem material']; });
     const itens=[]; xs.forEach(x=>(x.itens||[]).filter(i=>qtdDe(i)>0).forEach(i=>{ const pp=ppDe(i), q2=qtdDe(i);
-      itens.push([x.data?br(x.data):'',x.carga||'',pedTodos(x),x.cliente||'',empTxt(x),i.cod,i.desc||'',r2(q2),i.un||'',pp>0?r2(q2/pp):'',r2(q2*kgUn(i.desc))]); }));
+      itens.push([x.data?br(x.data):'',x.carga||'',pedTodos(x),x.cliente||'',empTxt(x),i.cod,i.desc||'',r2(q2),i.un||'',pp>0?r2(q2/pp):'',r2(q2*kgUn(i.desc,i.cod))]); }));
     const tot=soma(xs), filtros=[A.emp?'Empresa: '+A.emp:'',A.cls?'Produto: '+A.cls:'',A.soDiario?'Só do diário de bordo':'',A.soFat?'Faturado, falta carregar':'',A.q?'Busca: '+A.q:''].filter(Boolean);
     try{ await PainelXls.gerar('Agendamentos-'+hoje()+(A.emp?'-'+norm(A.emp).replace(/[^a-z0-9]+/g,'-').replace(/-+$/,''):''),[
         {nome:'Resumo por dia',titulo:'Resumo por dia',sub:'Pedidos abertos: '+xs.length+' · '+fP(tot.pal)+' paletes',cab:['Dia','Dia da semana','Cargas','Pedidos','Paletes','Quantidade','Peso (kg)','Faturados','Falta material'],linhas:resumo,tipos:['txt','txt','int','int','dec','int','dec','int','txt'],tot:[2,3,4,5,6,7]},

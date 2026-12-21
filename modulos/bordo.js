@@ -82,6 +82,8 @@
   let iniBase=false, iniEsc=false;
   function iniciarBase(){ if(iniBase||!P.db()) return; iniBase=true;
     ouvir('cfg',()=>P.db().doc('config/bordo'),g=>{ B.cfg=g&&g.exists?g.data()||{}:{}; B.lido.cfg=true; P.rerender(); });
+    /* 19/12: quem confirma o 1º dia (para quem não tem o módulo de Agendamentos aberto) */
+    if(!B._confLido){ B._confLido=true; P.db().doc('config/agendamentos').get().then(g=>{ B.confirmam=(g&&g.exists&&(g.data()||{}).confirmam)||[]; }).catch(()=>{}); }
     ouvirDia(); setInterval(tique,30000); }
   /* 28/11/2026 ("se a pessoa não carregou em um dia ela tem que ficar para o próximo dia ser a primeira"): lê também os caminhões
      dos últimos 7 dias que ficaram no pátio (sem finalizar nem desistir) e mostra junto; quem grava (portaria/escritório) muda o dia
@@ -459,14 +461,22 @@
     }catch(e){ console.warn('[bordo] sincroniza',e); } finally{ _sinc=false; } }
 
   /* ---------- peso (kg da descrição, como nos Agendamentos) ---------- */
-  function kgItem(i){ const m=String(i.desc||'').match(/(\d+(?:[.,]\d+)?)\s*(?:X\s*(\d+(?:[.,]\d+)?)\s*)?KG/i); if(!m) return 0; return (+m[1].replace(',','.'))*(m[2]?+m[2].replace(',','.'):1); }
+  /* 19/12: peso por unidade do Focco (P.kgFoc, coluna Peso (kg) do Gerenciar cargas) primeiro; senão pela descrição */
+  function kgItem(i){ try{ const f=P.kgFoc?P.kgFoc(i.cod||i.c||''):0; if(f>0) return f; }catch(e){} const m=String(i.desc||'').match(/(\d+(?:[.,]\d+)?)\s*(?:X\s*(\d+(?:[.,]\d+)?)\s*)?KG/i); if(!m) return 0; return (+m[1].replace(',','.'))*(m[2]?+m[2].replace(',','.'):1); }
   const qtdIt=i=>i.pend!=null?Math.max(0,+i.pend||0):Math.max(0,+i.qtd||0);
   const pesoAg=xs=>(Array.isArray(xs)?xs:[xs]).reduce((t,x)=>t+(x.itens||[]).reduce((s,i)=>s+qtdIt(i)*kgItem(i),0),0);
   /* 18/12 17h48 ("tem cargas que não estão puxando o peso"): o peso vinha só do PENDENTE dos itens do agendamento — agendamento sem itens
      (só a carga) ou com pendente zerado por faturar antes ficava "—". Com a carga lida do Focco, o peso e os paletes saem dos itens da carga
      (quantidade − cancelada); sem leitura, do agendamento como antes. k = chave para somar cada carga uma vez nos totais. */
-  function pesoTvDe(x){ try{ const cg=x&&x.carga?cargaDoAg(x):null; if(cg&&cg.k!=='ag'){ const its=(cg.it()||[]).filter(i=>(+i.q||0)>0); if(its.length){
-        const kg=its.reduce((t,i)=>t+(+i.q||0)*kgItem({desc:i.d||''}),0); let pal=0; try{ const r=P.agSomaItens?P.agSomaItens(its.map(i=>({c:i.c,d:i.d||'',un:i.un||'',q:+i.q||0}))):null; pal=r&&r.pal>0?r.pal:0; }catch(e){}
+  /* 18/12 17h55 ("o robô pode pegar o peso direto?"): o robô já lê o "Peso líquido da carga" (pl) e o bruto (pb) do Gerenciar cargas.
+     Esse peso vale primeiro; a conta pelos itens fica para quando o robô não tem o peso. Mesma carga em duas empresas: a do agendamento. */
+  function pesoGer(x){ try{ const C=(B.ger&&B.ger.cargas)||{}, z=String(x&&x.carga||'').replace(/\D/g,'').replace(/^0+/,''); if(!z) return 0;
+      const kk=Object.keys(C).find(k=>k.replace(/\D/g,'').replace(/^0+/,'')===z); if(!kk) return 0; const vs=[C[kk]].concat(C[kk].outras||[]);
+      const em=empCurta((x.empresa&&(x.empresa.nome||x.empresa.cod&&('Empresa '+x.empresa.cod)))||''); const v=vs.length>1&&em?(vs.find(c=>empCurta(c.emp)===em)||null):vs[0];
+      const usa=v?[v]:vs; return usa.reduce((t,c)=>t+(+c.pl>0?+c.pl:+c.pb>0?+c.pb:0),0); }catch(e){ return 0; } }
+  function pesoTvDe(x){ const r=pesoTvDe0(x), g=pesoGer(x); if(g>0) return {kg:g,pal:r.pal,k:'c'+String(x.carga).replace(/^0+(?=\d)/,''),ger:true}; return r; }
+  function pesoTvDe0(x){ try{ const cg=x&&x.carga?cargaDoAg(x):null; if(cg&&cg.k!=='ag'){ const its=(cg.it()||[]).filter(i=>(+i.q||0)>0); if(its.length){
+        const kg=its.reduce((t,i)=>t+(+i.q||0)*kgItem({desc:i.d||'',c:i.c}),0); let pal=0; try{ const r=P.agSomaItens?P.agSomaItens(its.map(i=>({c:i.c,d:i.d||'',un:i.un||'',q:+i.q||0}))):null; pal=r&&r.pal>0?r.pal:0; }catch(e){}
         if(kg>0||pal>0) return {kg,pal,k:'c'+String(x.carga).replace(/^0+(?=\d)/,'')}; } } }catch(e){}
     return {kg:pesoAg(x),pal:null,k:'a'+(x&&x._id)}; }
   const kgTvSoma=xs=>{ const vz=new Set(); return xs.reduce((t,x)=>{ const p=pesoTvDe(x); if(vz.has(p.k)) return t; vz.add(p.k); return t+p.kg; },0); };
@@ -652,8 +662,8 @@
   /* marcar o dia pela janela de itens */
   async function itdOk(){ const I=B.tv.itens; if(!I) return; const g=id=>(document.getElementById(id)||{}).value||''; const dia=g('bd-itd-dia'), hora=g('bd-itd-hora'), veic=g('bd-itd-veic');
     if(!dia){ I.err='Escolha o dia.'; P.render(); return; } if(dia<hoje()&&!diaLivre()){ I.err='O dia já passou.'; P.render(); return; } I.err='';
-    try{ if(I.sol){ await liberar(I.id,{dia,hora,veic}); P.toast('Dia marcado: '+dsem(dia)+' '+br(dia)+(hora?' às '+hora:'')+'. A resposta ao representante está em "Copiar resposta".'); }
-      else if(I.ag){ const x=agDe(I.id); if(!x) return; const agora=new Date().toISOString(), o={data:dia,status:'agendado',aberto:true}; if(hora) o.hora=hora;
+    try{ if(I.sol){ if(await liberar(I.id,{dia,hora,veic})==='nao'){ I.err=confMsg(); P.render(); return; } P.toast('Dia marcado: '+dsem(dia)+' '+br(dia)+(hora?' às '+hora:'')+'. A resposta ao representante está em "Copiar resposta".'); }
+      else if(I.ag){ const x=agDe(I.id); if(!x) return; if(!(x.status==='agendado'&&x.data)&&!confirma()){ I.err=confMsg(); P.render(); return; } const agora=new Date().toISOString(), o={data:dia,status:'agendado',aberto:true}; if(hora) o.hora=hora;
         if(x.status==='agendado'&&x.data&&x.data!==dia){ const an=dia<x.data; o.reag=(x.reag||[]).concat([Object.assign({de:x.data,para:dia,motivo:'',em:agora,por:eu()},an?{ant:true}:{})]).slice(-20); if(an) o.antecip=(x.antecip||[]).concat([{de:x.data,em:agora,por:eu()}]).slice(-10); }
         await gravaAg(x,o,(x.status==='agendado'&&x.data?'Dia mudado de '+br(x.data)+' para ':'Agendado para ')+br(dia)+(hora?' às '+hora:'')+' (janela de itens)'); Object.assign(x,o); P.toast('Carga marcada para '+dsem(dia)+' '+br(dia)+(hora?' às '+hora:'')+'.'); }
       I.dia=null; I.hora=null; I.veic=null; }catch(e){ P.erro(e); } P.render(); }
@@ -1716,9 +1726,12 @@
     await P.db().collection('bordosol').doc(id).update(o); Object.assign(s,o); }
   /* 17/12 17h51 ("libera para escolher o dia de agendamento só no meu login" · "confirmar agendamento"): o dono do painel pode confirmar com dia que já passou (os outros, só de hoje em diante) */
   const diaLivre=()=>!!(S.acs&&S.acs.dono);
+  /* 19/12: confirmar o 1º dia só o dono (ou quem ele liberar) — P.agConfirma do agendamentos.js; reagendar continua livre */
+  const confirma=()=>!!(S.acs&&S.acs.dono)||!!(P.agConfirma&&P.agConfirma())||!!(S.uid&&(B.confirmam||[]).includes(S.uid)), confMsg=()=>P.agConfirmaMsg||'Só o dono do painel confirma o primeiro dia.';
   async function liberar(id,pre){ const s=solDe(id); if(pre) B.libF[id]=Object.assign({},pre); const F=B.libF[id]; if(!s||!F) return; const v=x=>(document.getElementById('bd-l-'+x+'-'+id)||{}).value||'';
     if(!pre){ F.dia=v('dia'); F.hora=v('hora'); F.veic=v('veic'); } if(!F.dia){ F.err='Escolha o dia.'; P.render(); return; } if(F.dia<hoje()&&!diaLivre()){ F.err='O dia já passou.'; P.render(); return; }
     try{ const agora=new Date().toISOString(), ags=await agsDosPeds(s.peds||[]); let agId;
+      if(!confirma()&&!(ags.length&&(F.manter||ags.every(x=>x.status==='agendado'&&x.data)))){ F.err=confMsg(); P.render(); return 'nao'; }
       if(ags.length&&F.manter){ for(const x of ags){ if(s.repNome&&x.rep!==s.repNome) await gravaAg(x,{rep:s.repNome},'Representante da solicitação: '+s.repNome); } agId=(F.cargas&&F.cargas[0]&&F.cargas[0].agId)||ags[0]._id; }
       else if(ags.length){ for(const x of ags){ const o={data:F.dia,status:'agendado',aberto:true}; if(F.hora) o.hora=F.hora; if(F.veic&&!x.veiculo) o.veiculo=F.veic; if(s.repNome) o.rep=s.repNome;
           if(x.data&&x.data!==F.dia){ const an=F.dia<x.data; o.reag=(x.reag||[]).concat([Object.assign({de:x.data,para:F.dia,motivo:an?'':'Solicitação do representante',em:agora,por:eu()},an?{ant:true}:{})]).slice(-20); if(an) o.antecip=(x.antecip||[]).concat([{de:x.data,em:agora,por:eu()}]).slice(-10); } /* 07/12: para antes = antecipado */

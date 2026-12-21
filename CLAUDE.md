@@ -1438,6 +1438,11 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v512 — Diário: agenda gravada pela sincronização é recalculada sempre
+- v511 não resolveu na TV (21/12 08h45): o registro do GABRIEL já tinha sido gravado pela sincronização antiga com agKind 'agendado' / agData hoje e agAuto, mas solEm vazio (a solicitação não tem `recebido`; o "sol. 18/12" vem do hist). agEf0 devolvia o gravado quando !e.solEm. A TV da expedição não sincroniza (não é escritório), então nunca corrigia.
+- modulos/bordo.js agEf0: o gravado só vale se !e.solEm && !e.agAuto (gravado pela sincronização = recalcula). sincroniza grava solEm = recebido || hist[0].em.
+- teste-tvagsol (3, com login da TV; v511 falha 1).
+
 ## v511 — Diário: vale o dia atual do agendamento, não o da solicitação
 - Caso (21/12 08h30): R2 Engenharia (carga 2212202602) agendada para 22/12 e o diário mostrava "✓ Agendado p/ hoje · sol. 18/12". A solicitação foi liberada para 21/12 e o agendamento mudou depois; agEf0 usava s.lib.dia.
 - modulos/bordo.js agEf0: solicitação liberada + agendamento ligado (agsVivosEnt) agendado → dia do agendamento (o mais cedo); sem agendamento ligado, o da solicitação como antes.

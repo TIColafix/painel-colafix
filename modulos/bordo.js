@@ -222,7 +222,9 @@
   const kDe=(dAg,dia)=>dAg===dia?'agendado':dAg>dia?'antecipado':'atrasado';
   /* 07/12/2026 (antecipar para hoje): chegou "veio antes" e depois a carga foi antecipada para o dia dele → "✓ Agendado p/ hoje" */
   const antecipouEnt=e=>{ if(!e||e.agKind!=='antecipado') return null; try{ const xs=agsVivosEnt(e).filter(a=>a.status!=='cancelado'&&a.data&&a.data<=e.dia&&antDe(a)); return xs.length?xs[0]:null; }catch(er){ return null; } };
-  const agEf0=e=>{ const k=e.agKind||'sem'; { const a=antecipouEnt(e); if(a) return {k:'agendado',d:e.dia,ant:true}; } if(k!=='sem'&&!e.solEm) return {k,d:e.agData}; const s=solDaEnt(e); if(s&&s.st==='liberado'&&s.lib&&s.lib.dia){
+  const agEf0=e=>{ const k=e.agKind||'sem'; { const a=antecipouEnt(e); if(a) return {k:'agendado',d:e.dia,ant:true}; } /* 21/12 08h45: agKind gravado pela sincronização (agAuto) a partir de uma solicitação SEM data de recebido (solEm vazio) ficava
+       congelado aqui ("agendado p/ hoje" com o agendamento já em 22/12). Gravado pela sincronização = recalcula sempre. */
+    if(k!=='sem'&&!e.solEm&&!e.agAuto) return {k,d:e.agData}; const s=solDaEnt(e); if(s&&s.st==='liberado'&&s.lib&&s.lib.dia){
       /* 21/12 08h30 ("está agendado para amanhã e marcado hoje"): a solicitação guarda o dia da liberação; se o agendamento foi mudado depois
          (reagendado para 22/12), vale o dia ATUAL do agendamento ligado, não o da solicitação */
       const xv=agsVivosEnt(e).filter(a=>a.status==='agendado'&&a.data); if(xv.length){ const d=xv.map(a=>a.data).sort()[0]; return {k:kDe(d,e.dia),d,sol:s}; }
@@ -433,7 +435,7 @@
          solicitação cancelada sai e entra a nova; sem nenhuma, volta para "sem agenda" */
       if(B.lido.sol) for(const e of vs.filter(e=>!ehDesc(e)&&((e.agKind||'sem')==='sem'||e.solEm||e.agAuto))){ const A=agEf(e);
         let up=null; if(A.sol){ const lid=A.sol.lib.agId, ids=(e.agIds||[]).filter(i=>!e.agAuto||i!==e.agAutoAg||i===lid);
-          up={agKind:A.k,agData:A.d,agEm:A.sol.lib.em||null,solEm:A.sol.recebido||null,agAuto:A.sol._id,agAutoAg:lid||null,agIds:lid&&!ids.includes(lid)?ids.concat([lid]):ids}; }
+          up={agKind:A.k,agData:A.d,agEm:A.sol.lib.em||null,solEm:A.sol.recebido||(A.sol.hist&&A.sol.hist[0]&&A.sol.hist[0].em)||null,agAuto:A.sol._id,agAutoAg:lid||null,agIds:lid&&!ids.includes(lid)?ids.concat([lid]):ids}; }
         else if(e.agAuto||e.solEm) up={agKind:'sem',agData:null,agEm:null,solEm:null,agAuto:null,agAutoAg:null,agIds:(e.agIds||[]).filter(i=>i!==e.agAutoAg)};
         if(!up) continue; const mud=Object.keys(up).some(k=>JSON.stringify(e[k]==null?null:e[k])!==JSON.stringify(up[k]==null?null:up[k])); if(!mud||B._agf[e._id+JSON.stringify(up)]) continue; B._agf[e._id+JSON.stringify(up)]=1;
         try{ await P.db().collection('bordo').doc(e._id).update(up); Object.assign(e,up); }catch(er){ console.warn('[bordo] agenda pela solicitação',er&&er.code); } }

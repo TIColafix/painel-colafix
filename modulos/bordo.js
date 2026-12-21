@@ -222,7 +222,11 @@
   const kDe=(dAg,dia)=>dAg===dia?'agendado':dAg>dia?'antecipado':'atrasado';
   /* 07/12/2026 (antecipar para hoje): chegou "veio antes" e depois a carga foi antecipada para o dia dele → "✓ Agendado p/ hoje" */
   const antecipouEnt=e=>{ if(!e||e.agKind!=='antecipado') return null; try{ const xs=agsVivosEnt(e).filter(a=>a.status!=='cancelado'&&a.data&&a.data<=e.dia&&antDe(a)); return xs.length?xs[0]:null; }catch(er){ return null; } };
-  const agEf0=e=>{ const k=e.agKind||'sem'; { const a=antecipouEnt(e); if(a) return {k:'agendado',d:e.dia,ant:true}; } if(k!=='sem'&&!e.solEm) return {k,d:e.agData}; const s=solDaEnt(e); if(s&&s.st==='liberado'&&s.lib&&s.lib.dia) return {k:kDe(s.lib.dia,e.dia),d:s.lib.dia,sol:s}; if(k!=='sem'&&!e.agAuto&&!e.solEm) return {k,d:e.agData};
+  const agEf0=e=>{ const k=e.agKind||'sem'; { const a=antecipouEnt(e); if(a) return {k:'agendado',d:e.dia,ant:true}; } if(k!=='sem'&&!e.solEm) return {k,d:e.agData}; const s=solDaEnt(e); if(s&&s.st==='liberado'&&s.lib&&s.lib.dia){
+      /* 21/12 08h30 ("está agendado para amanhã e marcado hoje"): a solicitação guarda o dia da liberação; se o agendamento foi mudado depois
+         (reagendado para 22/12), vale o dia ATUAL do agendamento ligado, não o da solicitação */
+      const xv=agsVivosEnt(e).filter(a=>a.status==='agendado'&&a.data); if(xv.length){ const d=xv.map(a=>a.data).sort()[0]; return {k:kDe(d,e.dia),d,sol:s}; }
+      return {k:kDe(s.lib.dia,e.dia),d:s.lib.dia,sol:s}; } if(k!=='sem'&&!e.agAuto&&!e.solEm) return {k,d:e.agData};
     const xs=agsVivosEnt(e).filter(a=>(a.status==='agendado'||a.status==='carregado')&&a.data); if(xs.length){ const d=xs.map(a=>a.data).sort()[0]; return {k:kDe(d,e.dia),d,vivo:true}; } return {k:'sem'}; };
   /* 07/12/2026 ("e aparece no diário nas duas abas que foi antecipado?"): agendado p/ hoje cuja carga foi antecipada leva ant={de,…} */
   const agEf=e=>{ const A=agEf0(e); if(A.k!=='agendado'||ehDesc(e)) return A; let a=null; try{ a=agsVivosEnt(e).map(antDe).filter(Boolean)[0]||null; }catch(er){} return a?Object.assign({},A,{ant:a}):A; };

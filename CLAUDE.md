@@ -1438,6 +1438,11 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v511 — Diário: vale o dia atual do agendamento, não o da solicitação
+- Caso (21/12 08h30): R2 Engenharia (carga 2212202602) agendada para 22/12 e o diário mostrava "✓ Agendado p/ hoje · sol. 18/12". A solicitação foi liberada para 21/12 e o agendamento mudou depois; agEf0 usava s.lib.dia.
+- modulos/bordo.js agEf0: solicitação liberada + agendamento ligado (agsVivosEnt) agendado → dia do agendamento (o mais cedo); sem agendamento ligado, o da solicitação como antes.
+- testes/teste-tvagsol.js (2; o código anterior falha 1).
+
 ## v510 — Agendamento sem nº de carga: peso e ligação com o diário pela carga do Focco
 - Caso (21/12 07h53): TV Agendados ainda sem peso e o caminhão da JR (só com a carga 2112202608) em "Sem agenda" com a carga agendada. Causa comum: o agendamento não tem o nº da carga gravado (só pedidos); a TV mostra a carga achada pelos pedidos no Focco (v496), mas o peso (pesoGer) e o diário (agsVivosEnt) só olhavam x.carga.
 - modulos/bordo.js numsCargaAg(x): x.carga ou o nº da carga do Focco achada pelos pedidos (cargaDoAg, "A + B" separado). pesoGer soma pesoGer1 de cada nº; pesoTvDe0 não exige mais x.carga.

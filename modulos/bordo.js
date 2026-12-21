@@ -238,6 +238,10 @@
     try{ agsLocal(e.peds||[]).forEach(a=>m.set(a._id,a)); }catch(er){}
     let cs=[e.carga]; try{ const cg=cargaDaEnt0(e); if(cg&&cg.num) cs.push(cg.num); }catch(er){}
     cs=[...new Set(cs.map(zN).filter(Boolean))]; if(cs.length) pool.forEach(a=>{ if(a.carga&&cs.includes(zN(a.carga))&&a.status!=='cancelado'&&a.status!=='devolvido') m.set(a._id,a); });
+    /* 21/12 07h53 ("não está puxando a agenda pois já tem essa carga agendada"): o caminhão veio só com o nº da carga e o agendamento não tem
+       o nº gravado (só os pedidos). Pelo Gerenciar cargas do Focco: os pedidos dessa carga → agendamentos sem carga (ou com a mesma) desses pedidos. */
+    if(cs.length){ try{ const C=(B.ger&&B.ger.cargas)||{}, ps=new Set(); Object.keys(C).forEach(k=>{ if(!cs.includes(zN(k))) return; [C[k]].concat(C[k].outras||[]).forEach(c=>(c.peds||[]).forEach(p=>{ const n=zN(p.n); if(n) ps.add(n); })); });
+        if(ps.size) pool.forEach(a=>{ if(m.has(a._id)||a.status==='cancelado'||a.status==='devolvido') return; if(a.carga&&!cs.includes(zN(a.carga))) return; if(pedsDe(a).some(p=>ps.has(zN(p)))) m.set(a._id,a); }); }catch(er){} }
     let xs=[...m.values()]; try{ const fset=new Set(focAtuais(e.peds||[]).map(o=>zN(o.num))); if(fset.size) xs=xs.filter(a=>!a.carga||fset.has(zN(a.carga))); }catch(er){} /* pedido que mudou de carga no Focco: vale a carga de agora */
     return xs; }
   const solEmDe=e=>{ const s=solDaEnt(e); return (s&&(s.recebido||(s.hist&&s.hist[0]&&s.hist[0].em)))||(e.agAuto?'':e.solEm)||''; };
@@ -470,14 +474,17 @@
      (quantidade − cancelada); sem leitura, do agendamento como antes. k = chave para somar cada carga uma vez nos totais. */
   /* 18/12 17h55 ("o robô pode pegar o peso direto?"): o robô já lê o "Peso líquido da carga" (pl) e o bruto (pb) do Gerenciar cargas.
      Esse peso vale primeiro; a conta pelos itens fica para quando o robô não tem o peso. Mesma carga em duas empresas: a do agendamento. */
-  function pesoGer(x){ try{ const C=(B.ger&&B.ger.cargas)||{}, z=String(x&&x.carga||'').replace(/\D/g,'').replace(/^0+/,''); if(!z) return 0;
+  /* 21/12 07h53: agendamento sem o nº da carga gravado (a TV mostra a carga achada pelos pedidos no Focco) também pega o peso dessa carga */
+  const numsCargaAg=x=>{ if(x&&x.carga) return [String(x.carga)]; try{ const cg=cargaDoAg(x); if(cg&&cg.k!=='ag'&&cg.num) return String(cg.num).split(/\s*\+\s*/).filter(Boolean); }catch(e){} return []; };
+  function pesoGer(x){ const ns=numsCargaAg(x); return ns.reduce((t,n)=>t+pesoGer1(x,n),0); }
+  function pesoGer1(x,num){ try{ const C=(B.ger&&B.ger.cargas)||{}, z=String(num||'').replace(/\D/g,'').replace(/^0+/,''); if(!z) return 0;
       const kk=Object.keys(C).find(k=>k.replace(/\D/g,'').replace(/^0+/,'')===z); if(!kk) return 0; const vs=[C[kk]].concat(C[kk].outras||[]);
       const em=empCurta((x.empresa&&(x.empresa.nome||x.empresa.cod&&('Empresa '+x.empresa.cod)))||''); const v=vs.length>1&&em?(vs.find(c=>empCurta(c.emp)===em)||null):vs[0];
       const usa=v?[v]:vs; return usa.reduce((t,c)=>t+(+c.pl>0?+c.pl:+c.pb>0?+c.pb:0),0); }catch(e){ return 0; } }
-  function pesoTvDe(x){ const r=pesoTvDe0(x), g=pesoGer(x); if(g>0) return {kg:g,pal:r.pal,k:'c'+String(x.carga).replace(/^0+(?=\d)/,''),ger:true}; return r; }
-  function pesoTvDe0(x){ try{ const cg=x&&x.carga?cargaDoAg(x):null; if(cg&&cg.k!=='ag'){ const its=(cg.it()||[]).filter(i=>(+i.q||0)>0); if(its.length){
+  function pesoTvDe(x){ const r=pesoTvDe0(x), g=pesoGer(x); if(g>0) return {kg:g,pal:r.pal,k:'c'+numsCargaAg(x).map(n=>String(n).replace(/^0+(?=\d)/,'')).join('+'),ger:true}; return r; }
+  function pesoTvDe0(x){ try{ const cg=x?cargaDoAg(x):null; if(cg&&cg.k!=='ag'){ const its=(cg.it()||[]).filter(i=>(+i.q||0)>0); if(its.length){
         const kg=its.reduce((t,i)=>t+(+i.q||0)*kgItem({desc:i.d||'',c:i.c}),0); let pal=0; try{ const r=P.agSomaItens?P.agSomaItens(its.map(i=>({c:i.c,d:i.d||'',un:i.un||'',q:+i.q||0}))):null; pal=r&&r.pal>0?r.pal:0; }catch(e){}
-        if(kg>0||pal>0) return {kg,pal,k:'c'+String(x.carga).replace(/^0+(?=\d)/,'')}; } } }catch(e){}
+        if(kg>0||pal>0) return {kg,pal,k:'c'+(x.carga?String(x.carga):String(cg.num||x._id)).replace(/^0+(?=\d)/,'')}; } } }catch(e){}
     return {kg:pesoAg(x),pal:null,k:'a'+(x&&x._id)}; }
   const kgTvSoma=xs=>{ const vz=new Set(); return xs.reduce((t,x)=>{ const p=pesoTvDe(x); if(vz.has(p.k)) return t; vz.add(p.k); return t+p.kg; },0); };
   const fT=kg=>kg>=1000?(kg/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' t':Math.round(kg).toLocaleString('pt-BR')+' kg';

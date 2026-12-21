@@ -1438,6 +1438,11 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v516 — Favoritos na lateral
+- Pedido (21/12 13h41): "deixar um favoritos nessa lateral (programação, silos, almox, expedição)… uma estrela onde eu aperte… e fique direto, sem estar recolhido".
+- js/99e-favoritos.js (nova parte, em carregar.js e no sw.js): botão ☆ "Favoritar" ao lado do nome da tela no topo (#crumb); ★ "Favorito" quando já está. Bloco "★ Favoritos" no alto do #navlist, sempre aberto (não recolhe), na ordem em que foram marcados; telas sem permissão não aparecem. Nome genérico (Visão geral, Painel…) leva o módulo: "Silos · Visão geral". Guardado em perfis/{uid}.favs (+ localStorage), qualquer login.
+- testes/teste-favoritos.js (8). Testes de menu iguais à base.
+
 ## v515 — Diário: a agenda é a da CARGA, não a do pedido
 - Caso (21/12, diagnóstico do GABRIEL nº 6): carga 2212202602 (agendamento p170809, 22/12) + pedido 170823 no registro com agendamento SÓ DE PEDIDO (p170823, sem carga, hoje; solicitação liberada para 21/12 e marcada com diário 6). A portaria gravou "agendado/hoje" pelo dia mais cedo. A usuária: "estamos agendando cargas, não pedidos".
 - modulos/bordo.js agsDaCargaEnt(e): agendamentos ligados ao caminhão COM nº de carga = carga do caminhão (e.carga ou a do Focco). agEf0: se existem, a agenda é a deles; o gravado na chegada só fica se o dia dele é um desses dias (e não é agAuto). A solicitação só aparece se o agendamento dela é da carga. Sem agendamento com carga, tudo como antes.

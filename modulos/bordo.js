@@ -227,7 +227,16 @@
   const kDe=(dAg,dia)=>dAg===dia?'agendado':dAg>dia?'antecipado':'atrasado';
   /* 07/12/2026 (antecipar para hoje): chegou "veio antes" e depois a carga foi antecipada para o dia dele → "✓ Agendado p/ hoje" */
   const antecipouEnt=e=>{ if(!e||e.agKind!=='antecipado') return null; try{ const xs=agsVivosEnt(e).filter(a=>a.status!=='cancelado'&&a.data&&a.data<=e.dia&&antDe(a)); return xs.length?xs[0]:null; }catch(er){ return null; } };
-  const agEf0=e=>{ const k=e.agKind||'sem'; { const a=antecipouEnt(e); if(a) return {k:'agendado',d:e.dia,ant:true}; } /* 21/12 08h45: agKind gravado pela sincronização (agAuto) a partir de uma solicitação SEM data de recebido (solEm vazio) ficava
+  /* 21/12 09h54 ("estamos agendando cargas, não pedidos"): o GABRIEL levava a carga 2212202602 (agendada 22/12) e tinha no registro também o
+     pedido 170823, com um agendamento antigo SÓ DE PEDIDO (sem carga) para hoje → "agendado p/ hoje". Quando o caminhão tem carga e existe
+     agendamento COM esse nº de carga, a agenda é a da carga; agendamento só de pedido não decide. O que a portaria gravou na chegada continua
+     valendo se bate com o dia da carga (atrasado/antecipado da chegada não muda). */
+  const zNc=x=>String(x||'').replace(/\D/g,'').replace(/^0+/,'');
+  const agsDaCargaEnt=e=>{ if(!e||ehDesc(e)) return []; let cs=[e.carga]; try{ const cg=cargaDaEnt0(e); if(cg&&cg.num) cs=cs.concat(String(cg.num).split(/\s*\+\s*/)); }catch(er){}
+    cs=[...new Set(cs.map(zNc).filter(Boolean))]; if(!cs.length) return []; return agsVivosEnt(e).filter(a=>a.carga&&cs.includes(zNc(a.carga))&&a.status==='agendado'&&a.data); };
+  const agEf0=e=>{ const k=e.agKind||'sem'; { const a=antecipouEnt(e); if(a) return {k:'agendado',d:e.dia,ant:true}; }
+    { const cg=agsDaCargaEnt(e); if(cg.length){ const ds=cg.map(a=>a.data).sort(); if(k!=='sem'&&e.agData&&ds.includes(e.agData)&&!e.agAuto) return {k,d:e.agData};
+        const s=solDaEnt(e), d=ds[0]; return Object.assign({k:kDe(d,e.dia),d},s&&s.lib&&cg.some(a=>a._id===s.lib.agId)?{sol:s}:{}); } } /* 21/12 08h45: agKind gravado pela sincronização (agAuto) a partir de uma solicitação SEM data de recebido (solEm vazio) ficava
        congelado aqui ("agendado p/ hoje" com o agendamento já em 22/12). Gravado pela sincronização = recalcula sempre. */
     if(k!=='sem'&&!e.solEm&&!e.agAuto) return {k,d:e.agData}; const s=solDaEnt(e); if(s&&s.st==='liberado'&&s.lib&&s.lib.dia){
       /* 21/12 08h30 ("está agendado para amanhã e marcado hoje"): a solicitação guarda o dia da liberação; se o agendamento foi mudado depois
@@ -1904,7 +1913,7 @@
     let cg=null; try{ const c=cargaDaEnt0(e); cg=c&&{k:c.k,num:c.num,emp:c.emp}; }catch(er){ cg='erro '+er.message; }
     const s=solDaEnt(e), out={ent:{ord:e.ord,dia:e.dia,mot:e.mot,cli:e.cli,peds:e.peds,carga:e.carga,agIds:e.agIds,agKind:e.agKind,agData:e.agData,solEm:e.solEm,agAuto:e.agAuto,agAutoAg:e.agAutoAg},
       agenda:agEf(e), cargaDaEnt:cg, ags:agsVivosEnt(e).map(ag), sol:s&&{id:s._id,st:s.st,peds:s.peds,cli:s.cli,recebido:s.recebido,lib:s.lib,diario:s.diario}, versao:(document.querySelector('script[src*="sw"]')||{}).src||''};
-    const t=JSON.stringify(out,null,1); try{ navigator.clipboard.writeText(t); }catch(er){} console.log(t); return 'Copiado. Cole na conversa com o Claude.'; };
+    const t=JSON.stringify(out,null,1); try{ navigator.clipboard.writeText(t).catch(()=>{}); }catch(er){} console.log(t); return 'Copiado. Cole na conversa com o Claude.'; };
 
   /* ---------- redesenhar sem perder o campo em que a pessoa está digitando ---------- */
   function rr(){ const a=document.activeElement, id=a&&a.id, s=a&&a.selectionStart; P.render(); if(id){ const n=document.getElementById(id); if(n){ n.focus(); try{ if(s!=null) n.setSelectionRange(s,s); }catch(e){} } } }

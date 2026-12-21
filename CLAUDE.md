@@ -1438,6 +1438,12 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v515 — Diário: a agenda é a da CARGA, não a do pedido
+- Caso (21/12, diagnóstico do GABRIEL nº 6): carga 2212202602 (agendamento p170809, 22/12) + pedido 170823 no registro com agendamento SÓ DE PEDIDO (p170823, sem carga, hoje; solicitação liberada para 21/12 e marcada com diário 6). A portaria gravou "agendado/hoje" pelo dia mais cedo. A usuária: "estamos agendando cargas, não pedidos".
+- modulos/bordo.js agsDaCargaEnt(e): agendamentos ligados ao caminhão COM nº de carga = carga do caminhão (e.carga ou a do Focco). agEf0: se existem, a agenda é a deles; o gravado na chegada só fica se o dia dele é um desses dias (e não é agAuto). A solicitação só aparece se o agendamento dela é da carga. Sem agendamento com carga, tudo como antes.
+- bordoDiag: a cópia que falha (foco no console) não dá mais erro.
+- teste-tvagsol (4; o código anterior falha 1). Demais testes do diário/solicitações iguais à base.
+
 ## v514 — Diário: solicitação errada pelo nome do cliente e agendamento herdado
 - Caso (21/12 09h25): JR Com de Cimento com dois caminhões hoje. RODRIGO (carga 2112202611, sem agendamento — está em "Do Focco, sem agendamento") aparecia "✓ Agendado p/ hoje · sol. 18/12": solDaEnt achava PELO NOME a solicitação do INACIO (carga 2112202608, liberada para hoje) e a sincronização gravava nele o agendamento dela (agAutoAg em agIds), que depois entrava também pela carga (cargaDaEnt).
 - Provável causa também do GABRIEL (R2, nº 6).

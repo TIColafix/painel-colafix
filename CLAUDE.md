@@ -1438,6 +1438,11 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v517 — Caminhão finalizado fecha o agendamento ligado depois
+- Caso (21/12 15h03): ASA (carga 1712202606), agendada 22/12, finalizada hoje (nº 8, 11:41), continuava "agendado" em amanhã. Ao Finalizar só fecham os agendamentos já ligados (agIds/pedidos); o desta carga só ligou depois (pela carga do Focco) → contaria amanhã no Peso, Faltam chegar, Cargas do dia (PCP) e em Não compareceram.
+- modulos/bordo.js sincroniza (escritório): caminhão de hoje finalizado → agendamentos abertos 'agendado' ligados (agsVivosEnt) = carregado, carregadoDia = dia do caminhão, antecipado (antCarregou) se era depois. Uma vez por agendamento (_fimFeito).
+- testes/teste-fimcarrega.js (3; o código anterior falha 1). Demais iguais à base.
+
 ## v516 — Favoritos na lateral
 - Pedido (21/12 13h41): "deixar um favoritos nessa lateral (programação, silos, almox, expedição)… uma estrela onde eu aperte… e fique direto, sem estar recolhido".
 - js/99e-favoritos.js (nova parte, em carregar.js e no sw.js): botão ☆ "Favoritar" ao lado do nome da tela no topo (#crumb); ★ "Favorito" quando já está. Bloco "★ Favoritos" no alto do #navlist, sempre aberto (não recolhe), na ordem em que foram marcados; telas sem permissão não aparecem. Nome genérico (Visão geral, Painel…) leva o módulo: "Silos · Visão geral". Guardado em perfis/{uid}.favs (+ localStorage), qualquer login.

@@ -444,8 +444,15 @@
     if(r.bottom+4+h>innerHeight-8&&r.top-4-h>8){ m.style.top=(r.top-4-h)+'px'; } else m.style.top=Math.min(r.bottom+4,innerHeight-8-h)+'px'; m.style.visibility='visible'; }
   if(!window.__bdMnPos){ window.__bdMnPos=1; addEventListener('scroll',()=>mnPos(),true); addEventListener('resize',()=>mnPos()); }
   let _sinc=false; B._pdq=B._pdq||{}; B._agf=B._agf||{};
+  const _fimFeito=new Set();
   async function sincroniza(){ if(_sinc||!escritorio()||!B.lido.dia) return; _sinc=true;
     try{ const h=hoje(), vs=vivos(B.ent);
+      /* 21/12 15h03 ("esse de amanhã foi carregado hoje, não vai atrapalhar?"): caminhão FINALIZADO hoje cuja carga/agendamento só ficou ligado
+         depois (pela carga do Focco/pedidos) continuava "agendado" para amanhã → contava amanhã no Peso, Faltam chegar, Cargas do dia (PCP) e
+         depois em Não compareceram. Agora: agendamento aberto ligado a caminhão finalizado = carregado no dia do caminhão (antecipado, se era depois). */
+      if(B.lido.ag) for(const e of vs.filter(e=>!e.des&&(e.et||{}).fim&&!ehDesc(e))){ let xs=[]; try{ xs=agsVivosEnt(e).filter(x=>x.aberto&&x.status==='agendado'&&!_fimFeito.has(x._id)); }catch(er){}
+        for(const x of xs){ _fimFeito.add(x._id); const em=typeof e.et.fim==='string'?e.et.fim:new Date().toISOString(), ac=antCarregou(x,em,e.dia);
+          try{ await gravaAg(x,Object.assign({status:'carregado',aberto:false,fechadoEm:em,carregadoEm:em,carregadoDia:e.dia},ac||{}),'Carregado (diário de bordo nº '+e.ord+', finalizado '+hm(em)+')'+(ac?' · antecipado (era '+br(x.data)+')':'')+' (automático)'); }catch(er){ console.warn('[bordo] fim→carregado',er&&er.code); } } }
       if(B.lido.ag) for(const e of vs.filter(e=>!e.des&&!(e.et||{}).fim&&!!e.prio!==entPrioAg(e))){ try{ await P.db().collection('bordo').doc(e._id).update({prio:entPrioAg(e)}); e.prio=entPrioAg(e); }catch(er){} }
       /* 03/12: chegou como "sem agenda" mas a solicitação dele estava liberada → grava a agenda certa no registro */
       /* 03/12 ("colocamos 07/12, cancelamos e fizemos um novo, ainda puxa o errado"): quem foi corrigido pela solicitação é conferido de novo;

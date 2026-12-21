@@ -1910,6 +1910,25 @@
       ${out.length?`<div class="bd-psec"><h2>Já saíram hoje <span>${out.length}</span></h2><ul class="bd-pl3">${out.slice().reverse().map(saiu).join('')}</ul></div>`:''}</div>`; }
   P.bordoPort=vPort;
   /* 10/12/2026 · separação de picados (modulos/separacao.js): usa as mesmas cargas do diário sem mudar nada no faturamento */
+  /* 21/12 16h ("supervisor de produção com tablet: ver o que vai sair no dia, layout parecido com o ranking, e o que precisa sair para cada
+     motorista do diário — as informações do PDF do que falta carregar, só que fácil de ver"): dados para a tela do supervisor (js/99f).
+     Só lê (não sincroniza: o supervisor não é escritório). */
+  P.bordoSup={ iniciar:()=>{ try{ iniciar(); }catch(e){} }, pronto:()=>!!(B.lido&&B.lido.dia),
+    patio:()=>{ const h=B.diaLive||hoje(); const xs=vivos(B.ent||[]).filter(e=>!e.des&&!e.fora&&!ehDesc(e)&&e.cheg&&(e.dia===h||diaDe(e.cheg)===h)&&!(e.et||{}).fim&&!emPern(e));
+      return xs.map(e=>{ let cg=null, its=[]; try{ cg=cargaDaEnt(e); its=cg&&typeof cg.it==='function'?(cg.it()||[]).filter(i=>+i.q>0):[]; }catch(er){}
+        const emp=cg&&cg.emp||'', S1=P.agSomaItens?P.agSomaItens(its.map(i=>({c:i.c,d:i.d,un:i.un,q:+i.q}))):null;
+        const it=its.map(i=>{ const em=empCurta(i.emp||emp), es=estDe(em,i.c), pl=S1&&S1.porCod[String(i.c).toUpperCase()], q=+i.q||0; /* porCod = paletes do código na carga */
+          return {c:i.c||'',d:i.d||'',un:i.un||'',q,pal:pl>0?pl:null,em,est:es,falta:es==null?null:Math.max(0,q-Math.max(0,es)),fat:!!i.fatd}; });
+        const et=e.et||{}, A=(()=>{ try{ return agEf(e); }catch(er){ return null; } })();
+        return {id:e._id,ord:e.ord,mot:e.mot||'',placa:e.placa||'',cli:(cg&&cg.cli)||e.cli||'',carga:String((cg&&cg.num)||e.carga||'').replace(/^0+(?=\d)/,''),emp:empCurta(emp),cheg:e.cheg,veic:e.veic||'',
+          et:{sep:!!(cg&&cg.num&&(()=>{ try{ return sepDe(cg.num); }catch(er){ return null; } })()),fat:!!et.fat,carr:!!et.carr,mix:!!et.mix},ag:A&&A.k||'',agData:A&&A.d||'',pal:S1&&S1.pal||0,itens:it,semItens:!it.length}; })
+        .sort((a,b)=>String(a.cheg).localeCompare(String(b.cheg))); },
+    sai:per=>{ const sal=B.rk; try{ B.rk={src:'ag',per:per||'hoje',ord:'q'}; const R=rkDados(), dias=rkDias(per||'hoje');
+        const arr=R.L||[];
+        return {dias,nC:R.nC||0,semIt:R.semIt||0,ls:arr.map(o=>{ const c=String(o.c||'').toUpperCase(), es=['Colafix','Fixcol'].map(em=>estDe(em,c)).filter(v=>v!=null), est=es.length?es.reduce((a,b)=>a+b,0):null;
+          const S1=P.agSomaItens?P.agSomaItens([{c:o.c,d:o.d,un:o.un,q:o.q}]):null;
+          return {c:o.c,d:o.d,un:o.un,q:o.q,pal:S1&&S1.pal||0,cam:o.cam?o.cam.size:(o.cs?o.cs.size:0),pd:o.pd||{},est,produzir:est==null?null:Math.max(0,o.q-Math.max(0,est))}; }).sort((a,b)=>b.q-a.q)}; }
+      catch(e){ console.warn('[bordo] sai',e); return {dias:[],nC:0,semIt:0,ls:[]}; } finally{ B.rk=sal; } } };
   P.bordoSep={B,iniciar:()=>iniciar(),ouvir:(k,mk,cb)=>ouvir(k,mk,cb),cargaDe:e=>cargaDaEnt0(e),palSc:(q,pp,un)=>palSc(q,pp,un),vivos:xs=>vivos(xs),hm:x=>hm(x),eu:()=>eu(),pode:()=>pode()};
   /* 28/11/2026: o Agendamentos confirma a data e libera a solicitação do representante pelos mesmos passos do "Liberar" daqui */
   P.bordoSolDe=peds=>{ const ps=(peds||[]).map(String); return (B.sol||[]).filter(s=>s.aberto!==false&&s.st!=='cancelado'&&(s.peds||[]).some(p=>ps.includes(String(p)))); };

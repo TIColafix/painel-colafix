@@ -1438,6 +1438,26 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v520 — Conversa "Produção" (grupo) e supervisor mais leve
+- 16h55 ("um chat que nem o da separação para falar com o meu login e o do Marcelo · tipo um grupo"): js/99g-supchat.js (nova parte). supchat/{id} {txt,em,por,nome}; config/supchat.membros (a administradora escolhe em "Participantes"; ela e o tablet supprod sempre entram); lido em perfis/{uid}.supchatLido + localStorage. Tablet do supervisor: aba "Conversa" (badge de não lidas, bip e aviso). Painel de quem participa: botão "Produção" fixo no canto (#sc-bt, não aparece em TV/totem) e janela #sc-jan.
+- 16h56 ("tudo nesse login tem que ser rápido e fluido; não precisa por enquanto pegar o saldo"): Pátio agora e Sai hoje sem estoque/produzir (só quantidade, paletes, cargas); patio()/sai() guardados 4 s (spMemo); filtros do pátio: Todos · Falta carregar · Colafix · Fixcol.
+- teste-supervisor (22, com a conversa).
+
+## v519 — Supervisor: foto do cadastro do item; paletes do pátio
+- 16h43 ("já está cadastrado no cadastro do item"): a foto já existia (itemfotos/<código> {f}, desde 13/12, cache S.itFoto/itFotoLe, a mesma do Ranking da TV). js/99f pfImg usa itFotoLe/S.itFoto; a tela "Fotos dos produtos" e a coleção prodfotos da v518 saíram (não subir testes/teste-prodfotos.js). Sem foto: o quadro da embalagem.
+- Pátio agora: paletes do item eram q ÷ porCod (porCod já é o nº de paletes) → 960 sc mostrava 96 pal.; agora 10 pal.
+
+## v518 — Tablet do supervisor de produção + fotos dos produtos
+- Pedido (21/12 15h54–16h25): supervisor de produção com tablet no lugar dos operadores (não se adaptaram ao posto). Todas as linhas · login do tablet · sem crachá e sem bipar folha por enquanto · o posto continua · premix com o almox · "ver o que vai sair no dia, layout parecido com o ranking" · "o que precisa sair para cada motorista do diário (PDF do que falta carregar), visual fácil" · "imagem do produto, layout mais premium".
+- js/99f-supervisor.js (nova parte): cargo "supprod" (mods ['tablet']) abre o Posto da linha (js/28) adaptado — spOn() liga poOn; todas as linhas; T.p = o próprio login ("Nome · supervisor"); tela inicial com abas Linhas · Pátio agora · Sai hoje; Voltar/Pronto voltam para ela; ociosidade 5 min. Preview: ?totem=1&sup=1 (administradora).
+  - Linhas: cartão por linha (ordem rodando, barra, parada, "Sem apontar há Xh" depois de 2 h, chamado), parada primeiro; botões Apontar/Material (abrem a ordem rodando direto; sem ordem rodando, escolhe entre as abertas da linha), Parou/Voltou (popar com a linha escolhida), Manutenção (poch). Apontamento continua indo para o PCP conferir (apontpend, operador "Nome · supervisor").
+  - Pátio agora: Painel.bordoSup.patio() (modulos/bordo.js): caminhões de hoje no pátio (sem finalizados, desistentes, descarga, pernoite), itens da carga (q>0), paletes, estoque do Focco por empresa (estDe) → Tem estoque / Tem X · faltam Y / Sem estoque · produzir Y / Faturado / Sem leitura; selos Separado/Faturado/Carregado; tempo no pátio (amarelo >1 h, vermelho >2 h); quem tem falta primeiro; filtros.
+  - Sai hoje: Painel.bordoSup.sai(per) = rkDados do Ranking dos Agendados (Hoje / Amanhã / Próximos 5 dias), estoque Colafix+Fixcol e Produzir = sai − estoque; pesquisa de material.
+  - Classes com prefixo spv- (o .sp-* já é da tela dividida — a 1ª versão pegou .sp-in, que tem pointer-events:none).
+- Fotos: prodfotos/{CÓDIGO} {img dataURL ≈480 px <90 KB}; tela Ajustes › Fotos dos produtos (botão em Itens; administradora ou quem edita itens), câmera do celular/tablet. Sem foto: quadro com a embalagem (saco, caixa, balde, granel) e o código.
+- modulos/agendamentos.js P.agCfgPal(): carrega config/agendamentos (por palete) para quem não tem o módulo.
+- testes/teste-supervisor.js (18), testes/teste-prodfotos.js (5). posto/totem: mesmas falhas da base (1 cada).
+
 ## v517 — Caminhão finalizado fecha o agendamento ligado depois
 - Caso (21/12 15h03): ASA (carga 1712202606), agendada 22/12, finalizada hoje (nº 8, 11:41), continuava "agendado" em amanhã. Ao Finalizar só fecham os agendamentos já ligados (agIds/pedidos); o desta carga só ligou depois (pela carga do Focco) → contaria amanhã no Peso, Faltam chegar, Cargas do dia (PCP) e em Não compareceram.
 - modulos/bordo.js sincroniza (escritório): caminhão de hoje finalizado → agendamentos abertos 'agendado' ligados (agsVivosEnt) = carregado, carregadoDia = dia do caminhão, antecipado (antCarregou) se era depois. Uma vez por agendamento (_fimFeito).

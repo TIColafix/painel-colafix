@@ -379,6 +379,8 @@
   function editar(id){ const x=deId(id); if(!x) return; A.ed={id}; janela(x); }
   P.agAbrir=id=>{ if(deId(id)) editar(id); };
   /* 02/12/2026: paletes, unidades e peso de uma lista de itens (para a janela da carga na TV do diário) */
+  /* 21/12: o tablet do supervisor (sem o módulo de Agendamentos) precisa do "por palete" para os paletes do pátio e do que sai */
+  let cfgPalLido=false; P.agCfgPal=()=>{ if(cfgPalLido||!P.db()) return; cfgPalLido=true; P.db().doc('config/agendamentos').get().then(g=>{ if(g.exists) A.cfg=Object.assign({transps:[],pp:{}},A.cfg||{},g.data()); P.rerender(); }).catch(()=>{ cfgPalLido=false; }); };
   P.agSomaItens=its=>{ try{ const r=soma([{itens:(its||[]).map(i=>({cod:i.c,desc:i.d||'',un:i.un||'',qtd:+i.q||0,pend:+i.q||0}))}]); return {pal:r.pal,semPal:r.semPal,un:r.un,kg:r.kg||0,porCod:Object.fromEntries(r.it.map(o=>[String(o.cod).toUpperCase(),o.pal]))}; }catch(e){ return null; } };
   const val=s=>{ const e=A.jan&&A.jan.el.querySelector(s); return e?String(e.value||'').trim():''; };
   async function salvarCfg(o){ try{ await P.db().doc('config/agendamentos').set(o,{merge:true}); Object.keys(o).forEach(k=>{ A.cfg[k]=typeof o[k]==='object'&&!Array.isArray(o[k])?Object.assign({},A.cfg[k]||{},o[k]):o[k]; }); }catch(e){ console.warn('[agend] config',e); } }

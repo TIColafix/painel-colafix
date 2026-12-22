@@ -1438,6 +1438,17 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v522 — Tablet do supervisor no aparelho de verdade
+- Foto do tablet (22/12 11h35): "não precisa da câmera; não está cabendo na tela; tudo que eu aperto abre o teclado e não dá pra enxergar".
+  - Causa do teclado: o campo invisível do coletor (#cr-cap, js/18) ganha o foco a cada toque. js/99f: no supervisor o #cr-cap não existe; nos outros tablets fica com inputmode="none" (o coletor físico continua digitando).
+  - Câmera: ttCamLiga não liga e poCamOff = true no supervisor.
+  - Campos de quantidade (po-av, po-pmq, po-pp) readonly + inputmode none, sem foco automático (poFoco), com teclado numérico na tela (2 linhas de 6, "Digitando: avulsos · toque no campo para trocar"); hora do "Começar a ordem" readonly. Tela de apontar compacta; .cq-main rola e os blocos não encolhem por cima uns dos outros (flex:none).
+  - Parada aberta há mais de 20 h: "Parada desde dd/mm" + "se a linha já voltou, toque em Voltou" (antes "Parada há 931h34").
+- 11h40 "uma tela tipo o monitor do rancho": aba Ranchos = vDiario em modo monitor dentro do tablet (sem o ✕/relógio/logo dele).
+- 11h42 "se ver que não é aquela ordem que está rodando, pode selecionar qual ordem está em cada linha": spRodando(l) = ordem começada (otAtivaNaLinha, prodSeg aberto) ou ordemRodando; "Não é esta? Trocar ordem" no cartão → lista das ordens abertas da linha → otIniciar agora (fecha a que estava rodando).
+- js/99g: prefixo sc- → pch- (o tablet já tinha data-act "sc-abre" e classe .sc-x).
+- teste-supervisor (27). teste-tablet/teste-totem: mesmos timeouts da base.
+
 ## v521 — Controle PCP: Buscar item e situação do item assertiva
 - Pedido (22/12 11h23): "melhorar essa tela, mais completa e assertiva; pesquisa por item pra saber a situação dele; me indique mais coisa".
 - js/99h-item-situacao.js (nova parte): botão "Buscar item" na TV do Controle PCP (depois do Por linha · Cargas do dia) e nas Cargas do dia → janela isx-jan com busca por código/nome (Enter abre o 1º; na Análise primeiro, depois prefixo, depois situação) → cgdAbre(c).

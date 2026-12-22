@@ -19,7 +19,7 @@ function spPessoa(){ const n=(S.nomes&&S.nomes[S.uid])||(S.acs&&S.acs.doc&&S.acs
 function spGaranteP(){ const T=S.tt; if(!T.p) T.p=spPessoa(); T.ult=Date.now(); return T.p; }
 const spN=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:1});
 const spHm=iso=>{ if(!iso) return ''; const d=new Date(iso); return isNaN(d)?'':pad(d.getHours())+':'+pad(d.getMinutes()); };
-const spAbas=[['linhas','Linhas'],['patio','Pátio agora'],['sai','Sai hoje']];
+const spAbas=[['linhas','Linhas'],['ranchos','Ranchos'],['patio','Pátio agora'],['sai','Sai hoje']];
 /* 21/12 16h56 ("tudo nesse login tem que ser rápido e fluido; não precisa por enquanto pegar o saldo"): sem estoque/produzir; as contas do
    pátio e do que sai são guardadas por 4 s (o desenho da tela acontece a cada dado novo e não refaz a conta toda vez) */
 const spCache={}; function spMemo(k,fn){ const c=spCache[k], ag=Date.now(); if(c&&ag-c.t<4000) return c.v; const v=fn(); spCache[k]={t:ag,v}; return v; }
@@ -37,9 +37,21 @@ function pfImg(c,d,tam){ tam=tam||64; const k=String(c||'').toUpperCase(); try{ 
   const [fam,bg,fg]=pfFam(c,d), cx=fam==='caixa'?'<rect x="9" y="14" width="30" height="24" rx="3"/><path d="M9 21h30M20 14v7M28 14v7"/>':fam==='balde'?'<path d="M12 15h24l-3 24H15z"/><path d="M12 15c0-4 24-4 24 0"/>':fam==='granel'?'<path d="M8 38l16-22 16 22z"/>':'<path d="M14 10h20l3 6v20a3 3 0 0 1-3 3H14a3 3 0 0 1-3-3V16z"/><path d="M11 16h26M18 24h12"/>';
   return `<span class="spv-ft vz" style="width:${tam}px;height:${tam}px;background:${bg};color:${fg}" title="Sem foto no cadastro do item (${esc(fam)})"><svg viewBox="0 0 48 48" aria-hidden="true">${cx}</svg><b>${esc(k.slice(0,6))}</b></span>`; }
 /* ---------- Linhas ---------- */
+/* 22/12 11h42 ("se ele ver que não é aquela ordem que está rodando, pode selecionar qual ordem está em cada linha"): a ordem da linha é a que
+   foi COMEÇADA (prodSeg aberto, js/32); sem nenhuma começada, a de antes (última apontada / mais antiga do dia). "Trocar ordem" lista as ordens
+   abertas da linha (de hoje para trás primeiro) e começa a escolhida agora — a que estava rodando nessa linha é fechada, como no posto. */
+function spRodando(l){ try{ const a=typeof otAtivaNaLinha==='function'?otAtivaNaLinha(l):null; if(a&&a.status==='aberta') return a; }catch(e){} return ordemRodando(l); }
+function spTrocaH(l){ const h=hojeStr(), at=spRodando(l), xs=ordAbertas().filter(o=>o.linha===l).sort((a,b)=>{ const da=dataEf(a)||'9', db=dataEf(b)||'9'; return (da<=h?0:1)-(db<=h?0:1)||da.localeCompare(db)||String(a.num).localeCompare(String(b.num)); }).slice(0,14);
+  return `<section class="spv-tr"><header><h2>Qual ordem está rodando na ${esc(l)}?</h2><button type="button" class="spv-trx" data-act="spv-troca" data-l="" aria-label="Fechar">×</button></header>
+    ${xs.length?`<div class="spv-trl">${xs.map(o=>{ const d=dataEf(o), tot=+o.total||0, ent=entregueDe(o), eu=at&&at._id===o._id; return `<button type="button" class="spv-tro${eu?' on':''}" data-act="spv-trok" data-id="${esc(o._id)}" ${eu?'aria-current="true"':''}><b>Ordem ${esc(o.num)}</b><span>${esc(String(o.produto||'').replace(/^\S+\s+-\s+/,''))}</span><small>${d?(d===h?'hoje':d<h?'de '+dm(d)+' (atrasada)':dm(d)):'sem dia'} · ${fQ(ent)} de ${fQ(tot)} ${esc(ttUn(o))}${eu?' · <b>rodando agora</b>':''}</small></button>`; }).join('')}</div>`:'<div class="cq-vz">Esta linha não tem ordem aberta.</div>'}
+    <p class="spv-nota">Tocar numa ordem começa ela agora; a que estava rodando na ${esc(l)} é fechada.</p></section>`; }
+async function spTrocaOk(id){ const o=ordById(id), T=S.tt; if(!o||T.enviando) return; T.enviando=true;
+  try{ const at=spRodando(o.linha); if(!(at&&at._id===o._id&&typeof otAberto==='function'&&otAberto(o))){ const outra=await otIniciar(o,new Date().toISOString(),spGaranteP().nome,null); toast('Ordem '+o.num+' rodando na '+o.linha+(outra?' · ordem '+outra.num+' fechada':'')+'.'); }
+    S.sp.troca=''; }catch(e){ console.warn('[supervisor] trocar ordem',e); T.msg='Não foi possível trocar a ordem. Confira a internet.'; } T.enviando=false; render(); }
+
 function spUltAp(o){ let u=''; try{ entregasDe(o._id).forEach(e=>{ const t=e.em||e.quando||e.criado||''; if(t>u) u=t; }); (S.apPend||[]).filter(p=>p.ordem===o._id).forEach(p=>{ if((p.em||'')>u) u=p.em; }); }catch(e){} return u; }
 function spLinhas(){ const L=linhasOrd();
-  const cards=L.map(l=>{ const e=poEstLinha(l), o=ordemRodando(l), par=poParAberta(l); let pr='', al='', ord=2;
+  const cards=L.map(l=>{ const e=poEstLinha(l), o=spRodando(l), par=poParAberta(l); let pr='', al='', ord=2;
     if(o){ const tot=+o.total||0, ent=entregueDe(o), pc=tot>0?Math.min(100,Math.round(ent/tot*100)):0, un=ttUn(o), ua=spUltAp(o), sem=ua?Date.now()-new Date(ua).getTime():null;
       pr=`<div class="spv-bar"><i style="width:${pc}%"></i></div><div class="spv-q"><b>${fQ(ent)}</b> de ${fQ(tot)} ${esc(un)} <small>${pc}%</small></div>`;
       if(!par&&sem!=null&&sem>2*36e5) al=`<div class="spv-al warn">Sem apontar há ${ltvMin(sem)} · último às ${spHm(ua)}</div>`;
@@ -49,20 +61,22 @@ function spLinhas(){ const L=linhasOrd();
     const c=par?'crit':e.c==='arr'?'arr':al?'warn':o?'ok':'';
     const prod=o?`<div class="spv-op">Ordem ${esc(o.num)} · ${esc(String(o.produto||'').replace(/^\S+\s+-\s+/,''))}</div>`:'<div class="spv-op spv-mut">Sem ordem programada agora</div>';
     const bt=(a,cls,ic,t)=>`<button class="spv-bt ${cls}" data-act="${a}" data-l="${esc(l)}">${ic}<span>${t}</span></button>`;
-    return {ord,l,h:`<section class="spv-ln ${c}"><header><h2>${esc(l)}</h2><span class="spv-st ${c}">${esc(par?'Parada há '+ltvMin(Date.now()-new Date(par.inicio)):e.c==='arr'?'Sendo arrumada':o?'Produzindo':'Sem ordem')}</span></header>
-      ${prod}${pr}${par?`<div class="spv-al crit">${esc(par.motivo==='A definir'?'Motivo a definir':par.motivo)} · desde ${hora(par.inicio)}</div>`:''}${al}${e.ch?`<div class="spv-al info">${esc(e.ch)}</div>`:''}
-      <div class="spv-bts">${bt('spv-ap','ok','<b>+</b>','Apontar')}${par?bt('spv-par','ok','<b>▶</b>','Voltou'):bt('spv-par','crit','<b>■</b>','Parou')}${bt('spv-pm','pri','<b>◫</b>','Material')}${bt('spv-ch','warn','<b>⚙</b>','Manutenção')}</div></section>`}; });
+    return {ord,l,h:`<section class="spv-ln ${c}"><header><h2>${esc(l)}</h2><span class="spv-st ${c}">${esc(par?(Date.now()-new Date(par.inicio)>20*36e5?'Parada desde '+new Date(par.inicio).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'}):'Parada há '+ltvMin(Date.now()-new Date(par.inicio))):e.c==='arr'?'Sendo arrumada':o?'Produzindo':'Sem ordem')}</span></header>
+      ${prod}${pr}${par?`<div class="spv-al crit">${esc(par.motivo==='A definir'?'Motivo a definir':par.motivo)} · desde ${Date.now()-new Date(par.inicio)>20*36e5?new Date(par.inicio).toLocaleDateString('pt-BR',{day:'2-digit',month:'2-digit'})+' ':''}${hora(par.inicio)}${Date.now()-new Date(par.inicio)>20*36e5?' · se a linha já voltou, toque em Voltou':''}</div>`:''}${al}${e.ch?`<div class="spv-al info">${esc(e.ch)}</div>`:''}
+      <button type="button" class="spv-trb" data-act="spv-troca" data-l="${esc(l)}">${o?'Não é esta? Trocar ordem':'Escolher a ordem que está rodando'}</button><div class="spv-bts">${bt('spv-ap','ok','<b>+</b>','Apontar')}${par?bt('spv-par','ok','<b>▶</b>','Voltou'):bt('spv-par','crit','<b>■</b>','Parou')}${bt('spv-pm','pri','<b>◫</b>','Material')}${bt('spv-ch','warn','<b>⚙</b>','Manutenção')}</div></section>`}; });
   cards.sort((a,b)=>a.ord-b.ord||L.indexOf(a.l)-L.indexOf(b.l));
-  return `<div class="spv-lns">${cards.map(c=>c.h).join('')}</div>`; }
+  return `${S.sp.troca?spTrocaH(S.sp.troca):''}<div class="spv-lns">${cards.map(c=>c.h).join('')}</div>`; }
 function spAcao(a,l){ const T=S.tt; spGaranteP(); T.msg='';
   if(a==='spv-ch'){ poChamado(l,''); return; }
   if(a==='spv-par'){ const p=poParAberta(l); T.po={parL:p?'':l}; poVai('popar'); return; }
-  const acao=a==='spv-ap'?'ap':'pm', o=ordemRodando(l); T.po={acao}; T.hub=null;
+  const acao=a==='spv-ap'?'ap':'pm', o=spRodando(l); T.po={acao}; T.hub=null;
   if(o){ poAbreOrdem(o._id); return; }
   const xs=ordAbertas().filter(x=>x.linha===l).sort((x,y)=>String(dataEf(x)).localeCompare(String(dataEf(y)))).slice(0,8);
   if(!xs.length){ T.msg=l+' não tem ordem aberta para '+(acao==='ap'?'apontar':'pedir material')+'.'; render(); return; }
   if(xs.length===1){ poAbreOrdem(xs[0]._id); return; }
   T.po.cands=xs.map(x=>x._id); T.po.rancho=''; poVai('poesc'); }
+/* ---------- Ranchos (22/12 11h40: "incluir pra ele uma tela tipo o monitor do rancho") — o mesmo Monitor do rancho (vDiario em modo monitor) ---------- */
+function spRanchos(){ try{ const D=S.dbo; if(D){ D.modo='monitor'; if(!S.sp.rDia||S.sp.rDia!==hojeStr()){ S.sp.rDia=hojeStr(); D.dia=hojeStr(); } D.so=''; } const h=vDiario(); return `<div class="spv-mon">${h}</div>`; }catch(e){ console.warn('[supervisor] ranchos',e); return '<div class="cq-vz">Não foi possível montar o monitor do rancho.</div>'; } }
 /* ---------- Pátio agora ---------- */
 function spPatio(){ const B=window.Painel&&Painel.bordoSup; if(!B) return '<div class="cq-vz">O diário de bordo ainda não carregou.</div>'; B.iniciar(); if(!B.pronto()) return '<div class="cq-vz">Carregando o diário de bordo…</div>';
   let xs=spMemo('patio',()=>B.patio()); const f=S.sp.pf, nT=xs.length;
@@ -93,16 +107,38 @@ function spSai(){ const B=window.Painel&&Painel.bordoSup; if(!B) return '<div cl
 /* ---------- telas do posto, para o supervisor ---------- */
 { const _vp=vPosto; vPosto=function(){ if(!spOn()) return _vp.apply(this,arguments); const T=S.tt;
     if(T.fase==='espera'||T.fase==='pomenu'||T.fase==='sem'||!T.fase||!T.p){ if(T.fase!=='espera') T.fase='espera'; const a=S.sp.aba;
-      return spPagina(a==='patio'?spPatio():a==='sai'?spSai():a==='conversa'&&typeof spConversa==='function'?spConversa():spLinhas()); }
-    spGaranteP(); const h=_vp.apply(this,arguments); return h&&h.replace('<div class="cq po','<div class="cq po spv-in').replace('FOLHA BIPADA ✓ · ',''); }; }
+      return spPagina(a==='ranchos'?spRanchos():a==='patio'?spPatio():a==='sai'?spSai():a==='conversa'&&typeof spConversa==='function'?spConversa():spLinhas()); }
+    spGaranteP(); let h=_vp.apply(this,arguments); if(h&&(T.fase==='poap'||T.fase==='popm')) h=spKp(h,T.fase); if(h&&T.fase==='poini') h=h.replace(/(<input[^>]*id="ot-h")/,'$1 readonly inputmode="none"'); return h&&h.replace('<div class="cq po','<div class="cq po spv-in').replace('FOLHA BIPADA ✓ · ','').replace(/ \(Esc\)| \(Enter\)/g,''); }; }
+/* 22/12 11h35 (foto do tablet: "não precisa da câmera por enquanto; não está cabendo na tela e tudo que eu aperto abre o teclado e não
+   dá pra enxergar"): no tablet do supervisor a câmera não liga (o espaço dela some), nenhum campo recebe o foco sozinho e as quantidades
+   são digitadas num teclado numérico da própria tela (os campos ficam inputmode="none": o teclado do Android não abre). */
+{ const _cl=ttCamLiga; ttCamLiga=function(){ if(spOn()){ if(ttCam.stream) ttCamDesliga(); return Promise.resolve(); } return _cl.apply(this,arguments); }; }
+{ const _co=poCamOff; poCamOff=function(){ return spOn()||_co.apply(this,arguments); }; }
+{ const _pf=poFoco; poFoco=function(){ if(spOn()) return; return _pf.apply(this,arguments); }; }
+/* o "teclado que abre em tudo": o campo invisível do coletor (#cr-cap, js/18) ganhava o foco a cada toque e o Android abria o teclado.
+   No supervisor ele não existe (sem crachá/folha por enquanto); nos outros tablets fica com inputmode="none" (o coletor continua digitando nele). */
+{ const _cc=crCapPoe; crCapPoe=function(){ if(spOn()){ const i=document.getElementById('cr-cap'); if(i){ i.blur(); i.remove(); } return; } const r=_cc.apply(this,arguments); const i=document.getElementById('cr-cap'); if(i&&i.getAttribute('inputmode')!=='none') i.setAttribute('inputmode','none'); return r; }; }
+const SPKP_CAMPOS=['po-av','po-pmq','po-pp'];
+function spKp(h,f){ const alvo=S.sp.kp&&h.includes('id="'+S.sp.kp+'"')?S.sp.kp:(f==='poap'?'po-av':'po-pmq'); if(!h.includes('id="'+alvo+'"')) return h; S.sp.kp=alvo;
+  SPKP_CAMPOS.forEach(id=>{ h=h.replace(new RegExp('(<input id="'+id+'" class="po-in[^"]*)" inputmode="numeric"'),'$1'+(id===alvo?' spv-kpal':'')+'" inputmode="none" readonly data-spkp="'+id+'"'); });
+  h=h.replace(/<small class="po-dica">[^<]*<\/small>/g,'');
+  const k=['1','2','3','4','5','6','7','8','9','0','⌫','C'].map(x=>`<button type="button" data-act="spv-kp" data-k="${x}" class="${/\d/.test(x)?'':'f'}" aria-label="${x==='⌫'?'Apagar':x==='C'?'Limpar':x}">${x}</button>`).join('');
+  const lb={'po-av':'avulsos','po-pmq':'quantidade','po-pp':'por palete'}[alvo];
+  return h.replace('<div class="cq-rod">',`<div class="spv-kp" role="group" aria-label="Teclado numérico"><div class="spv-kpt">Digitando: <b>${lb}</b> · toque no campo para trocar</div><div class="spv-kpg">${k}</div></div><div class="cq-rod">`); }
+document.addEventListener('click',ev=>{ if(!spOn()) return; const i=ev.target.closest&&ev.target.closest('[data-spkp]'); if(i){ S.sp.kp=i.dataset.spkp; render(); return; }
+  const b=ev.target.closest&&ev.target.closest('[data-act="spv-kp"]'); if(!b) return; ev.preventDefault(); ev.stopImmediatePropagation();
+  const el=document.getElementById(S.sp.kp||''); if(!el) return; const k=b.dataset.k, mx=+el.getAttribute('maxlength')||6; let v=String(el.value||'');
+  v=k==='C'?'':k==='⌫'?v.slice(0,-1):(v==='0'?k:(v+k).slice(0,mx)); el.value=v; el.dispatchEvent(new Event('input',{bubbles:true})); if(S.tt) S.tt.ult=Date.now(); },true);
 /* Voltar/Pronto: sempre para a tela inicial do supervisor (não tem folha nem menu do operador) */
 { const _pv=poVolta; poVolta=function(){ if(spOn()){ const T=S.tt; if(T.fase==='poch'||T.fase==='popar'||T.fase==='poap'||T.fase==='popm'||T.fase==='poesc'||T.fase==='pofolha'||T.fase==='pook'||T.fase==='poini'){ ttVoltar(); return; } } return _pv.apply(this,arguments); }; }
 { const _tv=ttVoltar; ttVoltar=function(){ const r=_tv.apply(this,arguments); if(spOn()){ S.tt.p=spPessoa(); S.tt.fase='espera'; render(); } return r; }; }
 document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act]'); if(!b||!spOn()||!ttAtivo()) return; const a=b.dataset.act, T=S.tt;
   if(a==='po-outra'){ ev.preventDefault(); ev.stopImmediatePropagation(); ttVoltar(); return; }
   if(!/^spv-/.test(a)) return; ev.preventDefault(); T.ult=Date.now();
-  if(a==='spv-aba'){ S.sp.aba=b.dataset.v; T.msg=''; render(); return; }
+  if(a==='spv-aba'){ S.sp.aba=b.dataset.v; T.msg=''; if(b.dataset.v==='ranchos'&&S.dbo) S.dbo.dia=hojeStr(); render(); return; }
   if(a==='spv-pf'){ S.sp.pf=b.dataset.v; render(); return; }
+  if(a==='spv-troca'){ S.sp.troca=b.dataset.l||''; render(); if(S.sp.troca) setTimeout(()=>{ const x=document.querySelector('.spv-tr'); if(x) x.scrollIntoView({block:'start'}); },30); return; }
+  if(a==='spv-trok'){ spTrocaOk(b.dataset.id); return; }
   if(a==='spv-per'){ S.sp.per=b.dataset.v; render(); return; }
   if(['spv-ap','spv-par','spv-pm','spv-ch'].includes(a)){ spAcao(a,b.dataset.l); return; } },true);
 document.addEventListener('input',ev=>{ const t=ev.target; if(!t||t.id!=='spv-q'||!spOn()) return; S.sp.q=t.value; S.tt.ult=Date.now(); const p=t.selectionStart; render(); const n=document.getElementById('spv-q'); if(n){ n.focus(); try{ n.setSelectionRange(p,p); }catch(e){} } });
@@ -167,5 +203,23 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .spv-cam{box-shadow:0 1px 2px rgba(15,43,61,.06),0 6px 18px rgba(15,43,61,.06)}.spv-ln{box-shadow:0 1px 2px rgba(15,43,61,.05),0 4px 14px rgba(15,43,61,.05)}
 .cq.esc .spv-it{background:#1b2d3b;border-color:#2b4152}.cq.esc .spv-it.crit{background:#3a1c1c}.cq.esc .spv-it.warn{background:#3a2e17}.cq.esc .spv-rr{background:#162633;border-color:#2b4152}.cq.esc .spv-mutb{color:#e8eef2}.cq.esc .spv-ft{border-color:#2b4152}
 @media (max-width:1000px){.spv-rr{grid-template-columns:auto minmax(0,1fr) auto;}.spv-pos{display:none}.spv-rr .spv-rv:not(.spv-rp){display:none}.spv-it{grid-template-columns:auto minmax(0,1fr) auto}.spv-sit{grid-column:2/-1;justify-self:start}}
+
+.spv-kp{border:2px solid var(--cq-ln,#d6dde3);border-radius:16px;padding:10px 12px;background:var(--cq-card,#fff);width:100%;box-sizing:border-box;flex-shrink:0}
+.spv-kpt{font-size:14px;color:#5e6e7a;margin-bottom:6px}.spv-kpg{display:grid;grid-template-columns:repeat(6,1fr);gap:8px}
+.spv-kpg button{min-height:52px;border-radius:12px;border:2px solid #d6dde3;background:#f7f9fa;font-family:inherit;font-weight:800;font-size:26px;color:inherit;cursor:pointer}.spv-kpg button.f{font-size:20px;background:#eef2f5}.spv-kpg button:active{transform:scale(.97);background:#e1f5ee}
+.spv-in .po-in[readonly]{caret-color:transparent;cursor:pointer}.spv-in .po-in.spv-kpal{outline:3px solid #1d9e75;outline-offset:2px}
+.spv-in .po-box{padding:12px 16px}.spv-in .po-in{font-size:34px;height:64px}.spv-in .po-pal button{width:56px;height:56px}.spv-in .cq-h{margin:0;font-size:20px}
+.spv-mon .mdsair,.spv-mon .mdclock,.spv-mon .mdlogo{display:none!important}
+.spv .cq-main,.spv-in .cq-main{max-width:100%;box-sizing:border-box;overflow-y:auto}.spv-in .cq-main>*{flex:none!important}
+@media (max-width:1100px){.spv-lns{grid-template-columns:repeat(auto-fill,minmax(290px,1fr))}.spv-ln h2{font-size:21px}.spv-bt{min-height:52px;font-size:16px}}
+.cq.esc .spv-kp{background:#162633;border-color:#2b4152}.cq.esc .spv-kpg button{background:#1b2d3b;border-color:#2b4152}
+
+.spv-trb{align-self:flex-start;background:transparent;border:0;padding:2px 0;font-family:inherit;font-size:14px;font-weight:700;color:#185fa5;text-decoration:underline;cursor:pointer}
+.spv-tr{border:2px solid #185fa5;border-radius:16px;background:var(--cq-card,#fff);padding:14px 16px;display:flex;flex-direction:column;gap:10px}.spv-tr header{display:flex;justify-content:space-between;align-items:center}.spv-tr h2{margin:0;font-size:22px}
+.spv-trx{border:0;background:#eef2f5;border-radius:10px;width:48px;height:48px;font-size:28px;cursor:pointer;color:inherit}
+.spv-trl{display:grid;grid-template-columns:repeat(auto-fill,minmax(300px,1fr));gap:10px}
+.spv-tro{display:flex;flex-direction:column;align-items:flex-start;gap:3px;text-align:left;font-family:inherit;color:inherit;border:2px solid #d6dde3;border-radius:14px;padding:12px 14px;background:#f7f9fa;cursor:pointer;min-height:70px}.spv-tro b{font-size:18px}.spv-tro span{font-size:15px;font-weight:600}.spv-tro small{font-size:13px;color:#5e6e7a}
+.spv-tro.on{border-color:#1d9e75;background:#e1f5ee}.spv-tro:active{transform:scale(.99)}
+.cq.esc .spv-tr,.cq.esc .spv-tro{background:#162633;border-color:#2b4152}.cq.esc .spv-tro.on{background:#0f3a2c}
 </style>`);
 /* ===FIM SUPERVISOR=== */

@@ -6,6 +6,7 @@ const H=require('./harness'); const {seedManut}=require('./manut-seed'); const r
  D['config/geral'].paletes={'Linha 1':88,'Linha 2':88}; D['config/geral'].linhasOrdem=['Linha 1','Linha 2','Linha 3']; D['config/geral'].motivos=['Falta de cimento','Falta de areia','Manutenção','Outros'];
  D['ordens/5001'].rancho='4471230'; D['ordens/5001'].data=hj; D['ordens/5002'].data=hj;
  D['ordens/5003']={num:'5003',produto:'AC3001 - ARGAMASSA AC3 20KG',linha:'Linha 3',data:hj,turno:'Dia todo',total:500,status:'aberta',criadaEm:t};
+ D['ordens/5004']={num:'5004',produto:'AC0011 - ARGAMASSA CHAPISCO 20KG',linha:'Linha 1',data:hj,turno:'Dia todo',total:800,status:'aberta',criadaEm:t};
  D['ranchos/4471230']={numero:'4471230',criadoEm:t,ordens:[{num:'5001'}],itens:[{c:'CIM01',d:'CIMENTO CINZA',um:'kg',q:500},{c:'SAC01',d:'SACO VALVULADO AC3',um:'un',q:1000}]};
  D['entregas/e1']={ordem:'5001',num:'5001',linha:'Linha 1',em:T(200),por:'uDONA',qtd:100};
  /* pátio e agendados */
@@ -27,14 +28,26 @@ const H=require('./harness'); const {seedManut}=require('./manut-seed'); const r
  const st=()=>p.evaluate(()=>{ const S=__T.S(), T=S.tt; return {v:S.view,f:T.fase,n:(T.p||{}).nome,msg:T.msg,txt:(document.querySelector('.cq')||document.body).innerText}; });
  let s=await st();
  ok('O login do supervisor abre direto a tela dele (abas Linhas · Pátio agora · Sai hoje) sem pedir crachá', s.v==='mantotem'&&!!(await p.$('.cq.spv'))&&/Pátio agora/.test(s.txt)&&/Sai hoje/.test(s.txt)&&!/crachá no leitor/i.test(s.txt), s.txt.slice(0,200));
+ ok('Sem câmera no tablet do supervisor', await p.evaluate(()=>!document.getElementById('tt-video')||!(window.ttCam&&ttCam.stream)));
  const nl=await p.$$eval('.spv-ln',xs=>xs.map(x=>x.querySelector('h2').innerText));
  ok('Um cartão para cada linha (todas: 1, 2 e 3)', ['Linha 1','Linha 2','Linha 3'].every(l=>nl.includes(l)), JSON.stringify(nl));
  await p.screenshot({path:'/tmp/sp-linhas.png'});
+ /* trocar a ordem que está rodando */
+ await p.click('.spv-ln:has(h2:text-is("Linha 1")) [data-act="spv-troca"]'); await H.dorme(700);
+ const tr=await p.$$eval('.spv-tro',xs=>xs.map(x=>x.innerText.replace(/\s+/g,' ')));
+ ok('Trocar ordem da Linha 1: lista as ordens abertas da linha (5001 rodando, 5004)', tr.length===2&&tr.some(x=>/5001.*rodando agora/.test(x))&&tr.some(x=>/5004/.test(x)), tr.join(' | '));
+ await p.screenshot({path:'/tmp/sp-troca.png'});
+ await p.click('.spv-tro:has-text("5004")'); await H.dorme(1500);
+ const c1=await p.evaluate(()=>{ const x=[...document.querySelectorAll('.spv-ln')].find(c=>/Linha 1/.test(c.querySelector('h2').innerText)); return x?x.innerText.replace(/\s+/g,' '):''; });
+ const sg=await p.evaluate(()=>{ const d=JSON.parse(localStorage.getItem('__srv')).docs['ordens/5004']; return d&&d.prodSeg; });
+ ok('Escolhida a 5004: começa agora (no nome do supervisor) e o cartão da Linha 1 mostra a 5004', /Ordem 5004/.test(c1)&&sg&&sg.length===1&&!sg[0].fim&&/supervisor/.test(sg[0].por)&&!(await p.$('.spv-tr')), c1.slice(0,120)+' '+JSON.stringify(sg));
  /* apontar sem folha */
  await p.click('.spv-ln:has(h2:text-is("Linha 3")) [data-act="spv-ap"]'); await H.dorme(1000); s=await st();
  if(s.f==='poini'){ await p.keyboard.press('Enter'); await H.dorme(1200); s=await st(); }
  ok('Apontar na Linha 3: abre "Quanto saiu agora?" da ordem 5003 direto (sem bipar folha)', s.f==='poap'&&/5003/.test(s.txt)&&/Quanto saiu agora/.test(s.txt), s.f+' '+s.msg);
- await p.keyboard.type('40',{delay:60}); await H.dorme(800); await p.keyboard.press('Enter'); await H.dorme(1500); s=await st();
+ const kp=await p.evaluate(()=>{ const i=document.getElementById('po-av'); return {kp:!!document.querySelector('.spv-kp'),ro:i&&i.readOnly&&i.getAttribute('inputmode')==='none',foco:document.activeElement&&document.activeElement.tagName}; });
+ ok('Apontar no tablet: teclado numérico na tela, campo sem teclado do Android e sem foco automático', kp.kp&&kp.ro&&kp.foco!=='INPUT', JSON.stringify(kp));
+ await p.click('[data-act="spv-kp"][data-k="4"]'); await p.click('[data-act="spv-kp"][data-k="0"]'); await H.dorme(500); await p.screenshot({path:'/tmp/sp-ap.png'}); await p.click('[data-act="po-ap-ok"]'); await H.dorme(1500); s=await st();
  const ap=await p.evaluate(()=>Object.values(JSON.parse(localStorage.getItem('__srv')).docs).filter(x=>x&&x.origem==='posto'&&x.num==='5003'));
  ok('Apontamento vai para o PCP conferir no nome do supervisor', ap.length===1&&ap[0].qtd===40&&/Carlos · supervisor/.test(ap[0].operador), JSON.stringify(ap));
  await p.click('[data-act="po-fim"]').catch(()=>{}); await H.dorme(800); s=await st();
@@ -49,11 +62,15 @@ const H=require('./harness'); const {seedManut}=require('./manut-seed'); const r
  ok('Linha 2 parada: cartão vermelho, primeiro da lista, com o motivo e o botão "Voltou"', par.length===1&&/crit/.test(c2)&&/Falta de areia/.test(c2)&&/Voltou/.test(c2)&&(await p.$eval('.spv-ln',x=>x.querySelector('h2').innerText))==='Linha 2', c2.slice(0,200));
  /* material e manutenção abrem as telas do posto */
  await p.click('.spv-ln:has(h2:text-is("Linha 1")) [data-act="spv-pm"]'); await H.dorme(900); s=await st();
- ok('Material na Linha 1: itens do rancho da ordem 5001', (s.f==='popm'||s.f==='poini')&&(s.f!=='popm'||/CIMENTO CINZA/.test(s.txt)), s.f);
+ ok('Material na Linha 1: abre o pedido de material da ordem que está rodando (5004)', (s.f==='popm'||s.f==='poini')&&/5004/.test(s.txt), s.f);
  await p.click('[data-act="po-volta"]').catch(()=>{}); await H.dorme(600); if((await st()).f!=='espera'){ await p.keyboard.press('Escape'); await H.dorme(600); }
  await p.click('.spv-ln:has(h2:text-is("Linha 1")) [data-act="spv-ch"]'); await H.dorme(800); s=await st();
  ok('Manutenção na Linha 1: abre o chamado da Linha 1', s.f==='poch'&&/Abrir chamado da\s*Linha 1/.test(s.txt), s.f);
  await p.click('[data-act="po-volta"]'); await H.dorme(600); s=await st(); ok('Voltar do chamado: tela do supervisor', s.f==='espera', s.f);
+ /* ranchos */
+ await p.click('[data-act="spv-aba"][data-v="ranchos"]'); await H.dorme(1500); await p.screenshot({path:'/tmp/sp-ranchos.png'});
+ const rt=await p.evaluate(()=>{ const m=document.querySelector('.spv-mon'); return m?m.innerText.replace(/\s+/g,' ').slice(0,300):''; });
+ ok('Aba Ranchos: o monitor do rancho dentro do tablet (rancho 4471230 da ordem 5001)', /4471230|5001/.test(rt), rt);
  /* pátio */
  await p.click('[data-act="spv-aba"][data-v="patio"]'); await H.dorme(1800);
  const pt=await p.evaluate(()=>[...document.querySelectorAll('.spv-cam')].map(c=>c.innerText.replace(/\s+/g,' ')));
@@ -82,11 +99,11 @@ const H=require('./harness'); const {seedManut}=require('./manut-seed'); const r
  /* a administradora responde pelo painel */
  const B2=await H.abrir({viewport:{width:1400,height:900}}); const q=B2.page; const sv=await p.evaluate(()=>JSON.parse(localStorage.getItem('__srv'))); d.docs=sv.docs;
  await H.preparar(q,d); await q.goto(H.BASE); await H.entrar(q,'iasmyn','senha123'); await H.dorme(3500);
- const bt=await q.evaluate(()=>{ const b=document.getElementById('sc-bt'); return b?b.innerText.replace(/\s+/g,' '):''; });
+ const bt=await q.evaluate(()=>{ const b=document.getElementById('pch-bt'); return b?b.innerText.replace(/\s+/g,' '):''; });
  ok('Painel da administradora: botão "Produção" com 1 não lida', /Produção\s*1/.test(bt), bt);
- await q.click('#sc-bt'); await H.dorme(800); await q.click('#sc-txt'); await q.keyboard.type('Ok, já peço a areia',{delay:15}); await q.keyboard.press('Enter'); await H.dorme(1200);
- const jq=await q.evaluate(()=>document.getElementById('sc-msgs').innerText.replace(/\s+/g,' ')); ok('Janela da conversa mostra a do supervisor e a resposta', /falta de areia/.test(jq)&&/já peço a areia/.test(jq), jq);
- await q.click('[data-act="sc-part"]'); await H.dorme(500); const pt2=await q.evaluate(()=>document.querySelector('.sc-part')?document.querySelector('.sc-part').innerText:''); ok('Participantes: a administradora escolhe quem entra no grupo', /Quem participa/.test(pt2), pt2.slice(0,120));
+ await q.click('#pch-bt'); await H.dorme(800); await q.click('#pch-txt'); await q.keyboard.type('Ok, já peço a areia',{delay:15}); await q.keyboard.press('Enter'); await H.dorme(1200);
+ const jq=await q.evaluate(()=>document.getElementById("pch-msgs").innerText.replace(/\s+/g,' ')); ok('Janela da conversa mostra a do supervisor e a resposta', /falta de areia/.test(jq)&&/já peço a areia/.test(jq), jq);
+ await q.click('[data-act="pch-part"]'); await H.dorme(500); const pt2=await q.evaluate(()=>document.querySelector('.pch-part')?document.querySelector('.pch-part').innerText:''); ok('Participantes: a administradora escolhe quem entra no grupo', /Quem participa/.test(pt2), pt2.slice(0,120));
  await q.screenshot({path:'/tmp/sc-painel.png'}); await B2.browser.close();
  ok('Sem erros', !er.length, er.join(' | '));
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

@@ -38,7 +38,7 @@ function spPagina(corpo){ const T=S.tt; spGaranteP(); const e=cqEsc(), ch=!!docu
   let h=poPagina('Supervisor de produção',`${poMsg()}${corpo}`).replace('<div class="cq po','<div class="cq po spv');
   h=h.replace('<div class="cq-clk"',bts+'<div class="cq-clk"').replace(/<\/main><\/div>$/,`</main><div class="spv-toast" aria-live="polite">${spAvisos()}</div>${ab}</div>`);
   return h; }
-function spBadgePatio(){ try{ const B=window.Painel&&Painel.bordoSup; if(!B||!B.pronto()) return ''; const xs=spMemo('patio',()=>B.patio()).filter(c=>!spFx(c.emp)); return xs.length?` <small class="spv-bdg">${xs.length}</small>`:''; }catch(e){ return ''; } }
+function spBadgePatio(){ try{ const B=window.Painel&&Painel.bordoSup; if(!B||!B.pronto()) return ''; const xs=spMemo('patio',()=>B.patio()); return xs.length?` <small class="spv-bdg">${xs.length}</small>`:''; }catch(e){ return ''; } }
 /* ---------- fotos dos produtos (21/12 16h25: "pode incluir a imagem do produto? layout mais premium" · 16h43: "já está cadastrado no
    cadastro do item") — a foto do cadastro de itens: itemfotos/<código> {f}, lida uma por código e guardada em S.itFoto (itFotoLe, js/02),
    a mesma do Ranking da TV do diário. Sem foto: um quadro com a embalagem e o código. */
@@ -82,7 +82,7 @@ function spAgora(){ const its=[], L=spLinhasSup();
     I.pm.forEach(p=>{ const m=(Date.now()-new Date(p.em).getTime())/6e4; if(m>=20||p.urgente) its.push({sev:p.urgente?0.5:2,c:p.urgente?'crit':'warn',t:`Material pedido há ${ltvMin(m*6e4)} · ${l}`,s:`${p.item} · ${fQ(p.qtd)} ${p.um||''}`,a:'spv-lin',v:l}); });
     try{ if(typeof corLista==='function'&&typeof tvnRanSit==='function'){ const h=hojeStr(); corLista(l,h).filter(x=>!x._pv).forEach(o=>{ const st=tvnRanSit(o); if(!st.ent&&(hm(new Date().toISOString())>dbHoraEnt()||/atras/i.test(st.t||''))) its.push({sev:2,c:'warn',t:`Rancho atrasado · ${l}`,s:'ordem '+o.num,a:'spv-aba',v:'ranchos'}); }); } }catch(e){} });
   try{ const n=typeof scNaoLidas==='function'?scNaoLidas():0; if(n) its.push({sev:1.5,c:'info',t:`${n} mensage${n===1?'m nova':'ns novas'} na conversa`,s:'Produção',a:'spv-aba',v:'conversa'}); }catch(e){}
-  try{ const B=window.Painel&&Painel.bordoSup; if(B&&B.pronto()){ spMemo('patio',()=>B.patio()).filter(c=>!spFx(c.emp)&&!c.et.carr&&Date.now()-new Date(c.cheg).getTime()>2*36e5).forEach(c=>its.push({sev:3,c:'info',t:`Caminhão nº ${c.ord} no pátio há ${ltvMin(Date.now()-new Date(c.cheg).getTime())}`,s:c.cli||c.mot,a:'spv-aba',v:'patio'})); } }catch(e){}
+  try{ const B=window.Painel&&Painel.bordoSup; if(B&&B.pronto()){ spMemo('patio',()=>B.patio()).filter(c=>!c.et.carr&&Date.now()-new Date(c.cheg).getTime()>2*36e5).forEach(c=>its.push({sev:3,c:'info',t:`Caminhão nº ${c.ord} no pátio há ${ltvMin(Date.now()-new Date(c.cheg).getTime())}`,s:c.cli||c.mot,a:'spv-aba',v:'patio'})); } }catch(e){}
   its.sort((a,b)=>a.sev-b.sev); const vis=its.slice(0,6);
   return `<section class="spv-ag ${its.length?'':'ok'}" aria-label="O que precisa de atenção agora"><h2>${its.length?'Agora':'Tudo em dia'}</h2>${its.length?`<div class="spv-agl">${vis.map(x=>`<button type="button" class="spv-agi ${x.c}" data-act="${x.a}" data-${x.a==='spv-lin'?'l':'v'}="${esc(x.v)}"><b>${esc(x.t)}</b><span>${esc(x.s||'')}</span></button>`).join('')}${its.length>vis.length?`<span class="spv-agm">+${its.length-vis.length}</span>`:''}</div>`:'<p>Nenhuma linha parada, apontamentos em dia, nada pendente.</p>'}</section>`; }
 function spResumo(){ const L=spLinhasSup(); let prod=0, par=0, ok=0, pd=0; L.forEach(l=>{ const I=spInfoLinha(l); if(I.par) par++; else if(I.o) prod++; const f=spFeitoLinha(l); ok+=f.ok; pd+=f.pd; });
@@ -139,28 +139,28 @@ function spAcao(a,l){ const T=S.tt; spGaranteP(); T.msg='';
 function spRanchos(){ try{ const D=S.dbo; if(D){ D.modo='monitor'; if(!S.sp.rDia||S.sp.rDia!==hojeStr()){ S.sp.rDia=hojeStr(); D.dia=hojeStr(); } D.so=''; } const _od=ordensDoDia; let h; try{ ordensDoDia=function(){ return _od.apply(this,arguments).filter(o=>!spFx(o.linha)); }; h=vDiario(); } finally{ ordensDoDia=_od; } return `<div class="spv-mon">${h}</div>`; }catch(e){ console.warn('[supervisor] ranchos',e); return '<div class="cq-vz">Não foi possível montar o monitor do rancho.</div>'; } }
 /* ---------- Pátio agora ---------- */
 function spPatio(){ const B=window.Painel&&Painel.bordoSup; if(!B) return '<div class="cq-vz">O diário de bordo ainda não carregou.</div>'; B.iniciar(); if(!B.pronto()) return '<div class="cq-vz">Carregando o diário de bordo…</div>';
-  let xs=spMemo('patio',()=>B.patio()).filter(c=>!spFx(c.emp)); const f=S.sp.pf, nT=xs.length;
+  let xs=spMemo('patio',()=>B.patio()); const f=S.sp.pf, nT=xs.length;
   if(f==='carregar') xs=xs.filter(c=>!c.et.carr);
   const fb=(v,t)=>`<button data-act="spv-pf" data-v="${v}" aria-pressed="${S.sp.pf===v}">${t}</button>`;
   const selo=(on,t)=>`<span class="spv-et${on?' on':''}">${on?'✓ ':''}${t}</span>`;
   const card=c=>{ const ms=Date.now()-new Date(c.cheg).getTime(), tc=ms>2*36e5?'crit':ms>36e5?'warn':'';
     const its=c.itens.map(i=>`<div class="spv-it">${pfImg(i.c,i.d,68)}<div class="spv-itn"><b>${esc(i.c)}</b><span>${esc(String(i.d||'').replace(/^\S+\s+-\s+/,''))}</span></div><div class="spv-itq"><b>${spN(i.q)}</b><small>${esc(String(i.un||'').toLowerCase())}</small></div><div class="spv-itq spv-itp"><b>${i.pal!=null?spN(i.pal):'—'}</b><small>paletes</small></div></div>`).join('');
     return `<section class="spv-cam"><header><span class="spv-nº">${esc(c.ord||'')}</span><div><h2>${esc(c.mot||'Motorista')}</h2><small>${esc(c.placa)}${c.veic?' · '+esc(c.veic):''}</small></div>
-      <div class="spv-cli"><b>${esc(c.cli||'Cliente não informado')}</b><small>${c.carga?'Carga '+esc(c.carga):'Sem carga'}${c.emp?' · '+esc(c.emp):''}${c.pal?' · '+spN(c.pal)+' pal.':''}</small></div>
+      <div class="spv-cli"><b>${esc(c.cli||'Cliente não informado')}</b><small>${c.carga?'Carga '+esc(c.carga):c.fora?esc(c.fora)+(c.foraPeds.length?' · pedido '+esc(c.foraPeds.join(', ')):''):'Sem carga'}${c.emp?' · '+esc(c.emp):''}${c.pal?' · '+spN(c.pal)+' pal.':''}</small></div>
       <div class="spv-tp ${tc}"><b>${ltvMin(ms)}</b><small>no pátio · chegou ${spHm(c.cheg)}</small></div></header>
       <div class="spv-ets">${selo(c.et.sep,'Separado')}${selo(c.et.fat,'Faturado')}${selo(c.et.carr,'Carregado')}</div>
-      ${c.semItens?'<div class="spv-al info">Sem os itens da carga: o robô ainda não leu esta carga no Focco ou o caminhão está sem carga/pedido no diário.</div>':`<div class="spv-its">${its}</div>`}</section>`; };
+      ${c.fj?`<div class="spv-al info">Também leva ${esc(c.fj)} (fora do Focco: sem itens no sistema)</div>`:''}${c.semItens?(c.fora?`<div class="spv-al info">Pedido de ${esc(c.fora)}${c.foraPeds.length?' nº '+esc(c.foraPeds.join(', ')):''}: é de fora do Focco, então o sistema não tem os itens. Confira na nota.</div>`:'<div class="spv-al info">Sem os itens da carga: o robô ainda não leu esta carga no Focco ou o caminhão está sem carga/pedido no diário.</div>'):`<div class="spv-its">${its}</div>`}</section>`; };
   return `<div class="spv-fs"><span>${nT} caminh${nT===1?'ão':'ões'} no pátio</span><div class="spv-seg">${fb('todos','Todos')}${fb('carregar','Falta carregar')}</div></div>
     ${xs.length?`<div class="spv-cams">${xs.map(card).join('')}</div>`:`<div class="cq-vz">${nT?'Nenhum caminhão neste filtro.':'Nenhum caminhão esperando no pátio.'}</div>`}`; }
 /* ---------- Sai hoje ---------- */
 function spSai(){ const B=window.Painel&&Painel.bordoSup; if(!B) return '<div class="cq-vz">Os agendamentos ainda não carregaram.</div>'; B.iniciar(); if(!B.pronto()) return '<div class="cq-vz">Carregando os agendamentos…</div>';
   const R=spMemo('sai:'+S.sp.per,()=>B.sai(S.sp.per)), q=String(S.sp.q||'').trim().toLowerCase(), dias=R.dias||[], varios=dias.length>1;
-  const ls=R.ls.filter(o=>!q||(String(o.c)+' '+String(o.d)).toLowerCase().includes(q)), mx=Math.max(1,...R.ls.map(o=>o.q)), tPal=R.ls.reduce((a,o)=>a+(o.pal||0),0);
+  const ls=R.ls.filter(o=>!q||(String(o.c)+' '+String(o.d)).toLowerCase().includes(q)), mx=Math.max(1,...R.ls.map(o=>o.q)), tPal=R.ls.reduce((a,o)=>a+(o.pal||0),0), tJa=R.ls.reduce((a,o)=>a+(o.jaPal||0),0);
   const dd=d=>{ const x=new Date(d+'T12:00:00'); return ['dom','seg','ter','qua','qui','sex','sáb'][x.getDay()]+' '+d.slice(8,10)+'/'+d.slice(5,7); };
   const pb=(v,t)=>`<button data-act="spv-per" data-v="${v}" aria-pressed="${S.sp.per===v}">${t}</button>`;
-  const lin=(o,ix)=>`<div class="spv-rr"><span class="spv-pos">${ix+1}</span>${pfImg(o.c,o.d,60)}<div class="spv-rn"><b>${esc(o.c)}</b><span>${esc(String(o.d||'').replace(/^\S+\s+-\s+/,''))}</span><i class="spv-rb"><i style="width:${Math.max(3,Math.round(o.q/mx*100))}%"></i></i>${varios?`<small>${dias.filter(d=>o.pd[d]).map(d=>dd(d).slice(0,3)+' '+spN(o.pd[d])).join(' · ')}</small>`:''}</div>
-    <div class="spv-rv"><b>${spN(o.q)}</b><small>${esc(String(o.un||'').toLowerCase())}</small></div><div class="spv-rv"><b class="spv-mutb">${o.pal?spN(o.pal):'—'}</b><small>paletes</small></div><div class="spv-rv"><b class="spv-mutb">${o.cam||'—'}</b><small>carga${o.cam===1?'':'s'}</small></div></div>`;
-  return `<div class="spv-fs"><span>${R.nC} carga${R.nC===1?'':'s'} · ${varios?dd(dias[0])+' a '+dd(dias[dias.length-1]):dd(dias[0]||hojeStr())}${tPal?' · '+spN(tPal)+' paletes':''}${R.semIt?' · '+R.semIt+' sem itens lidos':''}</span>
+  const lin=(o,ix)=>`<div class="spv-rr"><span class="spv-pos">${ix+1}</span>${pfImg(o.c,o.d,60)}<div class="spv-rn"><b>${esc(o.c)}</b><span>${esc(String(o.d||'').replace(/^\S+\s+-\s+/,''))}</span><i class="spv-rb"><i style="width:${Math.max(3,Math.round(o.q/mx*100))}%">${o.ja?`<em style="width:${Math.min(100,Math.round(o.ja/o.q*100))}%"></em>`:''}</i></i>${varios?`<small>${dias.filter(d=>o.pd[d]).map(d=>dd(d).slice(0,3)+' '+spN(o.pd[d])).join(' · ')}</small>`:''}</div>
+    <div class="spv-rv spv-rp"><b>${spN(o.q)}</b><small>${esc(String(o.un||'').toLowerCase())}${o.pal?'<span class="spv-rpp"> · '+spN(o.pal)+' pal.</span>':''}</small></div><div class="spv-rv spv-rj ${o.ja?(o.ja>=o.q?'tudo':'ok'):''}"><b>${o.ja?spN(o.ja):'0'}</b><small>já saiu${o.jaPal?' · '+spN(o.jaPal)+' pal.':''}</small></div><div class="spv-rv"><b class="spv-mutb">${o.pal?spN(o.pal):'—'}</b><small>paletes</small></div><div class="spv-rv"><b class="spv-mutb">${o.cam||'—'}</b><small>carga${o.cam===1?'':'s'}</small></div></div>`;
+  return `<div class="spv-fs"><span>${R.nC} carga${R.nC===1?'':'s'} · ${varios?dd(dias[0])+' a '+dd(dias[dias.length-1]):dd(dias[0]||hojeStr())}${tPal?' · '+spN(tPal)+' paletes':''}${tJa?' · já saíram '+spN(tJa):''}${R.semIt?' · '+R.semIt+' sem itens lidos':''}</span>
       <div class="spv-seg">${pb('hoje','Hoje')}${pb('amanha','Amanhã')}${pb('prox','Próximos 5 dias')}</div></div>
     <div class="spv-busca"><input id="spv-q" type="search" placeholder="Pesquisar material (código ou nome)" value="${esc(S.sp.q||'')}" autocomplete="off" aria-label="Pesquisar material"></div>
     ${ls.length?`<div class="spv-rk">${ls.map(lin).join('')}</div>`:`<div class="cq-vz">${R.ls.length?'Nenhum produto com "'+esc(S.sp.q)+'".':'Nenhuma carga agendada neste período.'}</div>`}`; }
@@ -215,6 +215,13 @@ document.addEventListener('input',ev=>{ const t=ev.target; if(!t||t.id!=='spv-q'
 { const _vt=vTotem; vTotem=function(){ const h=_vt.apply(this,arguments); if(spOn()) S.tt.ocioso=5*60000; return h; }; }
 /* os dados do diário (pátio e o que sai) começam a carregar já ao abrir */
 setInterval(()=>{ if(spOn()&&ttAtivo()&&window.Painel){ if(Painel.bordoSup) Painel.bordoSup.iniciar(); if(Painel.agCfgPal) Painel.agCfgPal(); } },3000);
+/* 22/12 14h03 ("a quantidade em paletes faz falta aqui"): os paletes vêm do cadastro de itens (Palete por item) e o tablet só lia um item
+   por vez (a foto/ordem aberta). O supervisor lê o cadastro inteiro uma vez (e de novo a cada hora), sem ficar ouvindo. */
+let spItLido=0;
+function spItens(){ if(!S.db||Date.now()-spItLido<36e5) return; spItLido=Date.now();
+  S.db.collection('itens').limit(1000).get().then(q=>{ const xs=(q.docs||[]).map(d=>Object.assign({_id:d.id},d.data())), ids=new Set(xs.map(x=>x._id));
+    S.itens=xs.concat((S.itens||[]).filter(x=>!ids.has(x._id))); Object.keys(spCache).forEach(k=>delete spCache[k]); render(); }).catch(e=>{ spItLido=0; console.warn('[supervisor] itens',e); }); }
+setInterval(()=>{ if(spOn()&&ttAtivo()) spItens(); },3000);
 document.head.insertAdjacentHTML('beforeend',`<style>
 .spv .cq-main{display:flex;flex-direction:column;gap:14px}
 .spv-abas{display:flex;gap:8px;flex-wrap:wrap}.spv-abas button{font-family:inherit;font-weight:700;font-size:19px;line-height:1.1;padding:12px 22px;border-radius:12px;border:2px solid var(--cq-ln,#d6dde3);background:var(--cq-card,#fff);color:inherit;cursor:pointer;min-height:56px}
@@ -358,6 +365,12 @@ nav.spv-abas .spv-bdg{position:absolute;top:4px;left:calc(50% + 8px);margin:0;mi
 
 .spv-in .po-box{padding:12px 16px!important;justify-content:flex-start!important}.spv-in .po-pal b{font-size:52px!important;line-height:1}.spv-in .po-pal button{width:48px!important;height:48px!important}.spv-in .cq-h{font-size:20px!important;margin:0!important}.spv-in .po-pph small{display:none}
 .spv-in .po-in{height:58px!important;font-size:28px!important}.spv-in .po-pal{margin-top:auto}
+
+.spv-rr{grid-template-columns:34px auto minmax(0,1fr) 130px 120px 100px 90px}
+.spv-rj b{color:#8a99a4}.spv-rj.ok b{color:#1d7a5c}.spv-rj.tudo b{color:#1d7a5c}.spv-rj.tudo small::after{content:' ✓'}
+.spv-rb>i{position:relative;overflow:hidden}.spv-rr .spv-rb>i{background:#9cc4ea}.spv-rb>i>em{position:absolute;left:0;top:0;bottom:0;background:#1d9e75}
+@media (max-width:1000px){.spv-rr{grid-template-columns:auto minmax(0,1fr) auto auto}.spv-rr .spv-rv.spv-rj{display:flex}}
+.spv-rpp{display:none}@media (max-width:1000px){.spv-rpp{display:inline}}
 </style>`);
 
 /* 22/12: no tablet não tem teclado físico — tira "(Enter)"/"(Esc)" também dos botões que o posto reescreve ao digitar */

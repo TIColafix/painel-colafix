@@ -844,7 +844,7 @@
       todos.forEach(x=>{ const kc=x.carga?'c'+x.carga:'a'+x._id; if(vistos.has(kc)) return; let cg=null, its=[]; try{ cg=cargaDoAg(x); its=cg?cg.it()||[]:[]; }catch(er){}
         if(B.rk.semEmp&&empCurta((cg&&cg.emp)||(x.empresa&&(x.empresa.nome||'Empresa '+x.empresa.cod))||'')===B.rk.semEmp) return; /* 22/12: o tablet do supervisor não conta a Fixcol */
         vistos.add(kc); nC++; const dx=x.data<h0?h0:x.data; if(!its.length){ semIt++; return; }
-        its.forEach(i=>{ const q=+i.q||0; if(!(q>0)) return; const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c||'',d:i.d||'',un:i.un||'',q:0,cam:new Set(),pd:{}}); o.q+=q; o.cam.add(kc); o.pd[dx]=(o.pd[dx]||0)+q; }); }); }
+        its.forEach(i=>{ const q=+i.q||0; if(!(q>0)) return; const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c||'',d:i.d||'',un:i.un||'',q:0,cam:new Set(),pd:{}}); o.q+=q; o.cam.add(kc); o.pd[dx]=(o.pd[dx]||0)+q; if(x.status==='carregado') o.ja=(o.ja||0)+q; /* 22/12: o que já saiu (carga carregada) */ }); }); }
     else
     /* 15/12 09h32 ("saiu 18 paletes desse caminhão e não está contabilizando"): contava só quem CHEGOU hoje; o caminhão que ficou de ontem
        (pernoite, puxado para hoje: e.dia = hoje, ficouDe = dia original) carregou hoje e ficava de fora. Agora conta todo caminhão da lista
@@ -1916,20 +1916,21 @@
      motorista do diário — as informações do PDF do que falta carregar, só que fácil de ver"): dados para a tela do supervisor (js/99f).
      Só lê (não sincroniza: o supervisor não é escritório). */
   P.bordoSup={ iniciar:()=>{ try{ iniciar(); }catch(e){} }, pronto:()=>!!(B.lido&&B.lido.dia),
-    patio:()=>{ const h=B.diaLive||hoje(); const xs=vivos(B.ent||[]).filter(e=>!e.des&&!e.fora&&!ehDesc(e)&&e.cheg&&(e.dia===h||diaDe(e.cheg)===h)&&!(e.et||{}).fim&&!emPern(e));
+    patio:()=>{ const h=B.diaLive||hoje(); const xs=vivos(B.ent||[]).filter(e=>!e.des&&!ehDesc(e)&&e.cheg&&(e.dia===h||diaDe(e.cheg)===h)&&!(e.et||{}).fim&&!emPern(e)); /* 22/12 14h10: o de pedido de fora do Focco (Nop Cimento) também aparece, com a origem */
       return xs.map(e=>{ let cg=null, its=[]; try{ cg=cargaDaEnt(e); its=cg&&typeof cg.it==='function'?(cg.it()||[]).filter(i=>+i.q>0):[]; }catch(er){}
         const emp=cg&&cg.emp||'', S1=P.agSomaItens?P.agSomaItens(its.map(i=>({c:i.c,d:i.d,un:i.un,q:+i.q}))):null;
         const it=its.map(i=>{ const em=empCurta(i.emp||emp), es=estDe(em,i.c), pl=S1&&S1.porCod[String(i.c).toUpperCase()], q=+i.q||0; /* porCod = paletes do código na carga */
           return {c:i.c||'',d:i.d||'',un:i.un||'',q,pal:pl>0?pl:null,em,est:es,falta:es==null?null:Math.max(0,q-Math.max(0,es)),fat:!!i.fatd}; });
         const et=e.et||{}, A=(()=>{ try{ return agEf(e); }catch(er){ return null; } })();
         return {id:e._id,ord:e.ord,mot:e.mot||'',placa:e.placa||'',cli:(cg&&cg.cli)||e.cli||'',carga:String((cg&&cg.num)||e.carga||'').replace(/^0+(?=\d)/,''),emp:empCurta(emp),cheg:e.cheg,veic:e.veic||'',
-          et:{sep:!!(cg&&cg.num&&(()=>{ try{ return sepDe(cg.num); }catch(er){ return null; } })()),fat:!!et.fat,carr:!!et.carr,mix:!!et.mix},ag:A&&A.k||'',agData:A&&A.d||'',pal:S1&&S1.pal||0,itens:it,semItens:!it.length}; })
+          et:{sep:!!(cg&&cg.num&&(()=>{ try{ return sepDe(cg.num); }catch(er){ return null; } })()),fat:!!et.fat,carr:!!et.carr,mix:!!et.mix},ag:A&&A.k||'',agData:A&&A.d||'',pal:S1&&S1.pal||0,itens:it,semItens:!it.length,fora:e.fora||'',foraPeds:(e.peds||[]).slice(),fj:fjTxt(e)}; })
         .sort((a,b)=>String(a.cheg).localeCompare(String(b.cheg))); },
-    sai:per=>{ const sal=B.rk; try{ B.rk={src:'ag',per:per||'hoje',ord:'q',semEmp:'Fixcol'}; const R=rkDados(), dias=rkDias(per||'hoje');
+    sai:per=>{ const sal=B.rk; try{ B.rk={src:'ag',per:per||'hoje',ord:'q'}; /* 22/12 14h10: as cargas da Fixcol voltam (só a linha Fixcol fica fora do tablet) */ const R=rkDados(), dias=rkDias(per||'hoje');
         const arr=R.L||[];
         return {dias,nC:R.nC||0,semIt:R.semIt||0,ls:arr.map(o=>{ const c=String(o.c||'').toUpperCase(), es=['Colafix','Fixcol'].map(em=>estDe(em,c)).filter(v=>v!=null), est=es.length?es.reduce((a,b)=>a+b,0):null;
           const S1=P.agSomaItens?P.agSomaItens([{c:o.c,d:o.d,un:o.un,q:o.q}]):null;
-          return {c:o.c,d:o.d,un:o.un,q:o.q,pal:S1&&S1.pal||0,cam:o.cam?o.cam.size:(o.cs?o.cs.size:0),pd:o.pd||{},est,produzir:est==null?null:Math.max(0,o.q-Math.max(0,est))}; }).sort((a,b)=>b.q-a.q)}; }
+          const S2=o.ja&&P.agSomaItens?P.agSomaItens([{c:o.c,d:o.d,un:o.un,q:o.ja}]):null;
+          return {c:o.c,d:o.d,un:o.un,q:o.q,pal:S1&&S1.pal||0,ja:o.ja||0,jaPal:S2&&S2.pal||0,cam:o.cam?o.cam.size:(o.cs?o.cs.size:0),pd:o.pd||{},est,produzir:est==null?null:Math.max(0,o.q-Math.max(0,est))}; }).sort((a,b)=>b.q-a.q)}; }
       catch(e){ console.warn('[bordo] sai',e); return {dias:[],nC:0,semIt:0,ls:[]}; } finally{ B.rk=sal; } } };
   P.bordoSep={B,iniciar:()=>iniciar(),ouvir:(k,mk,cb)=>ouvir(k,mk,cb),cargaDe:e=>cargaDaEnt0(e),palSc:(q,pp,un)=>palSc(q,pp,un),vivos:xs=>vivos(xs),hm:x=>hm(x),eu:()=>eu(),pode:()=>pode()};
   /* 28/11/2026: o Agendamentos confirma a data e libera a solicitação do representante pelos mesmos passos do "Liberar" daqui */

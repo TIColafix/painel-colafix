@@ -1438,6 +1438,27 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v527 — Supervisor: cargas da Fixcol e pedidos de fora no Pátio e no Sai hoje (22/12)
+- O pedido da usuária ("tirar a Fixcol", 21/12) valia para a LINHA Fixcol. As CARGAS da Fixcol carregam aqui e precisam aparecer no Pátio e no Sai hoje. Ficou assim:
+  - P.bordoSup.sai deixou de passar semEmp;
+  - o Pátio e o selo não filtram mais por empresa;
+  - Linhas e Ranchos continuam sem a linha Fixcol.
+- Caminhão com pedido de fora do Focco (e.fora, por exemplo "Nop Cimento"):
+  - ele aparece no Pátio com a origem e o nº do pedido, e um aviso de que o sistema não tem os itens;
+  - quando o caminhão tem e.foraJ, aparece a linha "Também leva …".
+- teste-supervisor: 36. O seed ganhou o e10 (ROGERIO, Nop Cimento 188399).
+
+## v526 — Supervisor: paletes no tablet e "já saiu" no Sai hoje (22/12)
+- O problema: no tablet os paletes apareciam como "—", porque S.itens (cadastro de itens com o palete) só chegava item a item. Agora spItens() (js/99f) lê o cadastro de itens inteiro uma vez, com .get() e não com listener, e repete a cada hora. Depois limpa o spMemo.
+- modulos/bordo.js:
+  - rkDados (src 'ag') soma o.ja com a quantidade dos agendamentos que estão com status 'carregado';
+  - P.bordoSup.sai devolve ja e jaPal.
+- Sai hoje:
+  - a coluna "já saiu" fica logo ao lado da quantidade (verde quando já saiu alguma coisa, com ✓ quando saiu tudo);
+  - o topo mostra "já saíram N" paletes;
+  - em tela estreita (até 1000 px) os paletes aparecem embaixo da quantidade.
+- teste-supervisor: 36.
+
 ## v525 — Tablet do supervisor com cara de aplicativo (22/12)
 - js/99f-supervisor.js, spPagina:
   - o cabeçalho ficou mais baixo (64 px);

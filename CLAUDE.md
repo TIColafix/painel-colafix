@@ -1438,6 +1438,36 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v525 — Tablet do supervisor com cara de aplicativo (22/12)
+- js/99f-supervisor.js, spPagina:
+  - o cabeçalho ficou mais baixo (64 px);
+  - Tela escura, Tela cheia e Sair viraram ícones no cabeçalho (.spv-hbt/.spv-ib), e o rodapé .spv-rod saiu;
+  - as abas foram para baixo, com ícones SVG (spIco/spSvg) e selo;
+  - o aviso verde flutua acima das abas (.spv-toast), sem empurrar a tela;
+  - só o meio da tela rola.
+- Linhas:
+  - o resumo e a faixa "Agora" ficam lado a lado (.spv-hero);
+  - os cartões ocupam a largura toda (auto-fit) e o selo diz só "Parada", com o tempo na linha do motivo;
+  - em pé (retrato), fica tudo em uma coluna e os cartões em 2 colunas.
+- Modo escuro: faixas de cor dos cartões, barra e avisos ajustados.
+- Telas do posto no tablet (.spv-in):
+  - o cabeçalho também ficou mais baixo;
+  - a tela de Apontar cabe sem rolar em 1280×800;
+  - "(Enter)" e "(Esc)" também saem dos botões que o posto reescreve enquanto se digita (o wrapper poAtualiza chama spLimpaBt).
+- teste-supervisor: 35, incluindo o tablet em pé.
+
+## v524 — Tablet do supervisor: faixa "Agora", +1 palete, detalhe da linha (22/12)
+- js/99f-supervisor.js: a aba Linhas abre com um resumo (produzindo · paradas · feito hoje + a conferir) e a faixa "Agora" (spAgora), em ordem de gravidade: linhas paradas, linhas sem apontar há mais de 2 h, material pedido há 20 min ou mais (ou urgente), mensagens não lidas, rancho atrasado e caminhão há mais de 2 h no pátio (sem Fixcol). Cada aviso leva à ação. Sem nada, mostra "Tudo em dia".
+- Os cartões ficaram enxutos: situação, OP, barra (conferido + listrado "a conferir"), "+1 palete" e Parou/Voltou. Ordem: paradas, sem apontar, produzindo, sem ordem. Tocar no cartão abre spLinhaDet (S.sp.lin), com ordem atual, Trocar ordem, as 5 ações, próximas ordens, apontado hoje e material pedido.
+- spMais1: grava 1 palete (ttPP||96) direto em apontpend (origem posto, rapido:true). Se a ordem ainda não começou, chama otIniciar antes. A faixa verde mostra "Desfazer" por 10 s; spDesfaz muda o status para 'desfeito'.
+- vPosto: a fase 'pook' não aparece mais. Volta para todas as linhas com o aviso verde (S.sp.flash, 6 s).
+- Classes novas: spv-ag/agi/rs/bts2/ok/dt/dtc/dtb/dtg/li/volta/lnab. teste-supervisor: 34.
+
+## v523 — Supervisor: rolagem não volta para cima; sem a Fixcol
+- 22/12 13h21 "quando eu arrasto a tela para baixo ela volta pra cima": cada dado novo redesenha (rerenderTt → render). js/99f envolve render no supervisor: guarda o scrollTop (.cq-main e da página) e devolve depois se continua na mesma fase/aba.
+- "pode tirar a Fixcol dele, pois é um caso à parte": spLinhasSup() = linhasOrd sem /fixcol/ (cartões, ttLinhas); Ranchos chama vDiario com ordensDoDia sem a linha Fixcol; Pátio sem caminhões da Fixcol (e sem os botões Colafix/Fixcol); Sai hoje: rkDados com B.rk.semEmp='Fixcol' pula as cargas da Fixcol (só o bordoSup usa).
+- teste-supervisor (28).
+
 ## v522 — Tablet do supervisor no aparelho de verdade
 - Foto do tablet (22/12 11h35): "não precisa da câmera; não está cabendo na tela; tudo que eu aperto abre o teclado e não dá pra enxergar".
   - Causa do teclado: o campo invisível do coletor (#cr-cap, js/18) ganha o foco a cada toque. js/99f: no supervisor o #cr-cap não existe; nos outros tablets fica com inputmode="none" (o coletor físico continua digitando).

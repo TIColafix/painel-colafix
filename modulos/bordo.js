@@ -841,7 +841,9 @@
        úteis (hoje + 4); em vários dias, cada produto mostra quanto sai em cada dia */
     const dias=B.rk&&B.rk.src==='ag'?rkDias(B.rk.per):[h0];
     if(B.rk&&B.rk.src==='ag'){ const vis=new Set(), base=(B.ag||[]).concat(B.agD||[]).filter(x=>!vis.has(x._id)&&vis.add(x._id)), todos=base.filter(x=>(dias.includes(x.data)&&(x.status==='agendado'||x.status==='carregado'))||(dias.includes(h0)&&ficouAg(x)));
-      todos.forEach(x=>{ const kc=x.carga?'c'+x.carga:'a'+x._id; if(vistos.has(kc)) return; vistos.add(kc); nC++; const dx=x.data<h0?h0:x.data; let cg=null, its=[]; try{ cg=cargaDoAg(x); its=cg?cg.it()||[]:[]; }catch(er){} if(!its.length){ semIt++; return; }
+      todos.forEach(x=>{ const kc=x.carga?'c'+x.carga:'a'+x._id; if(vistos.has(kc)) return; let cg=null, its=[]; try{ cg=cargaDoAg(x); its=cg?cg.it()||[]:[]; }catch(er){}
+        if(B.rk.semEmp&&empCurta((cg&&cg.emp)||(x.empresa&&(x.empresa.nome||'Empresa '+x.empresa.cod))||'')===B.rk.semEmp) return; /* 22/12: o tablet do supervisor não conta a Fixcol */
+        vistos.add(kc); nC++; const dx=x.data<h0?h0:x.data; if(!its.length){ semIt++; return; }
         its.forEach(i=>{ const q=+i.q||0; if(!(q>0)) return; const c=String(i.c||i.d).toUpperCase(), o=it[c]||(it[c]={c:i.c||'',d:i.d||'',un:i.un||'',q:0,cam:new Set(),pd:{}}); o.q+=q; o.cam.add(kc); o.pd[dx]=(o.pd[dx]||0)+q; }); }); }
     else
     /* 15/12 09h32 ("saiu 18 paletes desse caminhão e não está contabilizando"): contava só quem CHEGOU hoje; o caminhão que ficou de ontem
@@ -1923,7 +1925,7 @@
         return {id:e._id,ord:e.ord,mot:e.mot||'',placa:e.placa||'',cli:(cg&&cg.cli)||e.cli||'',carga:String((cg&&cg.num)||e.carga||'').replace(/^0+(?=\d)/,''),emp:empCurta(emp),cheg:e.cheg,veic:e.veic||'',
           et:{sep:!!(cg&&cg.num&&(()=>{ try{ return sepDe(cg.num); }catch(er){ return null; } })()),fat:!!et.fat,carr:!!et.carr,mix:!!et.mix},ag:A&&A.k||'',agData:A&&A.d||'',pal:S1&&S1.pal||0,itens:it,semItens:!it.length}; })
         .sort((a,b)=>String(a.cheg).localeCompare(String(b.cheg))); },
-    sai:per=>{ const sal=B.rk; try{ B.rk={src:'ag',per:per||'hoje',ord:'q'}; const R=rkDados(), dias=rkDias(per||'hoje');
+    sai:per=>{ const sal=B.rk; try{ B.rk={src:'ag',per:per||'hoje',ord:'q',semEmp:'Fixcol'}; const R=rkDados(), dias=rkDias(per||'hoje');
         const arr=R.L||[];
         return {dias,nC:R.nC||0,semIt:R.semIt||0,ls:arr.map(o=>{ const c=String(o.c||'').toUpperCase(), es=['Colafix','Fixcol'].map(em=>estDe(em,c)).filter(v=>v!=null), est=es.length?es.reduce((a,b)=>a+b,0):null;
           const S1=P.agSomaItens?P.agSomaItens([{c:o.c,d:o.d,un:o.un,q:o.q}]):null;

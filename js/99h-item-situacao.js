@@ -1,0 +1,81 @@
+/* Painel Colafix · 99h-item-situacao.js — 22/12/2026 11h23 ("Controle PCP: tem que ser mais completa e assertiva; pode incluir uma pesquisa
+   por item pra eu saber a situação dele e me indique mais coisa").
+   1) 🔎 Buscar item: na TV do Controle PCP (ao lado de Por linha · Cargas do dia) e nas Cargas do dia. Digita código ou nome, toca no item.
+   2) A janela do item (a mesma de tocar num item das decisões / cargas, js/99b cgdCorpo) ganha em cima o VEREDITO da Análise (com a
+      produção programada: falta já / vai faltar em dd/mm / abaixo do seg. / coberto até dd/mm, e a ação: antecipar/programar/nova ordem),
+      os números que decidem (venda média, cobertura em dias, feito hoje, previsão do mês) e os próximos 10 dias úteis com entra/sai/saldo.
+   Tudo vem do que já existe (anlDados, anlMesDados, ordens, entregas): nada novo é gravado. */
+"use strict";
+const isN=(x,d)=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:d==null?0:d});
+function isFeitoHoje(c){ try{ const h=hojeStr(); let t=0; (S.entregas||[]).forEach(e=>{ const o=ordById(e.ordem); if(!o||codigoDe(o)!==c) return; const d=String(e.em||e.quando||e.criado||'').slice(0,10); if(d===h) t+=+e.qtd||0; }); return t; }catch(e){ return 0; } }
+function isMes(R,c){ try{ if(typeof anlMesDados!=='function') return null; const M=anlMesDados(R,hojeStr().slice(0,7)); return M&&M.rows.find(r=>r.c===c)||null; }catch(e){ return null; } }
+function isVeredito(x){ const u=String(x.un||'').toLowerCase(), h=hojeStr(), q=d=>typeof anlQuando==='function'?anlQuando(d):dm(d);
+  const dR=x.iR>=0&&x.proj[x.iR]?x.proj[x.iR].d:null, dS=x.iS>=0&&x.proj[x.iS]?x.proj[x.iS].d:null, a=(x.acoes||[])[0];
+  const acao=a?(a.t==='antecipar'?`Antecipar a OP ${a.o.num} (${isN(a.q)} ${u})`:a.t==='programar'?`Programar a OP ${a.o.num} (${isN(a.q)} ${u})`:`Abrir ordem de ${isN(a.q)} ${u}`)+(a.ate?(q(a.ate)==='hoje'?' para hoje':' até '+q(a.ate)):''):'';
+  if(x.st==='sem') return {c:'neu',t:'Fora da base da Análise',s:'Sem saldo importado para este código. Importe o Saldo em Produção › Importar dados.'};
+  if(x.st==='falta'){ const ja=dR&&dR<=h; return {c:'crit',t:ja?'Falta já: o saldo não cobre o que sai hoje':`Vai faltar ${q(dR)==='amanhã'?'amanhã':'em '+q(dR)}`,s:`${x.need>0?'Produzir '+isN(Math.ceil(x.need))+' '+u+(x.prazo?(q(x.prazo)==='hoje'?' para hoje':' até '+q(x.prazo)):'')+'. ':''}${acao?acao+'.':(x.ordens||[]).length?'As ordens abertas não chegam a tempo.':'Não há ordem aberta.'}`}; }
+  const abx=x.seg>0&&x.saldo<x.seg;
+  if(x.st==='seg'||abx) return {c:'warn',t:abx?'Abaixo do estoque de segurança':`Fica abaixo do estoque de segurança ${q(dS)==='hoje'?'hoje':'em '+q(dS)}`,s:`Saldo ${isN(x.saldo)} de ${isN(x.seg)} ${u}. ${x.need>0?'Produzir '+isN(Math.ceil(x.need))+' '+u+'. ':''}${acao?acao+'.':''}`};
+  if(x.st==='tend') return {c:'warn',t:'Tendência de queda',s:`O saldo cai nos próximos dias. ${acao?acao+'.':'Acompanhe.'}`};
+  const cob=x.media>0?Math.floor(x.saldo/x.media):null;
+  return {c:'ok',t:'Coberto',s:`${cob!=null?'O saldo dá para cerca de '+isN(cob)+' dia'+(cob===1?'':'s')+' úteis de venda':'Sem venda média para calcular a cobertura'}${(x.ordens||[]).length?' · '+x.ordens.length+' ordem'+(x.ordens.length>1?'s':'')+' aberta'+(x.ordens.length>1?'s':''):''}.`}; }
+function isTopo(c){ try{ const R=typeof anlDados==='function'?anlDados():null, x=R&&R.por[c]; if(!x) return '';
+    const V=isVeredito(x), u=String(x.un||'').toLowerCase(), fe=isFeitoHoje(c), M=isMes(R,c), cob=x.media>0?x.saldo/x.media:null;
+    let foto=''; try{ itFotoLe(c); const f=S.itFoto&&S.itFoto[c]; if(f) foto=`<img class="isx-ft" src="${esc(f)}" alt="">`; }catch(e){}
+    const kv=(t,v,s,cl)=>`<div class="isx-k ${cl||''}"><small>${t}</small><b class="num">${v}</b><span>${s||'&nbsp;'}</span></div>`;
+    const ks=kv('Venda média/dia',x.media?isN(x.media,1):'—',x.fonte==='vendas'?'NFS recentes':x.fonte==='parametro'?'consumo do cadastro':'sem dado')
+      +kv('Cobertura',cob==null?'—':isN(cob,cob<10?1:0)+' d',cob==null?'':'dias úteis de venda',cob!=null&&cob<3?'neg':'')
+      +kv('Est. segurança',x.seg?isN(x.seg):'—',x.seg?(x.saldo<x.seg?'abaixo':'acima'):'não definido',x.seg&&x.saldo<x.seg?'neg':'')
+      +kv('Feito hoje',fe?isN(fe):'—',fe?u:'nada apontado')
+      +(M?kv('Previsão do mês',M.pct==null?'—':M.pct+'%',`${isN(M.fat)} de ${isN(M.prev)} · no ritmo ${M.pp==null?'—':M.pp+'%'}`,M.prodF>0?'neg':''):'');
+    /* próximos 10 dias úteis com a produção: entra, sai, saldo */
+    const pj=(x.proj||[]).slice(0,10), mx=Math.max(1,...pj.map(p=>Math.abs(p.s)),x.seg||0);
+    const dd=pj.map(p=>{ const w=Math.min(100,Math.abs(p.s)/mx*100), neg=p.s<0, bx=x.seg>0&&p.s<x.seg; const dt=new Date(p.d+'T12:00:00');
+      return `<div class="isx-d ${neg?'neg':bx?'warn':''}"><b>${['dom','seg','ter','qua','qui','sex','sáb'][dt.getDay()]} ${p.d.slice(8,10)}/${p.d.slice(5,7)}</b><i class="isx-b"><i style="height:${w.toFixed(0)}%"></i></i><span class="num">${neg?'−'+isN(-p.s):isN(p.s)}</span><small>${p.ent?'+'+isN(p.ent):''}${p.ent&&p.sai?' ':''}${p.sai?'−'+isN(p.sai):''}${!p.ent&&!p.sai?'—':''}</small></div>`; }).join('');
+    const ac=(x.acoes||[]).slice(0,4).map(a=>`<li><b>${a.t==='antecipar'?'Antecipar OP '+esc(String(a.o.num)):a.t==='programar'?'Programar OP '+esc(String(a.o.num)):'Nova ordem'}</b> ${isN(a.q)} ${esc(u)}${a.ate?(anlQuando(a.ate)==='hoje'?' · para hoje':' · até '+esc(anlQuando(a.ate))):''}${a.o&&a.o.linha?' · '+esc(a.o.linha):''}</li>`).join('');
+    return `<div class="isx"><div class="isx-v ${V.c}">${foto}<div><b>${esc(V.t)}</b><span>${esc(V.s)}</span>${x.linhas&&x.linhas.length?`<small>Produz em: ${esc(x.linhas.join(', '))}</small>`:''}</div></div>
+      <div class="isx-ks">${ks}</div>
+      ${pj.length?`<h4 class="cgw-h">Próximos ${pj.length} dias úteis <small>com a produção programada: barra = saldo no fim do dia · +entra −sai</small></h4><div class="isx-ds">${dd}</div>`:''}
+      ${ac?`<h4 class="cgw-h">O que fazer <small>sugestão da Análise</small></h4><ul class="isx-ac">${ac}</ul>`:''}</div>`; }catch(e){ console.warn('[item]',e); return ''; } }
+{ const _cc=cgdCorpo; cgdCorpo=function(c,ext){ const h=_cc.apply(this,arguments); const t=isTopo(String(c||'').toUpperCase()); return t?h.replace('<div class="cgw">','<div class="cgw">'+t):h; }; }
+/* ---------- Buscar item ---------- */
+let isJan=null; S.isq='';
+function isLista(q){ const R=typeof anlDados==='function'?anlDados():null, m=new Map();
+  (R&&R.itens||[]).forEach(x=>m.set(x.c,{c:x.c,d:x.d,st:x.st,x}));
+  (S.itens||[]).filter(i=>i.ativo!==false&&i.codigo&&i.tipo!=='mp').forEach(i=>{ const c=String(i.codigo).toUpperCase(); if(!m.has(c)) m.set(c,{c,d:i.descricao||'',st:'sem'}); });
+  const t=String(q||'').trim().toLowerCase().split(/\s+/).filter(Boolean); let xs=[...m.values()];
+  if(t.length) xs=xs.filter(o=>{ const b=(o.c+' '+o.d).toLowerCase(); return t.every(w=>b.includes(w)); });
+  const rk={falta:0,seg:1,tend:2,ok:3,sem:4}; const q0=(t[0]||''), ex=o=>o.c.toLowerCase()===q0?0:1, pf=o=>q0&&o.c.toLowerCase().startsWith(q0)?0:1, fb=o=>o.st==='sem'?1:0;
+  xs.sort((a,b)=>ex(a)-ex(b)||fb(a)-fb(b)||pf(a)-pf(b)||rk[a.st]-rk[b.st]||a.c.localeCompare(b.c)); return xs; }
+const isPill=st=>({falta:['crit','Vai faltar'],seg:['warn','Abaixo do seg.'],tend:['warn','Em queda'],ok:['ok','Coberto'],sem:['neu','Fora da base']})[st]||['neu','—'];
+function isResH(){ const xs=isLista(S.isq).slice(0,40); return xs.length?xs.map(o=>{ const p=isPill(o.st), x=o.x; return `<button type="button" class="isx-r" data-act="isx-abre" data-c="${esc(o.c)}"><b>${esc(o.c)}</b><span>${esc(o.d)}</span>${x&&x.st!=='sem'?`<small class="num">saldo ${isN(x.saldo)}</small>`:''}<em class="${p[0]}">${p[1]}</em></button>`; }).join(''):'<p class="cgw-vz">Nenhum item com esse código ou nome.</p>'; }
+function isBusca(){ const P=window.Painel; if(!P||!P.ui||!P.ui.janela) return; try{ if(isJan) isJan.fechar(); }catch(e){}
+  isJan=P.ui.janela({id:'isx-jan',tit:'Buscar item',sub:'Situação do item: saldo, o que sai, ordens, previsão e o que fazer',corpo:`<div class="isx-bs"><input id="isx-q" type="search" placeholder="Código ou nome (ex.: AC0019, rejunte cinza)" value="${esc(S.isq)}" autocomplete="off" aria-label="Código ou nome do item"><div class="isx-rs" id="isx-rs">${isResH()}</div></div>`,larga:true,foco:false,aoFechar:()=>{ isJan=null; }});
+  setTimeout(()=>{ const i=document.getElementById('isx-q'); if(i){ i.focus(); i.select(); } },60); }
+document.addEventListener('input',ev=>{ const t=ev.target; if(!t||t.id!=='isx-q') return; S.isq=t.value; const r=document.getElementById('isx-rs'); if(r) r.innerHTML=isResH(); });
+document.addEventListener('keydown',ev=>{ const t=ev.target; if(!t||t.id!=='isx-q'||ev.key!=='Enter') return; ev.preventDefault(); const b=document.querySelector('#isx-rs [data-act="isx-abre"]'); if(b) b.click(); });
+document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act="isx-busca"],[data-act="isx-abre"]'); if(!b) return; ev.preventDefault(); ev.stopPropagation();
+  if(b.dataset.act==='isx-busca'){ isBusca(); return; } const c=b.dataset.c; try{ if(isJan) isJan.fechar(); }catch(e){} cgdAbre(c); },true);
+/* botão na TV do Controle PCP e nas Cargas do dia */
+{ const _tv=tvPcp; tvPcp=function(){ const r=_tv.apply(this,arguments); if(r&&r.h) r.h=r.h.replace('</nav>','</nav><button type="button" class="isx-bt" data-act="isx-busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Buscar item</button>'); return r; }; }
+{ const _vc=vCgd; vCgd=function(){ const h=_vc.apply(this,arguments); return S.tpcVis==='cgd'&&/tv=/.test(location.search)?h:h.replace('<div class="cgd-dbar">','<div class="cgd-dbar"><button type="button" class="isx-bt sm" data-act="isx-busca"><svg viewBox="0 0 24 24" aria-hidden="true"><circle cx="11" cy="11" r="7"/><path d="M20 20l-4-4"/></svg>Buscar item</button>'); }; }
+document.head.insertAdjacentHTML('beforeend',`<style>
+.isx-bt{display:inline-flex;align-items:center;gap:8px;font:inherit;font-weight:800;font-size:15px;border:0;border-radius:999px;padding:8px 16px;background:#0f2b3d;color:#fff;cursor:pointer;margin-left:10px}.isx-bt svg{width:17px;height:17px;fill:none;stroke:currentColor;stroke-width:2.4;stroke-linecap:round}.isx-bt.sm{font-size:14px;padding:8px 14px;margin:0}
+.isx{display:flex;flex-direction:column;gap:12px}
+.isx-v{display:flex;gap:16px;align-items:center;padding:16px 18px;border-radius:14px;border:2px solid}.isx-v b{display:block;font-size:22px;line-height:1.2}.isx-v span{display:block;font-size:16px;margin-top:4px}.isx-v small{display:block;font-size:13px;opacity:.8;margin-top:4px}
+.isx-v.crit{background:#fcebeb;border-color:#e24b4a;color:#791f1f}.isx-v.warn{background:#faeeda;border-color:#ef9f27;color:#633806}.isx-v.ok{background:#e1f5ee;border-color:#5dcaa5;color:#085041}.isx-v.neu{background:#eef2f5;border-color:#c8d2da;color:#33424e}
+.isx-ft{width:84px;height:84px;object-fit:contain;border-radius:12px;background:#fff;flex-shrink:0}
+.isx-ks{display:grid;grid-template-columns:repeat(auto-fit,minmax(150px,1fr));gap:10px}
+.isx-k{background:var(--surface-2,#f3f6f8);border-radius:12px;padding:10px 14px}.isx-k small{display:block;font-size:12.5px;color:var(--muted,#6b7a86);font-weight:700}.isx-k b{display:block;font-size:24px;line-height:1.15}.isx-k span{display:block;font-size:12.5px;color:var(--muted,#6b7a86)}.isx-k.neg b{color:#c0392b}
+.isx-ds{display:grid;grid-template-columns:repeat(10,minmax(0,1fr));gap:6px}
+.isx-d{display:flex;flex-direction:column;align-items:center;gap:3px;padding:8px 4px;border-radius:10px;background:var(--surface-2,#f3f6f8);text-align:center}.isx-d b{font-size:12px}.isx-d span{font-size:14px;font-weight:800}.isx-d small{font-size:11px;color:var(--muted,#6b7a86);min-height:14px}
+.isx-b{display:flex;align-items:flex-end;width:20px;height:54px;background:#e3e9ed;border-radius:5px;overflow:hidden}.isx-b>i{display:block;width:100%;background:#1d9e75}.isx-d.warn .isx-b>i{background:#ef9f27}.isx-d.neg .isx-b>i{background:#e24b4a}.isx-d.neg span{color:#c0392b}
+.isx-ac{margin:0;padding-left:20px;font-size:15px;display:flex;flex-direction:column;gap:4px}
+.isx-bs{display:flex;flex-direction:column;gap:12px}.isx-bs input{font:inherit;font-size:20px;padding:14px 16px;border-radius:12px;border:2px solid var(--line,#d6dde3);width:100%;box-sizing:border-box}
+.isx-rs{display:flex;flex-direction:column;gap:6px;max-height:60vh;overflow:auto}
+.isx-r{display:grid;grid-template-columns:110px minmax(0,1fr) auto auto;gap:12px;align-items:center;text-align:left;font:inherit;font-size:15px;border:1px solid var(--line,#e3e9ed);border-radius:10px;padding:10px 12px;background:var(--surface,#fff);color:inherit;cursor:pointer}.isx-r:hover{background:var(--surface-2,#f3f6f8)}
+.isx-r b{color:var(--teal-strong,#0f2b3d)}.isx-r small{color:var(--muted,#6b7a86)}.isx-r em{font-style:normal;font-size:12.5px;font-weight:800;padding:3px 9px;border-radius:99px}
+.isx-r em.crit{background:#e24b4a;color:#fff}.isx-r em.warn{background:#faeeda;color:#633806}.isx-r em.ok{background:#e1f5ee;color:#085041}.isx-r em.neu{background:#eef2f5;color:#5e6e7a}
+@media (max-width:900px){.isx-ds{grid-template-columns:repeat(5,minmax(0,1fr))}.isx-r{grid-template-columns:90px minmax(0,1fr) auto}.isx-r small{display:none}}
+</style>`);
+/* ===FIM ITEM=== */

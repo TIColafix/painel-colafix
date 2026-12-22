@@ -105,7 +105,11 @@ function cgdCorpo(c,ext){ const L=cgdLista(), D=L.D, ds=D.ds, k=S.cgd.d, R=L.R, 
   const sg=v=>v==null?'—':v<0?'−'+cgdN(-v):cgdN(v), perTxt=ext?'até '+dm(ds[2]):cgdNomeD(k,ds).replace(/^Hoje · /,'hoje, ').replace(/^Hoje até /,'até ');
   /* faixa de cima: a conclusão */
   let fx=''; if(dep==null) fx=`<div class="cgw-fx neu"><b>Fora da base da Análise</b><span>Sem saldo importado para este código; ${fc!=null?'o Focco mostra '+cgdN(fc)+' agora.':'confira o estoque no Focco.'}</span></div>`;
-  else if(dep<0) fx=`<div class="cgw-fx neg"><b>Falta produzir ${cgdN(-dep)} ${esc(u)} ${esc(perTxt)}</b><span>${ords.length?(ords.length>1?`As ${ords.length} ordens abertas somam ${cgdN(tOrd)} ${esc(u)}${tOrd>=-dep?' e cobrem a falta':' e não cobrem a falta'}.`:`A ordem aberta tem ${cgdN(tOrd)} ${esc(u)}${tOrd>=-dep?' e cobre a falta':' e não cobre a falta'}.`):'Não há ordem aberta para este código.'}</span></div>`;
+  else if(dep<0){ /* 22/12: só conta a ordem que fica pronta a tempo (programada até o último dia do período); a de depois não "cobre" */
+    const lim=kk==='ac'?ds[2]:ds[Math.max(0,+kk||0)], aTempo=ords.filter(z=>z.prog&&z.d0&&z.d0<=lim), tT=aTempo.reduce((t,z)=>t+z.q,0), tarde=ords.filter(z=>!aTempo.includes(z));
+    const txt=aTempo.length?`${aTempo.length>1?'As ordens a tempo somam':'A ordem a tempo (OP '+esc(String(aTempo[0].num))+') tem'} ${cgdN(tT)} ${esc(u)}${tT>=-dep?' e cobre'+(aTempo.length>1?'m':'')+' a falta.':' e não cobre a falta.'}`:'Nenhuma ordem fica pronta a tempo.';
+    const tx2=tarde.length?` ${tarde.length>1?'Outras '+tarde.length+' ordens':'A OP '+esc(String(tarde[0].num))} ${tarde[0].prog?'(para '+esc(dm(tarde[0].d0))+')':'(sem dia)'} só depois.`:'';
+    fx=`<div class="cgw-fx neg"><b>Falta produzir ${cgdN(-dep)} ${esc(u)} ${esc(perTxt)}</b><span>${ords.length?txt+tx2:'Não há ordem aberta para este código.'}</span></div>`; }
   else fx=`<div class="cgw-fx ok"><b>O saldo cobre o que sai ${esc(perTxt)}</b><span>Sobram ${cgdN(dep)} ${esc(u)} sem contar a produção.</span></div>`;
   /* este pedido (vindo do agendamento) */
   let ep=''; if(ext&&ext.q>0){ const dt=ext.dt||'', jd=dt?(dt<=ds[0]?0:ds.findIndex(d=>d>=dt)):-1, ag=ext.st==='agendado';

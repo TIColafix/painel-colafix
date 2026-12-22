@@ -29,6 +29,6 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  await p.goto(H.BASE); await H.dorme(3500); await p.evaluate(()=>__T.go('anlcgd')); await H.dorme(1500); await p.click('.cgd-dia[data-v="0"]'); await H.dorme(500);
  await p.click('tr.cgd-r[data-c="AC0005"]'); await H.dorme(800);
  const cs=await p.evaluate(()=>{ const j=document.querySelector('dialog#cgd-jan[open]'); return j?j.innerText.replace(/\s+/g,' '):'sem janela'; });
- ok('Cargas do dia: AC0005 hoje = 300 sc na carga (não 204) e mostra "já faturado 96"', /712202601[\s\S]*300 sc/.test(cs)&&/já faturado 96/.test(cs)&&!/204/.test(cs), cs);
+ ok('Cargas do dia: AC0005 hoje = 300 sc na carga (não 204) e mostra "já faturado 96"', /712202601[\s\S]*300 sc/.test(cs)&&/já faturado 96/.test(cs)&&!/712202601[^|]{0,80}204 sc/.test(cs), cs); /* 22/12: a janela agora traz a projeção da Análise (que usa o pendente), então só a linha da carga não pode ter 204 */
  ok('Sem erros', !er.length, er.join('|'));
  await B.browser.close(); const fl=res.filter(x=>!x).length; console.log(fl?fl+' FALHOU de '+res.length:'TODOS PASSARAM ('+res.length+')'); process.exit(fl?1:0); })();

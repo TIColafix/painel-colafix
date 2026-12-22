@@ -1438,6 +1438,13 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v521 — Controle PCP: Buscar item e situação do item assertiva
+- Pedido (22/12 11h23): "melhorar essa tela, mais completa e assertiva; pesquisa por item pra saber a situação dele; me indique mais coisa".
+- js/99h-item-situacao.js (nova parte): botão "Buscar item" na TV do Controle PCP (depois do Por linha · Cargas do dia) e nas Cargas do dia → janela isx-jan com busca por código/nome (Enter abre o 1º; na Análise primeiro, depois prefixo, depois situação) → cgdAbre(c).
+- A janela do item (cgdCorpo, envolvida) ganha em cima: VEREDITO (anlDados com a produção: Falta já / Vai faltar em dd/mm / Abaixo do seg. / Em queda / Coberto ~N dias / Fora da base) + Produzir N + a ação (antecipar/programar/nova ordem); números (venda média/dia, cobertura em dias úteis, est. segurança, feito hoje, previsão do mês %/no ritmo); próximos 10 dias úteis (entra/sai/saldo, barra); "O que fazer" (acoes da Análise).
+- js/99b-cargas-dia.js: a faixa "Falta produzir" só conta como cobrindo a ordem programada até o último dia do período ("A OP X (para dd/mm) só depois") — antes dizia "a ordem aberta cobre a falta" com OP de amanhã para falta de hoje.
+- testes/teste-itemsit.js (9). teste-cgdfat: a checagem do 204 ficou só na linha da carga (a projeção da Análise usa o pendente).
+
 ## v520 — Conversa "Produção" (grupo) e supervisor mais leve
 - 16h55 ("um chat que nem o da separação para falar com o meu login e o do Marcelo · tipo um grupo"): js/99g-supchat.js (nova parte). supchat/{id} {txt,em,por,nome}; config/supchat.membros (a administradora escolhe em "Participantes"; ela e o tablet supprod sempre entram); lido em perfis/{uid}.supchatLido + localStorage. Tablet do supervisor: aba "Conversa" (badge de não lidas, bip e aviso). Painel de quem participa: botão "Produção" fixo no canto (#sc-bt, não aparece em TV/totem) e janela #sc-jan.
 - 16h56 ("tudo nesse login tem que ser rápido e fluido; não precisa por enquanto pegar o saldo"): Pátio agora e Sai hoje sem estoque/produzir (só quantidade, paletes, cargas); patio()/sai() guardados 4 s (spMemo); filtros do pátio: Todos · Falta carregar · Colafix · Fixcol.

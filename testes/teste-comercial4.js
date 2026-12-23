@@ -14,7 +14,7 @@ const H=require('./harness'); const fs=require('fs'); const res=[]; const ok=(n,
   if(process.env.SHOT) fs.mkdirSync('/tmp/sh',{recursive:true});
   const B=await H.abrir({viewport:{width:1440,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('dialog',x=>x.accept('Volta o motivo'));
   await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'ana','ana123'); await H.dorme(3000);
-  await p.evaluate(()=>__T.go('comprev')); await H.dorme(2500);
+  await p.evaluate(()=>{ window.__comercial.O.det=true; __T.go('comprev'); }) /* 23/12: tela detalhada */; await H.dorme(2500);
   const h1=await p.evaluate(()=>(document.querySelector('#view .head')||{}).innerText||''); /* 02/12 noite: o mês fica no seletor ‹ › do título */
   const esperadoMes=await p.evaluate(m=>{ const M=['janeiro','fevereiro','março','abril','maio','junho','julho','agosto','setembro','outubro','novembro','dezembro']; return M[+m.slice(5,7)-1]; },cur);
   const dia=+new Date().getDate();
@@ -59,7 +59,7 @@ const H=require('./harness'); const fs=require('fs'); const res=[]; const ok=(n,
   /* gestor no celular */
   d.docs=docs; const B2=await H.abrir({viewport:{width:390,height:844}}); const p2=B2.page; p2.on('pageerror',e=>er.push(e.message)); p2.on('dialog',x=>x.accept());
   await H.preparar(p2,d); await p2.goto(H.BASE); await H.entrar(p2,'gil','gil123'); await H.dorme(3000);
-  await p2.evaluate(()=>__T.go('comprev')); await H.dorme(2500);
+  await p2.evaluate(()=>{ window.__comercial.O.det=true; __T.go('comprev'); }) /* 23/12: tela detalhada */; await H.dorme(2500);
   const gc=await p2.evaluate(()=>[...document.querySelectorAll('button.cm5-row')].map(b=>b.innerText.split('\n')[0]));
   const ajTipo=await p2.evaluate(()=>{ const b=[...document.querySelectorAll('button.cm5-row')].find(x=>/ARG CINZA/.test(x.innerText)); return b?b.className+' '+b.innerText.replace(/\s+/g,' '):''; });
   ok('Gestor vê os tipos em linhas (celular primeiro) (ARG CINZA com 1 ajustado)', gc.includes('ARG CINZA')&&/aj/.test(ajTipo)&&/1 ajustado/.test(ajTipo), gc.join(',')+' · '+ajTipo.slice(0,120));

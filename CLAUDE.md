@@ -1438,6 +1438,24 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v537 — Comercial: a previsão de venda ficou igual à planilha (23/12)
+- O pedido: "a aba comercial está com muita informação e difícil de entender; tem que ser fácil, de preferência com o mesmo layout ou baseado na planilha" (TABELA PREVISÃO DE VENDAS).
+- modulos/comercial.js, vPlan(cp), que agora é a tela padrão de vTela. A antiga, vPrev3, fica em O.det, no botão "ver detalhes da sugestão" (data-act cm2-vdet).
+- No alto:
+  - dias úteis e semanas do mês;
+  - situação, quantos itens estão preenchidos e as ações (stAcoes);
+  - "Previsão de vendas resumida" por tipo: UNID, TON e PROD DIA TON, com TOTAL. Enquanto nada está preenchido, mostra a sugestão;
+  - a legenda das cores: abaixo de 85% vermelho, acima de 115% amarelo, entre os dois verde.
+- A tabela segue a ordem do código:
+  - COD, TIPO, PRODUTO;
+  - do mês-base: PREVISTO, REALIZADO, % REALIZ FATURADO (com cor), PRODUÇÃO, ESTOQUE e % REALIZ PRODUÇÃO;
+  - PREVISÃO do mês, num campo para digitar, com a "sug." do painel embaixo (tocar usa a sugestão);
+  - TOTAL no rodapé.
+- Classes cm5-*.
+- Testes:
+  - teste-comercial5, novo, com 9 verificações;
+  - teste-comercial2 e teste-comercial4 passaram a abrir com O.det=true, porque testam a tela detalhada. teste-comercial4 tem 3 falhas e teste-comercial3 tem 1, as mesmas da origin.
+
 ## v536 — TV do Diário: "Carregado X t" no cabeçalho (23/12)
 - modulos/bordo.js:
   - kgCarregado(es) soma o peso dos caminhões de hoje com et.carr ou et.fim, sem contar os desistentes;

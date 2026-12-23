@@ -11,7 +11,7 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); c
   const hl={RA9001:{}}; ref.forEach(m=>hl.RA9001[m]=100); hl.RA9001[ano]=150; D['comercial/hist']={l:hl,d:{},imp:[],em:'x'};
   const B=await H.abrir({viewport:{width:1440,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('dialog',x=>x.accept('Aumentar o AC2'));
   await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'ana','ana123'); await H.dorme(3000);
-  await p.evaluate(()=>__T.go('comprev')); await H.dorme(2500);
+  await p.evaluate(()=>{ window.__comercial.O.det=true; __T.go('comprev'); }) /* 23/12: tela detalhada */; await H.dorme(2500);
   const lin=c=>p.evaluate(c=>{ const r=[...document.querySelectorAll('.cm2-t tbody tr[data-b]')].find(t=>t.dataset.b.startsWith(c.toLowerCase())); return r?r.innerText.replace(/\s+/g,' '):''; },c);
   let ra=await lin('RA9001'), ac=await lin('AC9002'), pm=await lin('M09003');
   /* 02/12/2026: sugestão por dia útil = venda/dia do último mês fechado × (como o mês-alvo vendeu por dia em relação a ele no ano passado) × dias úteis do mês-alvo */
@@ -38,7 +38,7 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); c
   const B2=await H.abrir({viewport:{width:1440,height:950}}); const p2=B2.page; p2.on('pageerror',e=>er.push(e.message)); p2.on('dialog',x=>x.accept());
   const S1=JSON.parse(await p.evaluate(()=>localStorage.getItem('__srv'))); d.docs=S1.docs; 
   await H.preparar(p2,d); await p2.goto(H.BASE); await H.entrar(p2,'gil','gil123'); await H.dorme(3000);
-  await p2.evaluate(()=>__T.go('comprev')); await H.dorme(2500);
+  await p2.evaluate(()=>{ window.__comercial.O.det=true; __T.go('comprev'); }) /* 23/12: tela detalhada */; await H.dorme(2500);
   const stg=await p2.evaluate(()=>[...document.querySelectorAll('.cm2-st, .cm5-vez, .cm5-hero, .cm3-bf')].map(x=>x.innerText).join(' ')); /* 02/12 noite: o gestor tem o painel próprio (.cm5-hero) e a barra Aprovar/Devolver */
   ok('Gestor vê "Esperando aprovação" com Aprovar e Devolver', /Esperando aprova/.test(stg)&&/Aprovar/.test(stg)&&/Devolver/.test(stg), stg.replace(/\s+/g,' '));
   await p2.click('[data-act=cm2-apr]'); await H.dorme(1500);

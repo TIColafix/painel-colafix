@@ -1438,6 +1438,22 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v535 — Pagamento dos PJ: aba "Presença × Face ID", com Excel e PDF (23/12)
+- modulos/rh-pjpag.js, aba nova 'pres' (presHtml):
+  - é uma grade com uma linha por PJ (nome, empresa, R$/hora e falhas) e uma coluna por dia do período até hoje: os dias úteis e, se houver passagem ou marcação, o fim de semana;
+  - em cada célula o RH marca "veio" (pjp-pres → presMarca → rh/dados/pjpres/{pid}.m[fid][dia]). Embaixo da caixinha aparece o que o Face ID registrou (diaPas, com os leitores da pessoa);
+  - as cores são: ok (veio e passou no Face ID), fa (veio sem Face ID, conta como falha) e so (passou no Face ID sem marcação);
+  - cada pessoa tem um motivo provável:
+    - "não achado no Face ID": chaveFid não está em pessoas;
+    - "achado, mas sem passagem no mês";
+    - "passou só em leitor que não conta";
+  - a aba é só para conferir: não muda as horas nem o valor.
+- Exportações: presXls (ExcelJS) gera a aba "Presença", com ☑/☐ e validação de lista, cor por situação, horário do Face ID no comentário e contagem por dia, e a aba "Por que falha". presPdf usa o RHRel.pdf, com "OK/FALHA/fid" por dia (F! quando o período tem mais de 12 dias) e a tabela de motivos. Os dois usam J._presD.
+- Classes novas pjp-p* (pres, prs, pl, pdx, pd, ptw, pt, ph, pvh, pfl, pc, pk, pf, pn, ptot).
+- Testes:
+  - teste-pjpres, novo, com 9 verificações (o ExcelJS é simulado, porque não há internet no teste);
+  - teste-pjpagetapas passou a esperar a 4ª aba.
+
 ## v534 — Situação do item: também as cargas montadas no Focco e os pedidos esperando data (23/12)
 - js/99h-item-situacao.js, isCargasSem (o título passou a ser "Cargas com este item"). Tem 3 fontes:
   1. Agendamentos com status agendado e data.

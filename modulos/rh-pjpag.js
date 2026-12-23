@@ -962,6 +962,85 @@
     if(v==null||!(v>0)) return null; return {v,de,txt:pA.txt}; }
   const difAnt=r=>{ if(!r.ant||!(r.valor>0)) return null; if(r.fd&&hojeS()<r.fd) return null; const dv=Math.round((r.valor-r.ant.v)*100)/100, pc=dv/r.ant.v; return {dv,pc,muda:Math.abs(pc)>=0.2&&Math.abs(dv)>=100}; };
   const antTxt=r=>{ const z=difAnt(r); if(!z) return ''; return `<small class="pjp-ant ${z.muda?(z.dv>0?'up':'dn'):''}" title="Quinzena passada (${r.ant.txt}): ${R$(r.ant.v)}${r.ant.de==='conta'?' · ainda não fechada, pela conta do Face ID':''}">${Math.abs(z.dv)<0.01?'igual à passada':(z.dv>0?'+ ':'− ')+R$(Math.abs(z.dv))+' vs passada'+(z.muda?' ('+(z.dv>0?'+':'−')+Math.round(Math.abs(z.pc)*100)+'%)':'')}</small>`; };
+
+  /* ---------- 23/12 11h55 ("consegue fazer uma planilha assim pra mim lá nos PJ? preciso conferir por que o Face ID não está funcionando") ----------
+     Aba "Presença × Face ID": uma linha por PJ, uma coluna por dia do período (dias úteis até hoje e fim de semana com passagem).
+     O RH marca a caixinha de quem veio (rh/dados/pjpres/{pid}.m[fid][dia]=true); ao lado fica o que o Face ID registrou no dia.
+     Veio + sem Face ID = falha (amarelo). Cada linha diz o motivo provável: não ligado no Face ID (nome/CPF não bate), cadastrado mas sem
+     nenhuma passagem no mês, ou passando só em leitor que não conta. Não muda as horas nem o valor: é só conferência. */
+  const PRES='rh/dados/pjpres';
+  function presDoc(c,pid){ J.pres=J.pres||{}; J.presSub=J.presSub||{}; if(!J.presSub[pid]){ J.presSub[pid]=true;
+      try{ c.P.db().doc(PRES+'/'+pid).onSnapshot(g=>{ J.pres[pid]=g&&g.exists?(g.data()||{}):{}; c.P.render(); },e=>{ console.warn('[pj] presença',e); J.pres[pid]={}; }); }catch(e){ J.pres[pid]={}; } }
+    return J.pres[pid]||null; }
+  async function presMarca(c,pid,fid,d){ const D=presDoc(c,pid)||{}, m=D.m||{}, v=!((m[fid]||{})[d]); J.pres[pid]=Object.assign({},D,{m:Object.assign({},m,{[fid]:Object.assign({},m[fid]||{},{[d]:v})})}); c.P.render();
+    try{ await c.P.db().doc(PRES+'/'+pid).set({pid,em:agora(),por:(c.eu&&c.eu())||'',m:{[fid]:{[d]:v}}},{merge:true}); }catch(e){ c.P.toast('Não deu para guardar a marcação: '+((e&&e.message)||e)); } }
+
+  /* 23/12 11h57 ("em Excel" · "e PDF"): a mesma planilha da aba Presença × Face ID para baixar */
+  const presSt=(v,fid)=>v&&!fid?'fa':v&&fid?'ok':fid?'so':'';
+  async function presXls(c){ const Z=J._presD; if(!Z||!Z.rsF.length) throw new Error('Nenhum PJ para baixar.'); if(!window.ExcelJS){ try{ await carregaJs(XJS); }catch(e){} } if(!window.ExcelJS) throw new Error('O gerador de Excel não carregou. Confira a internet e tente de novo.');
+    const {p,rsF,dias,cel,diag,M,falhas}=Z, wb=new ExcelJS.Workbook(); wb.creator='Painel Colafix';
+    const AZ='FF143F54', line={style:'thin',color:{argb:'FFC9D3D9'}}, bd={top:line,left:line,bottom:line,right:line}, COR={ok:'FFD3EEDD',fa:'FFFBE5B6',so:'FFDCEAF6'};
+    const ws=wb.addWorksheet('Presença',{views:[{state:'frozen',xSplit:4,ySplit:5,showGridLines:false}],pageSetup:{orientation:'landscape',fitToPage:true,fitToWidth:1,fitToHeight:0,paperSize:9}});
+    const nC=4+dias.length, ult=ws.getColumn(nC).letter;
+    ws.mergeCells('A1:'+ult+'1'); ws.getCell('A1').value='Presença × Face ID · PJ · '+p.txt; ws.getCell('A1').font={bold:true,size:15,color:{argb:AZ}};
+    ws.mergeCells('A2:'+ult+'2'); ws.getCell('A2').value='☑ = veio (marcado pelo RH). Cor: verde = veio e passou no Face ID · amarelo = veio e NÃO tem Face ID (falha) · azul = passou no Face ID sem marcação. O horário do Face ID está no comentário da célula. Emitido em '+new Date().toLocaleString('pt-BR');
+    ws.getCell('A2').font={size:10,color:{argb:'FF5E6E77'}}; ws.getCell('A2').alignment={wrapText:true}; ws.getRow(2).height=30;
+    ws.getCell('A3').value=falhas+' dia'+(falhas===1?'':'s')+' com falha do Face ID'; ws.getCell('A3').font={bold:true,color:{argb:falhas?'FF8A5A12':'FF2E6B4B'}};
+    ws.getColumn(1).width=36; ws.getColumn(2).width=12; ws.getColumn(3).width=10; ws.getColumn(4).width=8; dias.forEach((d,i)=>ws.getColumn(5+i).width=8.5);
+    const sem=['dom','seg','ter','qua','qui','sex','sáb'], hr=ws.getRow(5);
+    hr.values=['PJ','Empresa','R$/hora','Falhas'].concat(dias.map(d=>sem[new Date(d+'T12:00:00').getDay()]+'\n'+d.slice(8,10)+'/'+d.slice(5,7)));
+    hr.height=30; hr.eachCell(cl=>{ cl.font={bold:true,color:{argb:'FFFFFFFF'}}; cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZ}}; cl.alignment={vertical:'middle',horizontal:'center',wrapText:true}; cl.border=bd; }); hr.getCell(1).alignment={vertical:'middle'};
+    let r=6;
+    rsF.forEach(({f})=>{ const row=ws.getRow(r), g=diag[f._id], vh=vhDe(c,f);
+      row.getCell(1).value=c.titulo(f.nome); if(g.t) row.getCell(1).note=g.t; row.getCell(2).value=String(f.empresa||'').toUpperCase(); row.getCell(3).value=vh||null; row.getCell(3).numFmt='#,##0.00';
+      const c1=ws.getColumn(5).letter, cN=ws.getColumn(nC).letter; dias.forEach((d,i)=>{ const x=cel[f._id][d], v=!!(M[f._id]||{})[d], k=presSt(v,x.hs.length), cl=row.getCell(5+i);
+        cl.value=v?'☑':'☐'; cl.alignment={horizontal:'center',vertical:'middle'}; cl.font={size:13,color:{argb:v?AZ:'FF8FA2AE'}};
+        cl.dataValidation={type:'list',allowBlank:true,formulae:['"☑,☐"']}; if(COR[k]) cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:COR[k]}};
+        cl.note=x.hs.length?'Face ID: '+x.hs.join(', '):x.fora?'Passou só em leitor que não conta':'Sem Face ID'; });
+      row.getCell(4).value=g.fl||0; row.getCell(4).font={bold:!!g.fl,color:{argb:g.fl?'FF8A5A12':'FF5E6E77'}}; row.getCell(4).alignment={horizontal:'center'};
+      for(let k=1;k<=nC;k++) row.getCell(k).border=bd; row.height=20; r++; });
+    const tr=ws.getRow(r); tr.getCell(1).value='Veio (marcados) no dia'; dias.forEach((d,i)=>{ const L=ws.getColumn(5+i).letter; tr.getCell(5+i).value={formula:`COUNTIF(${L}6:${L}${r-1},"☑")`}; tr.getCell(5+i).alignment={horizontal:'center'}; });
+    for(let k=1;k<=nC;k++){ const cl=tr.getCell(k); cl.font={bold:true}; cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:'FFE2ECF1'}}; cl.border=bd; }
+    const ws2=wb.addWorksheet('Por que falha',{views:[{showGridLines:false}]}); ws2.columns=[{header:'PJ',width:36},{header:'Empresa',width:12},{header:'Dias sem Face ID',width:16},{header:'Motivo provável',width:80}];
+    ws2.getRow(1).eachCell(cl=>{ cl.font={bold:true,color:{argb:'FFFFFFFF'}}; cl.fill={type:'pattern',pattern:'solid',fgColor:{argb:AZ}}; });
+    rsF.filter(({f})=>diag[f._id].t).forEach(({f})=>ws2.addRow([c.titulo(f.nome),String(f.empresa||'').toUpperCase(),diag[f._id].fl||0,diag[f._id].t]));
+    const arq='Presenca-FaceID-PJ-'+Z.pid+'.xlsx', blob=new Blob([await wb.xlsx.writeBuffer()],{type:'application/vnd.openxmlformats-officedocument.spreadsheetml.sheet'});
+    const a=document.createElement('a'); a.href=URL.createObjectURL(blob); a.download=arq; document.body.appendChild(a); a.click(); setTimeout(()=>{ URL.revokeObjectURL(a.href); a.remove(); },1500);
+    window.__pjpUltimoXls=arq; c.P.toast('Excel baixado: '+arq); }
+
+  async function presPdf(c){ const Z=J._presD; if(!Z||!Z.rsF.length) throw new Error('Nenhum PJ para o PDF.'); const {p,rsF,dias,cel,diag,M,falhas}=Z, sem=['D','S','T','Q','Q','S','S'];
+    const lg=dias.length>12, tab={ok:'OK',fa:lg?'F!':'FALHA',so:'fid',' ':''}, comFl=rsF.filter(({f})=>diag[f._id].t);
+    await window.RHRel.pdf({tit:'Presença × Face ID · PJ',sub:p.txt,semFiltros:true,
+      kpis:[{t:'PJ',v:String(rsF.length)},{t:'Dias no período',v:String(dias.length)},{t:'Dias com falha do Face ID',v:String(falhas)},{t:'PJ com motivo a ver',v:String(comFl.length)}],
+      partes:[{secao:'Dia a dia',nota:'OK = veio e passou no Face ID · '+(lg?'F!':'FALHA')+' = veio e não tem Face ID · fid = passou no Face ID sem marcação',
+        cols:[{t:'PJ',w:40},{t:'R$/h',w:11,al:'r'},{t:'Falh.',w:9,al:'r'}].concat(dias.map(d=>({t:sem[new Date(d+'T12:00:00').getDay()]+' '+d.slice(8,10),w:Math.max(8,Math.min(12,Math.floor(120/dias.length))),al:'c'}))),
+        rows:rsF.map(({f})=>[c.titulo(f.nome),vhDe(c,f)?n2(vhDe(c,f)):'—',String(diag[f._id].fl||'—')].concat(dias.map(d=>tab[presSt(!!(M[f._id]||{})[d],cel[f._id][d].hs.length)||' '])))},
+        comFl.length?{secao:'Por que pode não estar funcionando',cols:[{t:'PJ',w:46},{t:'Dias sem Face ID',w:22,al:'r'},{t:'Motivo provável',w:110}],rows:comFl.map(({f})=>[c.titulo(f.nome),String(diag[f._id].fl||0),diag[f._id].t])}:null].filter(Boolean),
+      arq:'Presenca-FaceID-PJ-'+Z.pid}); }
+  function presHtml(c,p,pid,rsF){ const esc=c.esc, D=presDoc(c,pid), h=hojeS(), A=window.RHAlmoco&&window.RHAlmoco._A;
+    if(!D) return '<section class="pjp-cx"><div class="pjp-kvz">Carregando a presença…</div></section>';
+    const M=D.m||{}, nm=f=>c.titulo(f.nome), sem=['dom','seg','ter','qua','qui','sex','sáb'];
+    const cel={}, diag={}; let falhas=0;
+    const todos=diasDe(p).filter(d=>d<=h);
+    rsF.forEach(({f})=>{ cel[f._id]={}; let LT=[]; try{ LT=leitDe(c,f).l||[]; }catch(e){} const K={}; todos.forEach(d=>{ let r=null; try{ r=diaPas(c,f,d,LT,K); }catch(e){ console.warn('[pj] presença dia',e); } cel[f._id][d]={hs:(r&&r.hs)||[],fora:(r&&r.nFora)||0}; }); });
+    const dias=todos.filter(d=>![0,6].includes(new Date(d+'T12:00:00').getDay())||rsF.some(({f})=>cel[f._id][d].hs.length||(M[f._id]||{})[d]));
+    rsF.forEach(({f})=>{ let kf='', temMes=false; try{ const dF=A&&A.dados&&A.dados[p.mes]; kf=dF?chaveFid(c,f,dF):''; if(kf&&dF&&!(dF.pessoas||{})[kf]) kf=''; temMes=!!(kf&&dF&&Object.values(dF.dias||{}).some(x=>x&&x[kf])); }catch(e){}
+      const fl=dias.filter(d=>(M[f._id]||{})[d]&&!cel[f._id][d].hs.length).length, fo=dias.some(d=>cel[f._id][d].fora>0&&!cel[f._id][d].hs.length); falhas+=fl;
+      diag[f._id]={fl,t:!kf?'Não achado no Face ID: nome ou CPF do cadastro não bate com o do Face ID':!temMes?'Achado no Face ID, mas sem nenhuma passagem no mês':fo?'Passou só em leitor que não conta (veja os leitores nas Regras)':fl?'Faltam passagens em alguns dias':'',tom:!kf||!temMes?'crit':fl||fo?'warn':''}; });
+    const dt=d=>`${sem[new Date(d+'T12:00:00').getDay()]}<b>${d.slice(8,10)}/${d.slice(5,7)}</b>`;
+    const foot=d=>{ const v=rsF.filter(({f})=>(M[f._id]||{})[d]).length, fi=rsF.filter(({f})=>cel[f._id][d].hs.length).length, fa=rsF.filter(({f})=>(M[f._id]||{})[d]&&!cel[f._id][d].hs.length).length; return `<td class="pjp-pf"><span title="marcados como veio">${v}</span><span title="passaram no Face ID">${fi}</span>${fa?`<b title="veio e não tem Face ID">${fa}</b>`:'<i>0</i>'}</td>`; };
+    const linha=({f})=>{ const vh=vhDe(c,f), g=diag[f._id];
+      return `<tr><th scope="row"><b>${esc(nm(f))}</b><small>${esc(String(f.empresa||'').toUpperCase())}${g.t?` · <span class="pjp-pd ${g.tom}">${esc(g.t)}</span>`:''}</small></th><td class="n pjp-pvh">${vh?n2(vh):'—'}</td><td class="n pjp-pfl ${g.fl?'al':''}">${g.fl||'—'}</td>
+        ${dias.map(d=>{ const x=cel[f._id][d], v=!!(M[f._id]||{})[d], fid=x.hs.length, st=v&&!fid?'fa':v&&fid?'ok':fid?'so':'';
+          return `<td class="pjp-pc ${st}"><button type="button" class="pjp-pk" data-act="pjp-pres" data-p="${esc(pid)}" data-f="${esc(f._id)}" data-d="${d}" role="checkbox" aria-checked="${v}" aria-label="${esc(nm(f))} veio em ${brc(d)}">${v?'✓':''}</button><small>${fid?esc(x.hs[0]+(x.hs.length>1?'–'+x.hs[x.hs.length-1]:'')):x.fora?'leitor fora':'sem FID'}</small></td>`; }).join('')}</tr>`; };
+    J._presD={p,pid,rsF,dias,cel,diag,M,falhas};
+    const comFl=rsF.filter(({f})=>diag[f._id].fl||diag[f._id].tom==='crit');
+    return `<section class="pjp-cx pjp-pres"><div class="pjp-ch"><h3>Presença × Face ID · ${esc(p.curto||p.txt||'')}</h3><small>marque quem veio em cada dia; ao lado de cada caixinha aparece o que o Face ID registrou</small><span class="pjp-sp"></span>${btn('pjp-presxls','Excel')}${btn('pjp-prespdf','PDF')}</div>
+      <div class="pjp-prs"><span class="pjp-pl"><i class="ok"></i>veio e passou no Face ID</span><span class="pjp-pl"><i class="fa"></i>veio e <b>não</b> tem Face ID</span><span class="pjp-pl"><i class="so"></i>passou no Face ID, sem marcação</span><span class="pjp-sp"></span><b class="pjp-ptot ${falhas?'al':''}">${falhas} dia${falhas===1?'':'s'} com falha do Face ID</b></div>
+      ${comFl.length?`<div class="pjp-pdx"><b>Por que pode não estar funcionando</b>${comFl.slice(0,8).map(({f})=>`<div><span>${esc(nm(f))}</span><small class="pjp-pd ${diag[f._id].tom}">${esc(diag[f._id].t||'')}${diag[f._id].fl?' · '+diag[f._id].fl+' dia'+(diag[f._id].fl>1?'s':'')+' sem Face ID':''}</small></div>`).join('')}</div>`:''}
+      ${rsF.length&&dias.length?`<div class="pjp-ptw"><table class="pjp-pt"><thead><tr><th>PJ</th><th class="n">R$/hora</th><th class="n">Falhas</th>${dias.map(d=>`<th class="pjp-ph">${dt(d)}</th>`).join('')}</tr></thead><tbody>${rsF.map(linha).join('')}</tbody>
+        <tfoot><tr><th>No dia <small>marcados · Face ID · <b>falhas</b></small></th><td></td><td class="n">${falhas||''}</td>${dias.map(foot).join('')}</tr></tfoot></table></div>`:'<div class="pjp-kvz">Nenhum dia do período até hoje.</div>'}
+      <p class="pjp-pn">Esta aba é só para conferir: marcar aqui não muda as horas nem o valor. Para corrigir um dia que faltou passagem, abra a pessoa (aba Todos os PJ) e ajuste a entrada e a saída do dia.</p></section>`; }
   function render(c){ C=c; try{ cwAuto(c); }catch(e){} try{ cwSitAuto(c); }catch(e){} const esc=c.esc, U=window.Painel&&window.Painel.ui; if(!J.per) J.per=perAtual(c); const pid=J.per, p=perDe(pid); assina(c,pid); try{ assina(c,perMove(pid,-1)); }catch(e){}
     const D=docP(pid), xs=pjs(c,p);
     const emps=[...new Set(xs.map(f=>String(f.empresa||'').toUpperCase()).filter(Boolean))].sort();
@@ -1076,7 +1155,8 @@
     return css+css3+c.topo('Pagamento dos PJ','Horas de cada PJ pelo Face ID, o valor a pagar e a nota fiscal.',topoAc,'RH · PAGAMENTO DOS PJ')+
       `<div class="pjp">${barra}${avFid}
 ${velhoBanner(c,rsT,pid)}
-      <div class="pjp-abas" role="tablist" aria-label="Partes da tela">${[['pv','Precisa de você',pv.length,'alerta'],['kb','Onde cada PJ está',null,'grid'],['lista','Todos os PJ',rsF.length,'lista']].map(([k,t,n,ic])=>`<button type="button" role="tab" class="pjp-aba" data-act="pjp-aba" data-v="${k}" aria-selected="${aba===k}">${icn(ic,18)}<span>${t}</span>${n!=null?`<b class="${k==='pv'&&n?'al':''}">${n}</b>`:''}</button>`).join('')}</div>
+      <div class="pjp-abas" role="tablist" aria-label="Partes da tela">${[['pv','Precisa de você',pv.length,'alerta'],['kb','Onde cada PJ está',null,'grid'],['lista','Todos os PJ',rsF.length,'lista'],['pres','Presença × Face ID',null,'check']].map(([k,t,n,ic])=>`<button type="button" role="tab" class="pjp-aba" data-act="pjp-aba" data-v="${k}" aria-selected="${aba===k}">${icn(ic,18)}<span>${t}</span>${n!=null?`<b class="${k==='pv'&&n?'al':''}">${n}</b>`:''}</button>`).join('')}</div>
+      ${aba==='pres'?presHtml(c,p,pid,rsF):''}
       ${aba==='pv'?`
 
       <div class="pjp-kpi">
@@ -1264,6 +1344,22 @@ ${velhoBanner(c,rsT,pid)}
   .pjp-tbt{display:flex;gap:8px;flex-wrap:wrap}
   .pjp-velho{background:var(--surface);border:1px solid var(--line,#E1E7EB);border-left:6px solid var(--pc-crit,#c0392b);border-radius:16px;padding:14px 16px;box-shadow:var(--shadow)}.pjp-velhoh{display:flex;gap:14px;align-items:center;flex-wrap:wrap}.pjp-velhoh>div{flex:1 1 320px}.pjp-velhoh b{font-size:16px;color:var(--pc-crit,#c0392b)}.pjp-velhoh span{display:block;color:var(--muted);font-size:13px;margin-top:2px}.pjp-velhoh span b{font-size:13px}
   .pjp-velhot{overflow-x:auto;margin-top:10px}.pjp-velhot table{width:100%;border-collapse:collapse;font-size:13px}.pjp-velhot th{text-align:left;font-size:11px;color:var(--muted);text-transform:uppercase;letter-spacing:.04em;padding:6px 8px;border-bottom:1px solid var(--line,#E1E7EB)}.pjp-velhot td{padding:7px 8px;border-bottom:1px solid var(--line,#EEF1F3);vertical-align:top}.pjp-velhot .n{text-align:right;white-space:nowrap}.pjp-velhot small{display:block;color:var(--muted);font-size:11px}.pjp-vf{color:var(--pc-crit,#c0392b)}.pjp-vs{color:var(--pc-warn,#b7791f)}
+
+  .pjp-pres .pjp-prs{display:flex;flex-wrap:wrap;gap:12px;align-items:center;margin:4px 0 10px;font-size:13px;color:var(--muted)}.pjp-pl{display:inline-flex;align-items:center;gap:6px}.pjp-pl i{width:14px;height:14px;border-radius:4px;display:inline-block;border:1px solid var(--line,#E1E7EB)}.pjp-pl i.ok,.pjp-pt td.pjp-pc.ok{background:#D3EEDD}.pjp-pl i.fa,.pjp-pt td.pjp-pc.fa{background:#FBE5B6}.pjp-pl i.so,.pjp-pt td.pjp-pc.so{background:#DCEAF6}
+  .pjp-ptot{font-size:14px;color:var(--ok-ink,#2e6b4b)}.pjp-ptot.al{color:#8a5a12}
+  .pjp-pdx{background:var(--surface-2,#F6F8FA);border-radius:12px;padding:10px 14px;margin-bottom:10px;display:flex;flex-direction:column;gap:4px;font-size:13.5px}.pjp-pdx>b{font-size:13px;text-transform:uppercase;letter-spacing:.04em;color:var(--muted)}.pjp-pdx>div{display:flex;gap:10px;flex-wrap:wrap}.pjp-pdx span{font-weight:600;min-width:220px}
+  .pjp-pd{font-weight:600}.pjp-pd.crit{color:var(--crit-ink,#8E3A33)}.pjp-pd.warn{color:#8a5a12}
+  .pjp-ptw{overflow:auto;max-height:70vh;border:1px solid var(--line,#E1E7EB);border-radius:12px}
+  .pjp-pt{border-collapse:separate;border-spacing:0;font-size:13px;min-width:100%}.pjp-pt th,.pjp-pt td{border-bottom:1px solid var(--line,#E1E7EB);border-right:1px solid var(--line,#E1E7EB);padding:4px 6px;background:var(--surface,#fff)}
+  .pjp-pt thead th{position:sticky;top:0;z-index:2;font-size:12px;color:var(--muted);font-weight:600;text-align:center}.pjp-ph b{display:block;color:var(--ink,#143F54);font-size:13px}
+  .pjp-pt tbody th,.pjp-pt tfoot th,.pjp-pt thead th:first-child{position:sticky;left:0;z-index:1;text-align:left;min-width:250px;max-width:320px}.pjp-pt thead th:first-child{z-index:3}
+  .pjp-pt tbody th b{display:block;font-size:14px}.pjp-pt tbody th small{color:var(--muted);font-size:11.5px;line-height:1.3;display:block}
+  .pjp-pvh,.pjp-pfl{text-align:right;white-space:nowrap}.pjp-pfl.al{color:#8a5a12;font-weight:700}
+  .pjp-pc{text-align:center;min-width:72px}.pjp-pc small{display:block;font-size:10.5px;color:var(--muted);white-space:nowrap}.pjp-pc.fa small{color:#8a5a12;font-weight:700}
+  .pjp-pk{width:26px;height:26px;border:1.5px solid #8FA2AE;border-radius:6px;background:#fff;cursor:pointer;font:inherit;font-weight:800;color:var(--teal-strong,#143F54);display:inline-flex;align-items:center;justify-content:center}.pjp-pk[aria-checked="true"]{background:var(--teal-strong,#143F54);color:#fff;border-color:var(--teal-strong,#143F54)}
+  .pjp-pt tfoot th,.pjp-pt tfoot td{position:sticky;bottom:0;background:var(--surface-2,#F6F8FA);font-size:12px}.pjp-pf{text-align:center;white-space:nowrap}.pjp-pf span,.pjp-pf b,.pjp-pf i{margin:0 3px;font-style:normal}.pjp-pf b{color:#8a5a12}.pjp-pf i{color:var(--muted)}
+  .pjp-pn{color:var(--muted);font-size:12.5px;margin:10px 0 0}
+  .pjp-pres{padding-bottom:16px}.pjp-pres>.pjp-prs,.pjp-pres>.pjp-pdx,.pjp-pres>.pjp-ptw,.pjp-pres>.pjp-pn{margin-left:16px;margin-right:16px}
   .pjp-abas{display:flex;gap:6px;background:var(--surface);border:1px solid var(--line,#E1E7EB);border-radius:16px;padding:6px;box-shadow:var(--shadow);overflow-x:auto}
   .pjp-aba{flex:1 1 0;display:flex;align-items:center;justify-content:center;gap:10px;border:0;background:none;font:inherit;font-size:15px;font-weight:600;color:var(--muted);padding:12px 16px;border-radius:12px;cursor:pointer;white-space:nowrap;min-width:max-content}
   .pjp-aba:hover{background:var(--surface-2,#F6F8FA);color:var(--ink,inherit)}
@@ -1727,6 +1823,9 @@ ${velhoBanner(c,rsT,pid)}
         P.toast(a==='pjp-finok'?(cp==='html'?'O e-mail já vai escrito no Outlook. Para trocar pelas tabelas formatadas: clique no corpo, Ctrl+A e Ctrl+V.':'O e-mail já vai escrito no Outlook (texto simples).'):(cp==='html'?'E-mail copiado com as tabelas. Cole no Outlook (Ctrl+V).':cp?'E-mail copiado (sem as tabelas). Cole no Outlook (Ctrl+V).':'Não deu para copiar sozinho: selecione o e-mail na prévia e copie (Ctrl+C).'));
         J.mod=null; P.render(); return; }
       if(a==='pjp-aba'){ J.aba=b.dataset.v; P.render(); return; }
+      if(a==='pjp-pres'){ presMarca(c,b.dataset.p,b.dataset.f,b.dataset.d); return; }
+      if(a==='pjp-presxls'||a==='pjp-prespdf'){ try{ await (a==='pjp-presxls'?presXls(c):presPdf(c)); }catch(e){ console.warn(e); P.toast((e&&e.message)||String(e)); } return; }
+      if(a==='pjp-presdia'){ J.presDia=J.presDia===b.dataset.d?'':b.dataset.d; P.render(); return; }
       if(a==='pjp-col'){ const v=+b.dataset.v; J.col=(v<0||J.col===v)?-1:v; if(J.col>=0) J.aba='lista'; P.render(); return; }
       if(a==='pjp-gx'){ J.ab=''; J.edDia=null; P.render(); return; }
       if(a==='pjp-tab'){ J.tab=b.dataset.v; J.edDia=null; P.render(); return; }

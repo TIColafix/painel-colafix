@@ -4,6 +4,7 @@ const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); c
 const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 const SH=process.env.SHOTS||'';
 (async()=>{ const {d}=H.seed(); const D=d.docs, now=new Date(), t=now.toISOString(), HJ=ymd(now), cp=HJ.slice(0,7);
+ D['config/geral']=D['config/geral']||{}; D['config/geral'].analise=Object.assign({},D['config/geral'].analise||{},{dem:'cart'}); /* 22/12: este teste é do modo carteira + venda média */
  const ut=[HJ]; let x=new Date(now); while(ut.length<8){ x=new Date(x.getTime()+864e5); if(![0,6].includes(x.getDay())) ut.push(ymd(x)); }
  Object.keys(D).filter(k=>k.startsWith('ordens/')||k.startsWith('agendamentos/')).forEach(k=>delete D[k]);
  const IT={AC0005:{d:'ARGAMASSA CINZA AC3 EMB PAPEL 20 KG',a3:1568,seg:5808,ln:['Linha 1','Linha 2']},AC0003:{d:'ARGAMASSA CINZA AC2 EMB PAPEL 20 KG',a3:536,seg:2100,ln:['Linha 1']},

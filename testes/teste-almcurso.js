@@ -7,10 +7,10 @@ const n=new Date(), hj=n.getFullYear()+'-'+String(n.getMonth()+1).padStart(2,'0'
    D['rh/dados/almoco/'+m]={mes:m,pessoas:{'11111111111':{n:'ANA SOUZA'},'22222222222':{n:'BRUNO LIMA'},'33333333333':{n:'CARLA DIAS'}},dias:{[hj]:{'11111111111':{p:1,a:'11:40'},'22222222222':{p:1},'33333333333':{p:1}}},imp:[]};
    const B=await H.abrir({viewport:{width:1440,height:1000}}); const p=B.page; await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(1800);
    await p.evaluate(()=>__T.go('rhalmoco')); await H.dorme(800); await p.evaluate(x=>{ const a=window.RHAlmoco._A; a.vis='dia'; a.dia=x; a.folhaAb=false; },hj); await p.evaluate(()=>__T.go('rhalmoco')); await H.dorme(1200);
-   const r=await p.evaluate(()=>({top:(document.querySelector('.alm-dt')||{}).innerText||'',pend:!!document.querySelector('.alm-bl.pend'),aviso:!!document.querySelector('.alm-emcurso'),tile:([...document.querySelectorAll('.alm-dias button')].pop()||{}).innerText||''}));
+   const r=await p.evaluate(()=>({top:(document.querySelector('.alm-dt')||{}).innerText||'',pend:!!document.querySelector('.alm-bl.pend'),aviso:!!document.querySelector('.alm-emcurso'),tile:([...document.querySelectorAll('.alm-dias button:not(.alm-fut)')].pop()||{}).innerText||''}));
    if(fim==='23:59') ok('Almoço em andamento: 1 almoçou até agora, 2 ainda não almoçaram, 0 sem justificativa (e o aviso)', /1 almoçaram até agora/.test(r.top)&&/2 ainda não almoçaram/.test(r.top)&&!/sem justificativa/.test(r.top)&&r.pend&&r.aviso&&/\n0$|\s0$/.test(r.tile.trim())===false?true:/2 ainda não almoçaram/.test(r.top)&&r.pend&&r.aviso&&!/sem justificativa/.test(r.top), r.top.replace(/\n/g,' | ').slice(0,200)+' · dia: '+r.tile.replace(/\n/g,' '));
    else ok('Almoço encerrado: os 2 viram "sem justificativa", sem o aviso', /2 sem justificativa/.test(r.top)&&!r.pend&&!r.aviso, r.top.replace(/\n/g,' | ').slice(0,200));
-   const sj=await p.evaluate(()=>{ const t=([...document.querySelectorAll('.alm-dias button')].pop()||{}).innerText||''; return t.trim().split(/\s+/); });
+   const sj=await p.evaluate(()=>{ const t=([...document.querySelectorAll('.alm-dias button:not(.alm-fut)')].pop()||{}).innerText||''; return t.trim().split(/\s+/); });
    ok('Quadradinho do dia ('+cen+'): '+(fim==='23:59'?'não conta ninguém como sem justificativa':'conta os 2 sem justificativa'), fim==='23:59'?!sj.includes('2'):sj.includes('2'), JSON.stringify(sj));
    await B.browser.close(); }
  process.exit(0); })().catch(e=>{ console.error('ERRO',e); process.exit(1); });

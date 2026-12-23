@@ -12,7 +12,7 @@ function isMes(R,c){ try{ if(typeof anlMesDados!=='function') return null; const
 function isVeredito(x){ const u=String(x.un||'').toLowerCase(), h=hojeStr(), q=d=>typeof anlQuando==='function'?anlQuando(d):dm(d);
   const dR=x.iR>=0&&x.proj[x.iR]?x.proj[x.iR].d:null, dS=x.iS>=0&&x.proj[x.iS]?x.proj[x.iS].d:null, a=(x.acoes||[])[0];
   const acao=a?(a.t==='antecipar'?`Antecipar a OP ${a.o.num} (${isN(a.q)} ${u})`:a.t==='programar'?`Programar a OP ${a.o.num} (${isN(a.q)} ${u})`:`Abrir ordem de ${isN(a.q)} ${u}`)+(a.ate?(q(a.ate)==='hoje'?' para hoje':' até '+q(a.ate)):''):'';
-  if(x.st==='sem') return {c:'neu',t:'Fora da base da Análise',s:'Sem saldo importado para este código. Importe o Saldo em Produção › Importar dados.'};
+  if(x.st==='sem') return anlCfg().dem==='ag'&&x.it&&x.it.sal?{c:'ok',t:'Sem carga agendada',s:`Nenhuma carga agendada com este item nos próximos dias${x.seg?'':' e sem estoque de segurança definido'}. Saldo ${isN(x.saldo)} ${u}.`}:{c:'neu',t:'Fora da base da Análise',s:'Sem saldo importado para este código. Importe o Saldo em Produção › Importar dados.'};
   if(x.st==='falta'){ const ja=dR&&dR<=h; return {c:'crit',t:ja?'Falta já: o saldo não cobre o que sai hoje':`Vai faltar ${q(dR)==='amanhã'?'amanhã':'em '+q(dR)}`,s:`${x.need>0?'Produzir '+isN(Math.ceil(x.need))+' '+u+(x.prazo?(q(x.prazo)==='hoje'?' para hoje':' até '+q(x.prazo)):'')+'. ':''}${acao?acao+'.':(x.ordens||[]).length?'As ordens abertas não chegam a tempo.':'Não há ordem aberta.'}`}; }
   const abx=x.seg>0&&x.saldo<x.seg;
   if(x.st==='seg'||abx) return {c:'warn',t:abx?'Abaixo do estoque de segurança':`Fica abaixo do estoque de segurança ${q(dS)==='hoje'?'hoje':'em '+q(dS)}`,s:`Saldo ${isN(x.saldo)} de ${isN(x.seg)} ${u}. ${x.need>0?'Produzir '+isN(Math.ceil(x.need))+' '+u+'. ':''}${acao?acao+'.':''}`};
@@ -20,7 +20,7 @@ function isVeredito(x){ const u=String(x.un||'').toLowerCase(), h=hojeStr(), q=d
   const cob=x.media>0?Math.floor(x.saldo/x.media):null;
   return {c:'ok',t:'Coberto',s:`${cob!=null?'O saldo dá para cerca de '+isN(cob)+' dia'+(cob===1?'':'s')+' úteis de venda':'Sem venda média para calcular a cobertura'}${(x.ordens||[]).length?' · '+x.ordens.length+' ordem'+(x.ordens.length>1?'s':'')+' aberta'+(x.ordens.length>1?'s':''):''}.`}; }
 function isTopo(c){ try{ const R=typeof anlDados==='function'?anlDados():null, x=R&&R.por[c]; if(!x) return '';
-    const V=isVeredito(x), u=String(x.un||'').toLowerCase(), fe=isFeitoHoje(c), M=isMes(R,c), cob=x.media>0?x.saldo/x.media:null;
+    const V0=isVeredito(x), V=R.soAg&&!R.agOn?{c:'neu',t:'Carregando os agendamentos…',s:'A conta usa só as cargas agendadas; os agendamentos ainda não chegaram nesta tela.'}:V0, u=String(x.un||'').toLowerCase(), fe=isFeitoHoje(c), M=isMes(R,c), cob=x.media>0?x.saldo/x.media:null;
     let foto=''; try{ itFotoLe(c); const f=S.itFoto&&S.itFoto[c]; if(f) foto=`<img class="isx-ft" src="${esc(f)}" alt="">`; }catch(e){}
     const kv=(t,v,s,cl)=>`<div class="isx-k ${cl||''}"><small>${t}</small><b class="num">${v}</b><span>${s||'&nbsp;'}</span></div>`;
     const ks=kv('Venda média/dia',x.media?isN(x.media,1):'—',x.fonte==='vendas'?'NFS recentes':x.fonte==='parametro'?'consumo do cadastro':'sem dado')
@@ -35,8 +35,20 @@ function isTopo(c){ try{ const R=typeof anlDados==='function'?anlDados():null, x
     const ac=(x.acoes||[]).slice(0,4).map(a=>`<li><b>${a.t==='antecipar'?'Antecipar OP '+esc(String(a.o.num)):a.t==='programar'?'Programar OP '+esc(String(a.o.num)):'Nova ordem'}</b> ${isN(a.q)} ${esc(u)}${a.ate?(anlQuando(a.ate)==='hoje'?' · para hoje':' · até '+esc(anlQuando(a.ate))):''}${a.o&&a.o.linha?' · '+esc(a.o.linha):''}</li>`).join('');
     return `<div class="isx"><div class="isx-v ${V.c}">${foto}<div><b>${esc(V.t)}</b><span>${esc(V.s)}</span>${x.linhas&&x.linhas.length?`<small>Produz em: ${esc(x.linhas.join(', '))}</small>`:''}</div></div>
       <div class="isx-ks">${ks}</div>
-      ${pj.length?`<h4 class="cgw-h">Próximos ${pj.length} dias úteis <small>com a produção programada: barra = saldo no fim do dia · +entra −sai</small></h4><div class="isx-ds">${dd}</div>`:''}
+      ${pj.length?`<h4 class="cgw-h">Próximos ${pj.length} dias úteis <small>barra = saldo no fim do dia · +entra = ordens programadas · −sai = ${R.soAg?'cargas agendadas':'pedidos em carteira no Focco'+(pj.some(p=>p.m>0)?' e venda média':'')}</small></h4><div class="isx-ds">${dd}</div>${isConta(x,pj,u,R.soAg)}`:''}
       ${ac?`<h4 class="cgw-h">O que fazer <small>sugestão da Análise</small></h4><ul class="isx-ac">${ac}</ul>`:''}</div>`; }catch(e){ console.warn('[item]',e); return ''; } }
+
+/* 22/12 15h58 ("não está fazendo muito sentido como ele chega nesses números"): a conta escrita, com os números do próprio item */
+function isConta(x,pj,u,soAg){ try{ const p0=pj[0]; if(!p0) return ''; const sg=v=>v<0?'−'+isN(-v):isN(v), h=hojeStr();
+    const partes=[p0.c>0?(soAg?`cargas agendadas ${isN(p0.c)}`:`pedidos ${isN(p0.c)}`):'',p0.p>0?`pedidos semanais ${isN(Math.round(p0.p))}`:'',p0.m>0?`venda média ${isN(Math.round(p0.m))}`:''].filter(Boolean);
+    const at=(x.ordens||[]).filter(o=>o&&dataEf(o)&&dataEf(o)<h);
+    let mi=0; pj.forEach((p,i)=>{ if(p.s<pj[mi].s) mi=i; }); const pm=pj[mi], dt=d=>{ const t=new Date(d+'T12:00:00'); return ['dom','seg','ter','qua','qui','sex','sáb'][t.getDay()]+' '+d.slice(8,10)+'/'+d.slice(5,7); };
+    const a=(x.acoes||[])[0];
+    const L=[`<li><b>Hoje:</b> saldo ${isN(Math.round(x.saldo))}${p0.ent?` + ordens ${isN(p0.ent)}${at.length?` (a OP ${esc(String(at[0].num))} era para ${esc(dm(dataEf(at[0])))} e entra hoje)`:''}`:''} − sai ${isN(Math.round(p0.sai))}${partes.length?` (${partes.join(' + ')})`:''} = <b class="${p0.s<0?'neg':''}">${sg(Math.round(p0.s))}</b>.${p0.c>0?(soAg?' As cargas de hoje incluem as agendadas para dias anteriores que ainda não carregaram.':' Os pedidos de hoje incluem os que já estão com a data vencida no Focco e ainda não saíram.'):''}</li>`];
+    if(!(pm&&pm.s<0)&&x.seg>0&&x.need>0) L.push(`<li><b>Estoque de segurança:</b> ${isN(x.seg)} ${esc(u)}. O saldo fica em ${sg(Math.round(x.minS))}, então precisa entrar ${isN(Math.ceil(x.need))} ${esc(u)}${(x.acoes||[])[0]&&x.acoes[0].q?`; a sugestão arredonda para ${isN(x.acoes[0].q)} (palete ou lote do item)`:''}.</li>`);
+    if(pm&&pm.s<0) L.push(`<li><b>Pior dia:</b> ${esc(dt(pm.d))}, com ${sg(Math.round(pm.s))}${x.seg>0?` (e o estoque de segurança é ${isN(x.seg)})`:''}. Para não faltar até lá, precisa entrar ${isN(Math.ceil(x.need||(-pm.s)))} ${esc(u)}${a&&a.q?`; a sugestão arredonda para ${isN(a.q)} (palete ou lote do item)`:''}.</li>`);
+    L.push(soAg?`<li>Só entram as <b>cargas agendadas</b> e o <b>estoque de segurança</b>; pedido em carteira e venda média estão desligados (Análise › Ajustes › O que sai).</li>`:`<li><b>Embaixo, “Cargas”</b> conta só o que já está agendado como carga. Por isso pode dar 0 mesmo com pedido em carteira.</li>`);
+    return `<div class="isx-ct"><b>Como chega nesses números</b><ul>${L.join('')}</ul></div>`; }catch(e){ return ''; } }
 { const _cc=cgdCorpo; cgdCorpo=function(c,ext){ const h=_cc.apply(this,arguments); const t=isTopo(String(c||'').toUpperCase()); return t?h.replace('<div class="cgw">','<div class="cgw">'+t):h; }; }
 /* ---------- Buscar item ---------- */
 let isJan=null; S.isq='';
@@ -77,5 +89,6 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .isx-r b{color:var(--teal-strong,#0f2b3d)}.isx-r small{color:var(--muted,#6b7a86)}.isx-r em{font-style:normal;font-size:12.5px;font-weight:800;padding:3px 9px;border-radius:99px}
 .isx-r em.crit{background:#e24b4a;color:#fff}.isx-r em.warn{background:#faeeda;color:#633806}.isx-r em.ok{background:#e1f5ee;color:#085041}.isx-r em.neu{background:#eef2f5;color:#5e6e7a}
 @media (max-width:900px){.isx-ds{grid-template-columns:repeat(5,minmax(0,1fr))}.isx-r{grid-template-columns:90px minmax(0,1fr) auto}.isx-r small{display:none}}
+.isx-ct{background:var(--cq-card,#f7f9fa);border:1px solid #e3e8ec;border-radius:14px;padding:12px 16px;font-size:14.5px;line-height:1.45}.isx-ct>b{display:block;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#5e6e7a;margin-bottom:4px}.isx-ct ul{margin:0;padding-left:18px}.isx-ct li{margin:3px 0}.isx-ct .neg{color:#c0392b}
 </style>`);
 /* ===FIM ITEM=== */

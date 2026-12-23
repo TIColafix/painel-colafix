@@ -13,7 +13,7 @@ const H=require('./harness'); const {seedManut}=require('./manut-seed'); const r
  /* pátio e agendados */
  const gi=(c,d,q,es)=>({c,d,um:'SC',q,at:0,sd:q,ca:0,kg:q*20,es});
  D['cargasfocco/gerenciar']={lido:T(2),em:T(2),cargas:{
-   '2112202608':{dia:hj,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',pl:19200,peds:[{n:'170841',cli:'JR COM DE CIMENTO',it:[gi('AC0005','ARGAMASSA AC3 CINZA EMB PAPEL 20 KG',960,300),gi('RA0003','REJUNTE BEGE 4X1,3KG',20,50)]}]},
+   '2112202608':{dia:hj,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',pl:19200,peds:[{n:'170841',cli:'JR COM DE CIMENTO',it:[gi('AC0005','ARGAMASSA AC3 CINZA EMB PAPEL 20 KG',480,300),gi('RA0003','REJUNTE BEGE 4X1,3KG',20,50)]},{n:'170842',cli:'JR COM DE CIMENTO',it:[gi('AC0005','ARGAMASSA AC3 CINZA EMB PAPEL 20 KG',480,300)]}]} /* 23/12: o mesmo produto em 2 pedidos da carga */,
    '2112202699':{dia:hj,emp:'Empresa 9 - FIXCOL',sit:'Fechada',fat:'Pendente',peds:[{n:'170999',cli:'CLIENTE FIXCOL',it:[gi('FX0001','ARGAMASSA FIXCOL 20 KG',500,0)]}]},
    '2112202601':{dia:hj,emp:'Empresa 1 - COLAFIX',sit:'Fechada',fat:'Pendente',pl:9600,peds:[{n:'146932',cli:'SCHIRMANN MATERIAIS',it:[gi('AC0007','ARGAMASSA MULTIPLO USO 20 KG',480,2000)]}]}}};
  D['agendamentos/a1']={pedido:'170841',pedidos:['170841'],carga:'2112202608',empresa:{cod:'1',nome:'COLAFIX'},cliente:'JR COM DE CIMENTO',status:'agendado',aberto:true,data:hj,hora:'07:00',itens:[],hist:[]};
@@ -117,6 +117,13 @@ ok('Registrou → volta direto para todas as linhas com aviso verde (sem a tela 
  ok('RODRIGO: selo Faturado e o tempo no pátio', /✓ Faturado/.test(pt[2]||'')&&/no pátio/.test(pt[2]||''), pt[2]);
  await p.screenshot({path:'/tmp/sp-patio.png',fullPage:true});
  ok('Sem os botões Colafix/Fixcol no pátio', !(await p.$('[data-act="spv-pf"][data-v="Fixcol"]')));
+const c1it=await p.$$eval('.spv-cam',xs=>{ const c=xs.find(x=>/INACIO/.test(x.innerText)); return c?[...c.querySelectorAll('.spv-it')].map(x=>x.innerText.replace(/\s+/g,' ')):[]; });
+ok('Por caminhão: o produto que vem em 2 pedidos da carga aparece uma vez, somado (AC0005 960 sc, 10 paletes)', c1it.filter(x=>/AC0005/.test(x)).length===1&&/960/.test(c1it.find(x=>/AC0005/.test(x))||'')&&/10/.test(c1it.find(x=>/AC0005/.test(x))||''), c1it.join(' | '));
+await p.click('[data-act="spv-pg"][data-v="mat"]'); await H.dorme(600);
+const mt=await p.$$eval('.spv-mt',xs=>xs.map(x=>x.innerText.replace(/\s+/g,' ')));
+ok('Pátio por material: AC0005 960 sc e 10 paletes no nº 1 INACIO; FX0001 da Fixcol; nota do ROGERIO sem itens', /AC0005.*960 sc.*10 paletes.*nº 1 INACIO · 960 sc · 10 pal\./.test(mt[0]||'')&&mt.some(x=>/FX0001.*nº 9/.test(x))&&/sem itens/.test(await p.$eval('.spv-mts',x=>x.innerText)), mt.map(x=>x.slice(0,110)).join(' | '));
+await p.screenshot({path:'/tmp/sp-patiomat.png'});
+await p.click('[data-act="spv-pg"][data-v="cam"]'); await H.dorme(400);
  /* sai hoje */
  await p.click('[data-act="spv-aba"][data-v="sai"]'); await H.dorme(1500);
  const rk=await p.evaluate(()=>[...document.querySelectorAll('.spv-rk .spv-rr')].map(r=>r.innerText.replace(/\s+/g,' ')));

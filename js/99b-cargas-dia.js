@@ -110,7 +110,10 @@ function cgdCorpo(c,ext){ const L=cgdLista(), D=L.D, ds=D.ds, k=S.cgd.d, R=L.R, 
     const txt=aTempo.length?`${aTempo.length>1?'As ordens a tempo somam':'A ordem a tempo (OP '+esc(String(aTempo[0].num))+') tem'} ${cgdN(tT)} ${esc(u)}${tT>=-dep?' e cobre'+(aTempo.length>1?'m':'')+' a falta.':' e não cobre a falta.'}`:'Nenhuma ordem fica pronta a tempo.';
     const tx2=tarde.length?` ${tarde.length>1?'Outras '+tarde.length+' ordens':'A OP '+esc(String(tarde[0].num))} ${tarde[0].prog?'(para '+esc(dm(tarde[0].d0))+')':'(sem dia)'} só depois.`:'';
     fx=`<div class="cgw-fx neg"><b>Falta produzir ${cgdN(-dep)} ${esc(u)} ${esc(perTxt)}</b><span>${ords.length?txt+tx2:'Não há ordem aberta para este código.'}</span></div>`; }
-  else fx=`<div class="cgw-fx ok"><b>O saldo cobre o que sai ${esc(perTxt)}</b><span>Sobram ${cgdN(dep)} ${esc(u)} sem contar a produção.</span></div>`;
+  /* 22/12 15h58 ("não está fazendo muito sentido como ele chega nesses números"): sem carga agendada no período, não diz "cobre" (0 cobre 0);
+     diz que não tem carga e que pedido em carteira sem carga não entra aqui */
+  else if(!(cgdAte(o.q,kk)>0)) fx=`<div class="cgw-fx neu"><b>Nenhuma carga agendada com este item ${esc(perTxt)}</b><span>${saldo!=null?'Saldo da base: '+cgdN(saldo)+' '+esc(u)+'. ':''}Esta parte conta só as cargas agendadas${typeof anlCfg==='function'&&anlCfg().dem==='cart'?'; pedido em carteira que ainda não virou carga não entra aqui (ele entra na conta da Análise, acima)':''}.</span></div>`;
+  else fx=`<div class="cgw-fx ok"><b>O saldo cobre as cargas agendadas ${esc(perTxt)}</b><span>Sobram ${cgdN(dep)} ${esc(u)} sem contar a produção.</span></div>`;
   /* este pedido (vindo do agendamento) */
   let ep=''; if(ext&&ext.q>0){ const dt=ext.dt||'', jd=dt?(dt<=ds[0]?0:ds.findIndex(d=>d>=dt)):-1, ag=ext.st==='agendado';
     const fica=saldo==null||jd<0?null:saldo-cgdAte(o.q,jd)-(ag?0:ext.q);

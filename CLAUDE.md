@@ -1438,6 +1438,64 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v532 — Almoço/café: folha de dias futuros e conta da folha sem depender do Face ID (23/12)
+- modulos/rh-almoco.js:
+  - A tira de dias ganhou os próximos 5 dias úteis (futDias; pula fim de semana e os feriados nacionais fixos). São botões .alm-fut, tracejados, com a palavra "folha".
+  - Ao escolher um desses dias, A.fut fica com o dia e vFut monta a tela daquele dia:
+    - a folha do almoço e a do café, ambas do mesmo dia;
+    - as ausências programadas;
+    - nenhum número do Face ID.
+  - folhaDia() devolve A.fut primeiro, então marcar, buscar, imprimir e mandar foto valem para o dia escolhido. alm-futx volta para o dia normal.
+  - fFut(d): para dia futuro não aparece a pergunta "o CSV do Face ID foi importado?", nem "falta conferir o Face ID do dia".
+  - contaFolha: a conta é "Folha para assinar = na lista − marcados". O que o Face ID mostra foi para .alm-ctf, "Conferência pelo Face ID", e saiu o "(para marcar)" em vermelho.
+  - A tela sem dados do mês ganhou o botão "Preparar a folha de …".
+- Testes:
+  - teste-almfut, novo, com 7 verificações;
+  - teste-rhcafectl lê a conferência em .alm-ctf;
+  - teste-almcurso ignora os botões .alm-fut;
+  - teste-rhalmoco (3) e teste-rhferfolha (1) continuam com as mesmas falhas da origin.
+
+## v531 — Supervisor, Pátio: produto somado por caminhão (23/12)
+- modulos/bordo.js, P.bordoSup.patio:
+  - os itens da carga vêm do Focco com uma linha por pedido, então o mesmo código aparecia repetido no caminhão. Agora eles são somados por código: q é somado, fatd só fica verdadeiro quando todos estão faturados, e peds guarda quantos pedidos entraram;
+  - isso também corrige os paletes: porCod (os paletes do código na carga toda) se repetia em cada linha, e por isso o "Por material" mostrava o dobro (20 em vez de 10).
+- teste-supervisor: 38. O seed agora tem o AC0005 em 2 pedidos (480 + 480).
+
+## v530 — Supervisor: Pátio agora agrupado por material (22/12)
+- js/99f-supervisor.js:
+  - o Pátio agora tem a escolha "Por caminhão | Por material" (S.sp.pg, data-act spv-pg);
+  - spPatioMat() soma os itens dos caminhões que estão no filtro (Todos / Falta carregar), material por material, com quantidade e paletes;
+  - em cada material aparecem os caminhões que levam aquele item (nº, motorista, empresa quando não é Colafix, quantidade e paletes), com ✓ no caminhão já carregado;
+  - caminhão sem itens fica fora da soma e é avisado.
+- Classes novas: spv-fsb, spv-mts, spv-mt, spv-mtc, spv-mtz.
+- teste-supervisor: 37.
+
+## v529 — Análise: por padrão só cargas agendadas + estoque de segurança (22/12)
+- Pedido da usuária ("por enquanto não irei considerar pedidos em carteira; estamos trabalhando em cima de agendamento de carga e estoque de segurança").
+- js/03-analise.js:
+  - anlCfg().dem ganhou o padrão 'ag'. Nesse modo:
+    - a carteira do Perfil é ignorada e perfFim fica vazio, então todo dia conta como firme;
+    - não entra venda média (dM=0);
+    - o que sai é só o anlAgDem (agendamentos com status 'agendado', o pendente no Focco);
+    - semGiro deixa de valer quando o saldo está abaixo do estoque de segurança, e a necessidade é seg − minS.
+  - 'cart' traz de volta o modo antigo. A troca fica em Ajustes da Análise › "O que sai" (config/geral.analise.dem). R.soAg vai para as telas.
+  - A venda média continua sendo calculada, mas só aparece nos indicadores (cobertura).
+- 99h:
+  - o veredito "Sem carga agendada" substitui "Fora da base" quando o item tem saldo;
+  - enquanto os agendamentos não chegaram, aparece o aviso de carregando;
+  - a legenda e o "Como chega nesses números" passaram a falar de cargas agendadas e estoque de segurança.
+- 99b: o texto de "sem carga" deixou de mencionar a carteira no modo 'ag'.
+- Testes: teste-anlagend e teste-agpaba agora gravam dem:'cart' no seed, porque testam o modo carteira. teste-anlagend tem 2 falhas que dependem da data, as mesmas da origin.
+
+## v528 — Situação do item: a conta explicada (22/12)
+- js/99h-item-situacao.js:
+  - isConta() escreve a conta de hoje com os números do próprio item: saldo + ordens − sai (pedidos, pedidos semanais, venda média) = saldo do dia;
+  - também mostra o pior dia, o quanto precisa entrar e o arredondamento da sugestão (palete ou lote);
+  - avisa que "Cargas", embaixo, conta só o que já está agendado;
+  - a legenda da faixa diz o que é +entra e o que é −sai.
+- js/99b-cargas-dia.js: sem nenhuma carga agendada no período, não aparece mais "O saldo cobre o que sai" (0 cobre 0). Aparece "Nenhuma carga agendada com este item", com a explicação. Quando há carga, o texto diz "cobre as cargas agendadas".
+- teste-itemsit: 10.
+
 ## v527 — Supervisor: cargas da Fixcol e pedidos de fora no Pátio e no Sai hoje (22/12)
 - O pedido da usuária ("tirar a Fixcol", 21/12) valia para a LINHA Fixcol. As CARGAS da Fixcol carregam aqui e precisam aparecer no Pátio e no Sai hoje. Ficou assim:
   - P.bordoSup.sai deixou de passar semEmp;

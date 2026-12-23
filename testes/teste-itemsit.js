@@ -29,6 +29,7 @@ const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+Stri
  ok('Enter abre a situação do AC0005: veredito "Falta já"/"Vai faltar" com produzir e a ação', /AC0005/.test(jn)&&/(Falta já|Vai faltar)/.test(jn)&&/Produzir \d/.test(jn), jn.slice(0,400));
  ok('Números que decidem: venda média, cobertura, est. segurança, feito hoje', /Venda média\/dia/.test(jn)&&/Cobertura/.test(jn)&&/Est\. segurança/.test(jn)&&/Feito hoje/.test(jn));
  ok('Próximos dias úteis com entra/sai/saldo e "O que fazer"', /Próximos \d+ dias úteis/i.test(jn)&&/O que fazer/i.test(jn), '');
+ok('"Como chega nesses números": a conta de hoje escrita (saldo − sai = saldo do dia) e o aviso de que Cargas conta só o agendado', /Como chega nesses números/i.test(jn)&&/Hoje: saldo 100 .*= .*−?\d/.test(jn)&&/Só entram as cargas agendadas e o estoque de segurança/i.test(jn), (jn.match(/Como chega[^]*?Embaixo/i)||[""])[0].slice(0,300));
  ok('Ainda mostra as cargas e as ordens abertas do item', /712202601/.test(jn)&&/6002/.test(jn));
  ok('Não se contradiz: a OP 6002 (amanhã) não "cobre" a falta de hoje', /só depois/.test(jn)&&!/cobre a falta\./.test(jn), (jn.match(/Falta produzir[^.]*\.[^.]*\.[^.]*\./)||[''])[0]);
  await p.screenshot({path:'/tmp/isx-jan.png'});

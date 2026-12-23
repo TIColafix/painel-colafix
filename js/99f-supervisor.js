@@ -14,7 +14,7 @@ function spOn(){ try{ if(S.acs&&S.acs.doc&&S.acs.doc.perfil==='supprod') return 
 { const _po=poOn; poOn=function(){ return spOn()||_po.apply(this,arguments); }; }
 { const _el=eqLinkDe; eqLinkDe=function(c){ return c&&c.perfil==='supprod'?eqLinkPainel()+'?totem=1':_el.apply(this,arguments); }; }
 { const _tl=ttLinhas; ttLinhas=function(){ if(spOn()){ const t=spLinhasSup(); if(t.length) return t; } return _tl.apply(this,arguments); }; }
-S.sp={aba:'linhas',pf:'todos',per:'hoje',q:''};
+S.sp={aba:'linhas',pf:'todos',pg:'cam',per:'hoje',q:''};
 /* 22/12 13h21 ("pode tirar a Fixcol dele, pois é um caso à parte"): no tablet do supervisor não entram a linha Fixcol, as ordens dela,
    os caminhões/cargas da Fixcol (pátio e o que sai) nem a coluna dela no monitor do rancho */
 const spFx=x=>/fixcol/i.test(String(x||''));
@@ -150,8 +150,20 @@ function spPatio(){ const B=window.Painel&&Painel.bordoSup; if(!B) return '<div 
       <div class="spv-tp ${tc}"><b>${ltvMin(ms)}</b><small>no pátio · chegou ${spHm(c.cheg)}</small></div></header>
       <div class="spv-ets">${selo(c.et.sep,'Separado')}${selo(c.et.fat,'Faturado')}${selo(c.et.carr,'Carregado')}</div>
       ${c.fj?`<div class="spv-al info">Também leva ${esc(c.fj)} (fora do Focco: sem itens no sistema)</div>`:''}${c.semItens?(c.fora?`<div class="spv-al info">Pedido de ${esc(c.fora)}${c.foraPeds.length?' nº '+esc(c.foraPeds.join(', ')):''}: é de fora do Focco, então o sistema não tem os itens. Confira na nota.</div>`:'<div class="spv-al info">Sem os itens da carga: o robô ainda não leu esta carga no Focco ou o caminhão está sem carga/pedido no diário.</div>'):`<div class="spv-its">${its}</div>`}</section>`; };
-  return `<div class="spv-fs"><span>${nT} caminh${nT===1?'ão':'ões'} no pátio</span><div class="spv-seg">${fb('todos','Todos')}${fb('carregar','Falta carregar')}</div></div>
-    ${xs.length?`<div class="spv-cams">${xs.map(card).join('')}</div>`:`<div class="cq-vz">${nT?'Nenhum caminhão neste filtro.':'Nenhum caminhão esperando no pátio.'}</div>`}`; }
+  const gb=(v,t)=>`<button data-act="spv-pg" data-v="${v}" aria-pressed="${S.sp.pg===v}">${t}</button>`;
+  return `<div class="spv-fs"><span>${nT} caminh${nT===1?'ão':'ões'} no pátio</span><div class="spv-fsb"><div class="spv-seg" aria-label="Agrupar">${gb('cam','Por caminhão')}${gb('mat','Por material')}</div><div class="spv-seg">${fb('todos','Todos')}${fb('carregar','Falta carregar')}</div></div></div>
+    ${xs.length&&S.sp.pg==='mat'?spPatioMat(xs):xs.length?`<div class="spv-cams">${xs.map(card).join('')}</div>`:`<div class="cq-vz">${nT?'Nenhum caminhão neste filtro.':'Nenhum caminhão esperando no pátio.'}</div>`}`; }
+
+/* 22/12 16h58 ("pode agrupar por material no tablet do supervisor, no pátio?"): o mesmo pátio somado por material — total, paletes e em que
+   caminhão vai cada parte (com ✓ no caminhão que já carregou). Respeita o filtro Todos / Falta carregar. */
+function spPatioMat(xs){ const m={}; let sem=0;
+  xs.forEach(c=>{ if(c.semItens){ sem++; return; } c.itens.forEach(i=>{ const k=String(i.c||i.d).toUpperCase(), o=m[k]||(m[k]={c:i.c,d:i.d,un:i.un,q:0,pal:0,semPal:false,cams:[]});
+    o.q+=i.q; if(i.pal!=null) o.pal+=i.pal; else o.semPal=true; o.cams.push({ord:c.ord,mot:c.mot,emp:c.emp,q:i.q,pal:i.pal,carr:!!c.et.carr}); }); });
+  const L=Object.values(m).sort((a,b)=>b.q-a.q), tP=L.reduce((t,o)=>t+o.pal,0);
+  const lin=o=>{ const ja=o.cams.filter(z=>z.carr).reduce((t,z)=>t+z.q,0);
+    return `<section class="spv-mt"><div class="spv-it">${pfImg(o.c,o.d,68)}<div class="spv-itn"><b>${esc(o.c)}</b><span>${esc(String(o.d||'').replace(/^\S+\s+-\s+/,''))}</span></div><div class="spv-itq"><b>${spN(o.q)}</b><small>${esc(String(o.un||'').toLowerCase())}${ja?' · '+spN(ja)+' já carregado':''}</small></div><div class="spv-itq spv-itp"><b>${o.pal&&!o.semPal?spN(o.pal):o.pal?spN(o.pal)+'+':'—'}</b><small>paletes</small></div></div>
+      <div class="spv-mtc">${o.cams.map(z=>`<span class="spv-mtz${z.carr?' ok':''}"><b>nº ${esc(String(z.ord||''))}</b> ${esc(z.mot||'')}${z.emp&&z.emp!=='Colafix'?' · '+esc(z.emp):''} · <em>${spN(z.q)} ${esc(String(o.un||'').toLowerCase())}${z.pal!=null?' · '+spN(z.pal)+' pal.':''}</em>${z.carr?' ✓':''}</span>`).join('')}</div></section>`; };
+  return `<p class="spv-mts">${L.length} materia${L.length===1?'l':'is'}${tP?' · '+spN(tP)+' paletes':''}${sem?` · ${sem} caminh${sem===1?'ão':'ões'} sem itens (não entra${sem===1?'':'m'} na soma)`:''}</p><div class="spv-cams">${L.map(lin).join('')}</div>`; }
 /* ---------- Sai hoje ---------- */
 function spSai(){ const B=window.Painel&&Painel.bordoSup; if(!B) return '<div class="cq-vz">Os agendamentos ainda não carregaram.</div>'; B.iniciar(); if(!B.pronto()) return '<div class="cq-vz">Carregando os agendamentos…</div>';
   const R=spMemo('sai:'+S.sp.per,()=>B.sai(S.sp.per)), q=String(S.sp.q||'').trim().toLowerCase(), dias=R.dias||[], varios=dias.length>1;
@@ -203,6 +215,7 @@ document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.clo
   if(!/^spv-/.test(a)) return; ev.preventDefault(); T.ult=Date.now();
   if(a==='spv-aba'){ S.sp.aba=b.dataset.v; T.msg=''; if(b.dataset.v==='linhas') S.sp.lin=''; if(b.dataset.v==='ranchos'&&S.dbo) S.dbo.dia=hojeStr(); render(); return; }
   if(a==='spv-pf'){ S.sp.pf=b.dataset.v; render(); return; }
+  if(a==='spv-pg'){ S.sp.pg=b.dataset.v; render(); return; }
   if(a==='spv-troca'){ S.sp.troca=b.dataset.l||''; render(); if(S.sp.troca) setTimeout(()=>{ const x=document.querySelector('.spv-tr'); if(x) x.scrollIntoView({block:'start'}); },30); return; }
   if(a==='spv-trok'){ spTrocaOk(b.dataset.id); return; }
   if(a==='spv-lin'){ S.sp.lin=b.dataset.l||''; S.sp.aba='linhas'; T.msg=''; render(); try{ (document.querySelector('.cq .cq-main')||document.scrollingElement).scrollTop=0; }catch(e){} return; }
@@ -371,6 +384,12 @@ nav.spv-abas .spv-bdg{position:absolute;top:4px;left:calc(50% + 8px);margin:0;mi
 .spv-rb>i{position:relative;overflow:hidden}.spv-rr .spv-rb>i{background:#9cc4ea}.spv-rb>i>em{position:absolute;left:0;top:0;bottom:0;background:#1d9e75}
 @media (max-width:1000px){.spv-rr{grid-template-columns:auto minmax(0,1fr) auto auto}.spv-rr .spv-rv.spv-rj{display:flex}}
 .spv-rpp{display:none}@media (max-width:1000px){.spv-rpp{display:inline}}
+
+.spv-fsb{display:flex;gap:10px;flex-wrap:wrap;justify-content:flex-end}.spv-mts{margin:0;color:var(--tx2);font-size:15px}
+.spv-mt{background:var(--card,#fff);border-radius:16px;padding:10px;box-shadow:0 1px 2px rgba(15,43,61,.06),0 6px 18px rgba(15,43,61,.06);display:flex;flex-direction:column;gap:8px}
+.spv-mt .spv-it{background:transparent;border:0}.spv-mtc{display:flex;flex-wrap:wrap;gap:8px;padding:0 8px 4px}
+.spv-mtz{font-size:14.5px;padding:7px 12px;border-radius:10px;background:#eef3f7;color:var(--tx)}.spv-mtz em{font-style:normal;font-weight:700}.spv-mtz.ok{background:#e1f5ee;color:#085041}
+.cq.esc .spv-mtz{background:#1b2730}.cq.esc .spv-mtz.ok{background:#173d30;color:#9fe1cb}
 </style>`);
 
 /* 22/12: no tablet não tem teclado físico — tira "(Enter)"/"(Esc)" também dos botões que o posto reescreve ao digitar */

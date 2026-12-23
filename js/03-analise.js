@@ -258,7 +258,7 @@ const ANL_XLSX='https://cdnjs.cloudflare.com/ajax/libs/xlsx/0.18.5/xlsx.full.min
 const ANL_ABAS=['SALDO','PERFIL','PARAMETROS','EXTRATO','PREVISAO','HIST_PREVISAO','HISTORICO_ESTOQUE','CAPACIDADE','LINHAS'];
 /* sob encomenda automático: exportação (códigos RE…) e produtos Quero Quero */
 function anlEncAuto(c,d){ return /^RE\d/i.test(String(c||''))||/QUERO\s*-?\s*QUERO/i.test(String(d||((itemDe(c)||{}).descricao)||'')); }
-function anlCfg(){ const a=(S.cfg&&S.cfg.analise)||{}; return {horiz:a.horiz||15, sab:!!a.sab, prev:a.prev!==false, janela:a.janela||60, enc:Array.isArray(a.enc)?a.enc:[], insumos:Array.isArray(a.insumos)?a.insumos:[]}; }
+function anlCfg(){ const a=(S.cfg&&S.cfg.analise)||{}; return {horiz:a.horiz||15, sab:!!a.sab, prev:a.prev!==false, dem:a.dem==='cart'?'cart':'ag', janela:a.janela||60, enc:Array.isArray(a.enc)?a.enc:[], insumos:Array.isArray(a.insumos)?a.insumos:[]}; }
 function anlUtil(iso){ const w=new Date(iso+'T12:00:00').getDay(); return w!==0&&(w!==6||anlCfg().sab)&&!(typeof feriados==='function'&&feriados().includes(iso)); }
 function anlUteisEntre(a,b){ let n=0,d=a; for(let g=0;g<800&&d<b;g++){ if(anlUtil(d)) n++; d=addDias(d,1); } return n; }
 function anlN(n){ return Math.round(n||0).toLocaleString('pt-BR'); }
@@ -476,7 +476,10 @@ function anlCalc(){
   const dias=[]; { let d=h; for(let g=0;g<200&&dias.length<C.horiz;g++){ if(anlUtil(d)) dias.push(d); d=addDias(d,1); } }
   const n=dias.length;
   const ix=iso=>{ if(!iso||iso<=dias[0]) return 0; for(let i=0;i<n;i++) if(dias[i]>=iso) return i; return -1; };
-  const P={}; let perfFim=''; ((B.perfil&&B.perfil.l)||[]).forEach(([c,t,f,q])=>{ (P[c]=P[c]||[]).push({t,f,q}); const fe=t==='DP'?addDias(f,6):f; if(fe>perfFim) perfFim=fe; });
+  /* 22/12 16h25 ("por enquanto não irei considerar pedidos em carteira, estamos trabalhando em cima de agendamento de carga e estoque de
+     segurança"): C.dem==='ag' (padrão) = o que sai é só o agendado; sem carteira do Perfil e sem venda média. 'cart' volta ao jeito antigo. */
+  const soAg=C.dem==='ag';
+  const P={}; let perfFim=''; if(!soAg) ((B.perfil&&B.perfil.l)||[]).forEach(([c,t,f,q])=>{ (P[c]=P[c]||[]).push({t,f,q}); const fe=t==='DP'?addDias(f,6):f; if(fe>perfFim) perfFim=fe; });
   const V=B.vendas||{}; const ate=V.ate||addDias(h,-1); const jIni=addDias(ate,-C.janela+1); const nUt=Math.max(1,anlUteisEntre(jIni,addDias(ate,1)));
   const an=anuladas(); const OP={}, ordCod={};
   S.ordens.forEach(o=>{ const c=codigoDe(o); ordCod[o._id]=c; if(o.status==='aberta') (OP[c]=OP[c]||[]).push(o); });
@@ -505,7 +508,7 @@ function anlCalc(){
     if(agI&&agI.tot>0){ let rem=agI.tot; for(let i=0;i<n&&rem>0;i++){ const x=Math.min(dC[i],rem); dC[i]-=x; rem-=x; } atras=Math.max(0,atras-agI.tot);
       for(let i=0;i<n;i++) dC[i]+=agI.q[i]; cart=dC.reduce((a,v)=>a+v,0); ag={tot:agI.tot,q:agI.q.slice(),acima:rem,semAg:Math.max(0,cartPerfil-agI.tot),perfil:cartPerfil}; }
     const temPerfil=pl.length>0;
-    if(!ehEnc) for(let i=0;i<n;i++){ if(!perfFim||dias[i]>perfFim) dM[i]=media; }
+    if(!ehEnc&&!soAg) for(let i=0;i<n;i++){ if(!perfFim||dias[i]>perfFim) dM[i]=media; }
     const sup=new Array(n).fill(0), supL=dias.map(()=>[]), fila=[], depois=[];
     (OP[c]||[]).forEach(o=>{ const q=Math.max(0,(+o.total||0)-entregueDe(o)); if(!(q>0)) return; const d=dataEf(o);
       if(!o.linha||!d){ fila.push({o,q}); return; } const i=ix(d); if(i<0){ depois.push({o,q,d}); return; } sup[i]+=q; supL[i].push({t:'o',o,q}); });
@@ -513,7 +516,7 @@ function anlCalc(){
     let s=saldo, s2=saldo, minS=saldo, iR=-1, iS=-1, iR0=-1, demT=0; const proj=[];
     for(let i=0;i<n;i++){ const sai=dC[i]+dP[i]+dM[i]; demT+=sai; s+=sup[i]-sai; s2-=sai; proj.push({d:dias[i],ent:sup[i],sai,c:dC[i],p:dP[i],m:dM[i],s});
       if(s<minS) minS=s; if(iR<0&&s<-0.5) iR=i; if(iS<0&&seg>0&&s<seg-0.5) iS=i; if(iR0<0&&s2<-0.5) iR0=i; }
-    const semGiro=ehEnc?(!(demT>0)&&!(saldo<0)):(!(demT>0)&&!(media>0)&&!(saldo<0));
+    const semGiro=soAg?(!(demT>0)&&!(saldo<0)&&!(seg>0&&saldo<seg)):ehEnc?(!(demT>0)&&!(saldo<0)):(!(demT>0)&&!(media>0)&&!(saldo<0));
     const firme=i=>!perfFim||dias[i]<=perfFim; // dentro do período do Perfil = demanda do sistema; depois = média de vendas
     const st=semGiro?'sem':(iR>=0&&firme(iR))?'falta':(iS>=0&&firme(iS))?'seg':(iR>=0||iS>=0)?'tend':'ok';
     const alvo=(iS>=0&&(iR<0||iS<iR))?iS:iR; /* primeiro dia com problema */ const need=(minS<seg-0.5)?(Math.max(seg,0)-minS):0;
@@ -535,7 +538,7 @@ function anlCalc(){
   });
   const rk={falta:0,seg:1,tend:2,ok:3,sem:4};
   itens.sort((a,b)=>rk[a.st]-rk[b.st]||(a.alvo<0?99:a.alvo)-(b.alvo<0?99:b.alvo)||b.need-a.need||a.c.localeCompare(b.c));
-  const R={dias,ix,itens,por:{},perfFim,ate,jIni,nUt,t0,h,sDia,agOn:!!AGD};
+  const R={dias,ix,itens,por:{},perfFim,ate,jIni,nUt,t0,h,sDia,agOn:!!AGD,soAg};
   itens.forEach(x=>R.por[x.c]=x);
   R.carga=anlCarga(R);
   return R;
@@ -759,6 +762,7 @@ function vAnlBase(R){ const B=S.anl.base, M=B.meta||{}, I=B.itens||{}, a=I.atual
     <div class="frow" style="grid-template-columns:130px minmax(0,1fr)"><span class="flab">HORIZONTE</span><div class="seg">${[10,15,20].map(v=>`<button data-act="anl-cfg" data-k="horiz" data-v="${v}" aria-pressed="${C.horiz===v}">${v} dias úteis</button>`).join('')}</div></div>
     <div class="frow" style="grid-template-columns:130px minmax(0,1fr)"><span class="flab">MÉDIA DE VENDAS</span><div class="seg">${[30,60,90].map(v=>`<button data-act="anl-cfg" data-k="janela" data-v="${v}" aria-pressed="${C.janela===v}">${v} dias</button>`).join('')}</div></div>
     <div class="frow" style="grid-template-columns:130px minmax(0,1fr)"><span class="flab">SÁBADO</span><div class="seg"><button data-act="anl-cfg" data-k="sab" data-v="0" aria-pressed="${!C.sab}">Não é dia útil</button><button data-act="anl-cfg" data-k="sab" data-v="1" aria-pressed="${C.sab}">É dia útil</button></div></div>
+    <div class="frow" style="grid-template-columns:130px minmax(0,1fr)"><span class="flab">O QUE SAI</span><div class="seg"><button data-act="anl-cfg" data-k="dem" data-v="ag" aria-pressed="${C.dem==='ag'}">Só cargas agendadas</button><button data-act="anl-cfg" data-k="dem" data-v="cart" aria-pressed="${C.dem==='cart'}">Carteira + venda média</button></div></div>
     <div class="frow" style="grid-template-columns:130px minmax(0,1fr)"><span class="flab">PREVISÕES</span><div class="seg"><button data-act="anl-cfg" data-k="prev" data-v="1" aria-pressed="${C.prev}">Contam como produção</button><button data-act="anl-cfg" data-k="prev" data-v="0" aria-pressed="${!C.prev}">Não contam</button></div></div>
     <details style="margin-top:12px"><summary class="sub" style="cursor:pointer;font-size:13px;font-weight:600">Regras da conta</summary><ul class="anl-regras">
      <li><b>Saldo</b> = almox 3 + almox 30 do relatório de saldo, <b>mais</b> o que foi lançado como entrega no painel depois do horário do saldo.</li>
@@ -848,7 +852,7 @@ async function anlSalvarSug(){ const f=S.anl.sug; if(!f||f.salvando) return; con
   const x=(anlDados()||{por:{}}).por[f.c]; const d={produto:f.c+' - '+((x&&x.d)||''),codigo:f.c,qtd,linha,data,obs,status:'prevista',origem:'analise',criadoEm:new Date().toISOString(),por:S.uid};
   f.salvando=true; const bt=$('[data-act="anl-sug-ok"]'); if(bt){ bt.disabled=true; bt.lastChild.textContent='Salvando…'; }
   try{ await S.db.collection('previsoes').add(d); S.anl.sug=null; S.anl.item=null; S.anl._c=null; S.anl.salvo={c:f.c,t:Date.now()}; toast('✓ Previsão salva · '+f.c+' · '+anlN(qtd)+' · '+linha+' · '+dmTxt(data)); render(); setTimeout(()=>{ if(S.anl.salvo&&S.anl.salvo.c===f.c){ S.anl.salvo=null; render(); } },6000); }catch(e){ f.salvando=false; erro(e); render(); } }
-async function anlCfgSalvar(k,v){ const c=Object.assign({},anlCfg()); if(k==='sab'||k==='prev') c[k]=v==='1'; else c[k]=+v; S.cfg.analise=c; S.anl._c=null; render();
+async function anlCfgSalvar(k,v){ const c=Object.assign({},anlCfg()); if(k==='sab'||k==='prev') c[k]=v==='1'; else if(k==='dem') c[k]=v==='cart'?'cart':'ag'; else c[k]=+v; S.cfg.analise=c; S.anl._c=null; render();
   if(!S.db) return; try{ await S.db.doc('config/geral').update({analise:c}); }catch(e){ erro(e); } }
 async function anlLerArquivos(files){ const A=S.anl.imp; A.lendo=true; A.arqs=[]; render();
   for(const f of files){ const nome=f.name||'arquivo'; let r;

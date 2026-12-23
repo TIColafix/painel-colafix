@@ -157,7 +157,8 @@
         <details><summary>Como exportar do Control iD</summary><ol><li>Relatórios → Acessos → <b>Acessos Gerais</b>.</li><li>Escolha as datas (pode ser o mês todo), Pessoas: Todos, e clique em Listar.</li><li>Exportar → <b>Exportar CSV</b> e arraste o arquivo aqui (ou toque em "Importar do Face ID").</li><li>Importar de novo o mesmo período só atualiza esses dias: não duplica.</li></ol></details></div>
       ${st&&A.vis!=='dia'&&A.vis!=='pont'&&A.vis!=='nota'?`<div class="alm-kpi"><div><span>Almoços no mês</span><b class="num">${st.tot.toLocaleString('pt-BR')}</b><small>${st.dExp} dias de expediente</small></div><div><span>Média por dia</span><b class="num">${st.media}</b><small>${st.ant?varTxt(st.media,st.ant.media)+' que '+mesNome(st.ant.mes).split(' ')[0]:'nos dias de expediente'}</small></div>
         <div><span>Adesão</span><b class="num">${st.ades}%</b><small>de quem estava na empresa almoçou</small></div><div><span>Pessoas que almoçaram</span><b class="num">${st.pessoas}</b><small>${st.semCad?st.semCad+' sem cadastro no RH':'todas no cadastro do RH'}</small></div><div class="${st.semJust?'alm-kw':''}"><span>Faltas sem justificativa</span><b class="num">${st.semJust}</b><small>vezes que alguém veio e não almoçou · ${st.just} justificadas · ${st.fora} não almoçam aqui</small></div></div>`:''}</section>`;
-    if(!D||!ds.length&&!Object.keys((A.aj[A.mes]||{}).aj||{}).length) return topo+`<section class="card"><div class="empty"><b>Nenhum dado do Face ID em ${esc(mesNome(A.mes))}</b><span>Importe o CSV "Acessos Gerais" do Control iD (o robô do Face ID também manda sozinho, quando está ligado). As ausências no almoço já podem ser programadas.</span><span class="rh-vzb"><button class="btn sec" data-act="alm-aus">${P.ic('mais',16,2.4)}Ausência no almoço</button><label class="btn" for="alm-arq" style="cursor:pointer">${P.ic('baixar',16,2.2)}Importar do Face ID</label></span></div></section>`+vAus(c);
+    if(A.fut&&A.vis==='dia'&&!c.fixo) return topo+vFut(c);
+    if(!D||!ds.length&&!Object.keys((A.aj[A.mes]||{}).aj||{}).length) return topo+`<section class="card"><div class="empty"><b>Nenhum dado do Face ID em ${esc(mesNome(A.mes))}</b><span>Importe o CSV "Acessos Gerais" do Control iD (o robô do Face ID também manda sozinho, quando está ligado). As ausências no almoço já podem ser programadas, e a folha dos próximos dias já pode ser preparada.</span><span class="rh-vzb">${futDias(c).slice(0,1).map(x=>`<button class="btn sec" data-act="alm-fut" data-v="${x}">Preparar a folha de ${esc(semana(x))} ${esc(c.br(x))}</button>`).join('')}<button class="btn sec" data-act="alm-aus">${P.ic('mais',16,2.4)}Ausência no almoço</button><label class="btn" for="alm-arq" style="cursor:pointer">${P.ic('baixar',16,2.2)}Importar do Face ID</label></span></div></section>`+vAus(c);
     const abas=c.fixo?'':`<div class="seg" role="group"><button data-act="alm-vis" data-v="dia" aria-pressed="${A.vis==='dia'}">Por dia</button><button data-act="alm-vis" data-v="mes" aria-pressed="${A.vis==='mes'}">Fechamento do mês</button></div>`; /* 30/10: Pontualidade e Diretoria viraram telas próprias (Relatórios) */
     if(A.vis==='pont') return topo+`<section class="card">${abas?`<div class="alm-f">${abas}</div>`:''}<div class="alm-f alm-f2">
       <select class="txt" id="alm-emp" style="max-width:220px"><option value="">Todas as empresas</option>${emps.map(e=>`<option value="${esc(e||'-')}" ${A.emp===(e||'-')?'selected':''}>${esc(empCurta(e))}</option>`).join('')}</select>
@@ -309,7 +310,7 @@
     finally{ A.ppt=false; P.rerender(); } }
   function vDia(c,ds,ps,st){ const esc=c.esc, m=A.mes, d=A.dia;
     const L=ps.map(p=>Object.assign({s:situacao(m,d,p.k)},p)), g=v=>L.filter(x=>x.s.v===v), sim=g('sim'), nao=g('nao'), jus=g('just'), fora=g('fora'), pend=g('pend'), emCurso=almEmCurso(d);
-    const tira=`<div class="alm-dias">${ds.map(x=>{ const ss=ps.map(p=>situacao(m,x,p.k).v), n=ss.filter(v=>v==='sim').length, sj=ss.filter(v=>v==='nao').length; return `<button data-act="alm-dia" data-v="${x}" aria-pressed="${x===d}" title="${n} almoçaram · ${sj} sem justificativa"><small>${semana(x)}</small><b>${x.slice(8)}</b><span>${n}</span>${sj?`<em>${sj}</em>`:''}</button>`; }).join('')}</div>`;
+    const tira=`<div class="alm-dias">${ds.map(x=>{ const ss=ps.map(p=>situacao(m,x,p.k).v), n=ss.filter(v=>v==='sim').length, sj=ss.filter(v=>v==='nao').length; return `<button data-act="alm-dia" data-v="${x}" aria-pressed="${x===d}" title="${n} almoçaram · ${sj} sem justificativa"><small>${semana(x)}</small><b>${x.slice(8)}</b><span>${n}</span>${sj?`<em>${sj}</em>`:''}</button>`; }).join('')}${futBts(c)}</div>`;
     const info=x=>[empCurta(x.emp),x.setor].filter(Boolean).join(' · ')+(x.cad?'':' · sem cadastro no RH');
     const lin=(x,extra,bt)=>`<div class="alm-l" data-b="${esc(almChave(x))}"><div><button class="lnk alm-nm" data-act="alm-pes" data-k="${x.k}">${esc(x.nome)}</button><small>${esc(info(x))}</small>${extra||''}</div>
       <div class="alm-r">${x.s.x&&x.s.x[RFL()]?`<span class="num">${esc(x.s.x[RFL()])}</span>`:''}<!--nofx-->${RC()?(x.s.x&&x.s.x.a?`<small>almoço ${esc(x.s.x.a)}</small>`:''):(x.s.x&&x.s.x.c?`<small>café ${esc(x.s.x.c)}</small>`:'')}<!--/nofx-->${x.s.aj?`<small title="${esc(x.s.aj.mot||'')}">corrigido por ${esc(x.s.aj.por||'')}</small>`:''}${bt}</div></div>`;
@@ -361,7 +362,9 @@
   function contaFolha(c,m,d){ if(!cafeKs(m)) return ''; const esc=c.esc, LS=listaDia(c,d), T=LS.total-LS.marc; const n={sim:0,pend:0,nao:0,just:0,outro:0};
     LS.passou.forEach(x=>{ const v=x.k?situacao(m,d,x.k).v:'outro'; n[n[v]!=null?v:'outro']++; }); let sf=0; LS.ausentes.forEach(x=>{ const v=situacao(m,d,x.k).v; if(v==='sim'||v==='just'||v==='nao') n[v]++; else sf++; });
     const it=[[n.sim,'almoçaram','ok'],[n.pend,'ainda não almoçaram',''],[n.nao,'sem justificativa','warn'],[n.just,'justificados',''],[n.outro,'outros que passaram no Face ID',''],[sf,'na folha e sem Face ID (para marcar)','crit']].filter(x=>x[0]);
-    return `<div class="alm-conta"><span class="alm-ctt">Folha para assinar <b class="num">${T}</b></span><span class="alm-cteq">=</span>${it.map((x,i)=>`${i?'<span class="alm-cteq">+</span>':''}${x[2]==='crit'?`<button class="alm-cti ${x[2]}" data-act="alm-fx2go"><b class="num">${x[0]}</b> ${x[1]}</button>`:`<span class="alm-cti ${x[2]}"><b class="num">${x[0]}</b> ${x[1]}</span>`}`).join('')}${LS.marc?`<span class="alm-ctm">· ${LS.marc} marcados na folha (não veio, férias, não almoça) e ${LS.total} nomes na lista</span>`:''}</div>`; }
+    /* 23/12 08h27 ("isso está muito dependente do Face ID"): a folha vem da LISTA (todos assinam, menos os marcados); o Face ID virou só a conferência, embaixo */
+    return `<div class="alm-conta"><span class="alm-ctt">Folha para assinar <b class="num">${T}</b></span><span class="alm-cteq">=</span><span class="alm-cti"><b class="num">${LS.total}</b> na lista</span>${LS.marc?`<span class="alm-cteq">−</span><span class="alm-cti"><b class="num">${LS.marc}</b> marcados (férias, ausência, não almoça)</span>`:''}</div>
+      <div class="alm-ctf"><span class="alm-ctfh">Conferência pelo Face ID:</span>${it.map(x=>x[2]==='crit'?`<button class="alm-cti fx" data-act="alm-fx2go"><b class="num">${x[0]}</b> ${x[1].replace(' (para marcar)','')}</button>`:`<span class="alm-cti ${x[2]}"><b class="num">${x[0]}</b> ${x[1]}</span>`).join('<span class="alm-cteq">·</span>')}</div>`; }
   function fxFiltra(){ const F=A.fx||{}, ws=nrm(F.q).split(/\s+/).filter(Boolean), dq=String(F.q||'').replace(/\D/g,''); let n=0, t=0;
     document.querySelectorAll('#view .alm-fxr').forEach(el=>{ const b=el.dataset.fxb||''; const ok=(!ws.length||ws.every(w=>b.includes(w))||(dq.length>=3&&b.includes(dq)))&&(!F.e||el.dataset.fxe===F.e)&&(!F.s||el.dataset.fxs===F.s); el.hidden=!ok; t++; if(ok) n++; });
     const q=document.getElementById('alm-fxn'); if(q) q.textContent=(F.q||F.e||F.s)?n+' de '+t:''; }
@@ -493,7 +496,9 @@
     if(a==='alm-mes'){ const [y,m]=A.mes.split('-').map(Number), d=new Date(y,m-1+(+b.dataset.v),1); A.mes=d.getFullYear()+'-'+pad(d.getMonth()+1); A.dia=''; P.rerender(); return; }
     if(a==='alm-ref'){ A.ref=b.dataset.v==='cafe'?'cafe':'alm'; A.pes=null; A.jus=null; P.render(); return; }
     if(a==='alm-vis'){ A.vis=b.dataset.v; P.rerender(); return; }
-    if(a==='alm-dia'){ A.dia=b.dataset.v; P.rerender(); return; }
+    if(a==='alm-dia'){ A.dia=b.dataset.v; A.fut=''; P.rerender(); return; }
+    if(a==='alm-fut'){ A.fut=b.dataset.v; A.folhaAb=false; P.rerender(); try{ window.scrollTo({top:0}); }catch(e){} return; }
+    if(a==='alm-futx'){ A.fut=''; P.rerender(); return; }
     if(a==='alm-semleit'){ const d=b.dataset.d, on=b.dataset.v==='1', c=A.ctx, al=Object.assign({},(c.R.cfg&&c.R.cfg.almoco)||{}), sl=Object.assign({},al[RK('semLeitura')]||{});
       if(on) sl[d]={por:c.eu(),em:new Date().toISOString(),mot:'O Face ID do refeitório não registrou o almoço neste dia'}; else if(sl[d]) sl[d]=Object.assign({},sl[d],{removido:true,removidoPor:c.eu(),removidoEm:new Date().toISOString()});
       al[RK('semLeitura')]=sl; P.db().doc('rh/config').set({almoco:al},{merge:true}).then(()=>{ if(c.R.cfg) c.R.cfg.almoco=al; else c.R.cfg={almoco:al}; P.toast(on?'Dia marcado como refeitório sem leitura.':'Marcação desfeita.'); P.rerender(); }).catch(e=>{ console.warn('[almoço] sem leitura',e); P.toast('Não foi possível salvar.'); }); return; }
@@ -541,6 +546,8 @@
   document.head.insertAdjacentHTML('beforeend',`<style id="alm-css">
 .alm-kpi{display:grid;grid-template-columns:repeat(4,minmax(0,1fr));gap:10px;margin-top:12px}.alm-kpi div{background:var(--surface-2,#f6f4ee);border-radius:12px;padding:10px 14px}.alm-kpi b{display:block;font-size:26px}.alm-kpi span{color:var(--muted);font-size:13px}
 .alm-f{display:flex;gap:10px;flex-wrap:wrap;align-items:center;margin-bottom:12px}
+.alm-ctf{display:flex;flex-wrap:wrap;gap:6px;align-items:center;margin:-6px 0 12px;font-size:13px;color:var(--muted)}.alm-ctf .alm-cti{font-size:13px;padding:3px 9px}.alm-ctf .alm-cti.fx{border:1px dashed var(--line);background:transparent;cursor:pointer;font:inherit;color:inherit}.alm-ctfh{font-weight:600}
+.alm-dias .alm-fut{border-style:dashed}.alm-dias .alm-fut span{color:var(--teal,#1f5f7a);font-weight:600}.alm-futh h3{margin:12px 0 4px;font-size:20px}.alm-futh p{margin:0;color:var(--muted);max-width:900px;line-height:1.45}.alm-futg{display:grid;grid-template-columns:repeat(auto-fit,minmax(340px,1fr));gap:14px;margin:14px 0}
 .alm-dias{display:flex;gap:6px;overflow-x:auto;padding-bottom:6px}.alm-dias button{min-width:54px;border:1.5px solid var(--line);background:var(--surface);border-radius:10px;padding:6px 4px;cursor:pointer;font:inherit;display:flex;flex-direction:column;align-items:center}
 .alm-dias button[aria-pressed="true"]{border-color:var(--teal);background:var(--teal-wash,#e4eef3)}.alm-dias small{color:var(--muted);font-size:11px}.alm-dias b{font-size:17px}.alm-dias span{font-size:12px;color:var(--ok-ink,#2e6b4b)}
 .alm-dt{display:flex;gap:10px;align-items:center;flex-wrap:wrap;margin:12px 0}.alm-dt h3{margin:0;font-size:18px}
@@ -605,7 +612,7 @@
   /* 06/11: a folha do café é feita no dia anterior. A faixa do café mostra a do PRÓXIMO DIA ÚTIL (preparar e imprimir; sexta → segunda,
      pela regra de dias úteis do painel, anlUtil); "Conferir a de hoje" troca para o dia aberto (conferência da folha assinada). A.cafeVer = 'prox' | 'hoje'. */
   function cafeProx(d){ let x=d; for(let i=0;i<12;i++){ const y=new Date(x+'T12:00:00'); y.setDate(y.getDate()+1); x=y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0'); if(typeof anlUtil==='function'?anlUtil(x):(y.getDay()!==0&&y.getDay()!==6)) return x; } return x; }
-  const folhaDiaK=(k,d)=>k==='cafe'&&A.cafeVer!=='hoje'?cafeProx(d):d, folhaDia=()=>folhaDiaK(FK,A.dia);
+  const folhaDiaK=(k,d)=>k==='cafe'&&A.cafeVer!=='hoje'?cafeProx(d):d, folhaDia=()=>A.fut||folhaDiaK(FK,A.dia);
   const diaSemana=d=>new Date(d+'T12:00:00').toLocaleDateString('pt-BR',{weekday:'long'});
   function cafeFaixa(h,c,d,dC){ const esc=c.esc, ant='Folha de assinatura do café · '+esc(c.br(dC))+'</b>'; if(h.indexOf(ant)<0) return h;
     const nov=A.cafeVer==='hoje'?'Folha do café de hoje · '+esc(c.br(dC))+'</b> <button class="lnk cf-dia" data-act="alm-cafedia" data-v="prox">Preparar a de '+esc(diaSemana(cafeProx(d)))+'</button>'
@@ -634,6 +641,22 @@
     if(nC.length!==lC.length){ up.cafe=Object.assign({},cf.cafe||{},{lista:nC}); }
     try{ await P.db().doc('rh/config').set(up,{merge:true}); if(c.R.cfg){ if(up.almoco) c.R.cfg.almoco=up.almoco; if(up.cafe) c.R.cfg.cafe=up.cafe; }
       [A.folha,FKS.alm.folha,FKS.cafe.folha].forEach(x=>{ if(x) x.rasc=null; }); return tirou; }catch(e){ console.warn('[folha] tirar da lista',e); return 0; } }
+
+  /* 23/12 08h27 ("não tem necessidade do dia aparecer só quando roda hoje; por exemplo, gostaríamos de gerar a folha de segunda"):
+     os próximos 5 dias úteis entram na tira (tracejados, "folha"); escolher um abre só a folha daquele dia — almoço e café —
+     para marcar quem não vem (ausências programadas, férias e "não almoça" já saem marcados) e imprimir. Não usa Face ID. A.fut = dia escolhido. */
+  /* dia ainda por vir: a folha é preparada antes, então não pergunta pelo Face ID */
+  const fFut=d=>{ try{ return d>A.ctx.P.hojeStr(); }catch(e){ return false; } };
+  function futDias(c){ const h=c.P.hojeStr(), out=[]; let x=h; for(let i=0;i<20&&out.length<5;i++){ const y=new Date(x+'T12:00:00'); y.setDate(y.getDate()+1); x=y.getFullYear()+'-'+String(y.getMonth()+1).padStart(2,'0')+'-'+String(y.getDate()).padStart(2,'0'); if(['01-01','04-21','05-01','09-07','10-12','11-02','11-15','11-20','12-25'].includes(x.slice(5))) continue; /* feriados nacionais fixos */ if(typeof anlUtil==='function'?anlUtil(x):(y.getDay()!==0&&y.getDay()!==6)) out.push(x); } return out; }
+  function futBts(c){ return futDias(c).map(x=>`<button class="alm-fut" data-act="alm-fut" data-v="${x}" aria-pressed="${A.fut===x}" title="Preparar a folha de ${c.esc(c.br(x))}"><small>${semana(x)}</small><b>${x.slice(8)}</b><span>folha</span></button>`).join(''); }
+  function vFut(c){ const esc=c.esc, d=A.fut, h=c.P.hojeStr(); let fol='';
+    try{ fkUsa('alm'); fol+=refCom('alm',()=>folhaPainel(c,d)); fkUsa('cafe'); fol+=refCom('cafe',()=>folhaPainel(c,d)); } finally{ fkUsa(A.fkAt||'alm'); }
+    const nAus=(()=>{ try{ return ausAtivas().filter(a=>ausVale(a,d)).length; }catch(e){ return 0; } })();
+    return `<section class="card alm-futh"><div class="alm-dias"><button data-act="alm-futx"><small>voltar</small><b>‹</b><span>hoje</span></button>${futBts(c)}</div>
+      <h3>Folha de ${esc(diaSemana(d))}, ${esc(c.br(d))}</h3>
+      <p>Prepare antes: a folha sai com <b>todos da lista</b> para assinar. Quem estiver de férias, com ausência programada ou marcado como "não almoça na empresa" já sai em cinza; marque aqui quem mais não vem e imprima. <b>Não depende do Face ID</b> — ele só serve depois, para conferir quem passou no refeitório.</p></section>
+      <div class="alm-futg">${fol}</div>
+      <section class="card"><div class="label">AUSÊNCIAS PROGRAMADAS NESTE DIA <b>(${nAus})</b></div><div class="sub">Para quem vai faltar ao almoço (consulta, curso, viagem), programe a ausência: ela já sai marcada na folha.</div><div style="margin-top:10px"><button class="btn sec" data-act="alm-aus">${c.P.ic('mais',16,2.4)}Ausência no almoço</button></div></section>`; }
   function folhaPessoas(c,d){ return refCom(fkCafe()?'cafe':'alm',()=>folhaPessoas0(c,d)); }
   function folhaPessoas0(c,d){ const m=d.slice(0,7), Dm=A.dados[m]||{}, dia=(Dm.dias||{})[d]||null, P0=Dm.pessoas||{};
     const fx={}; (c.R.func||[]).forEach(f=>{ const k=String(f.cpf||'').replace(/\D/g,''); if(k) fx[k.padStart(11,'0')]=f; });
@@ -763,7 +786,7 @@
     const ckp=x=>{ const on=!(F.desm||{})[x.nome]; return `<label class="alm-fk ${on?'on':''}"><input type="checkbox" data-alm-fprog="${esc(x.nome)}" ${on?'checked':''}> <span>${esc(x.nome)}</span><em>${esc(x.prog?ausTxt(x.prog):'Não almoça na empresa')}</em></label>`; };
     let corpo='';
     if(F.carregando) corpo='<div class="sub">Carregando…</div>';
-    else if(!temDia&&F.resp!=='sem') corpo=`<div class="alm-fq"><b>O CSV do Face ID de ${esc(brD)} já foi importado?</b><span>Ainda não aparece nenhum registro do Face ID neste dia. Com ele, o painel mostra quem está na lista e não passou na catraca, para você confirmar quem não veio.</span>
+    else if(!temDia&&F.resp!=='sem'&&!fFut(d)) corpo=`<div class="alm-fq"><b>O CSV do Face ID de ${esc(brD)} já foi importado?</b><span>Ainda não aparece nenhum registro do Face ID neste dia. Com ele, o painel mostra quem está na lista e não passou na catraca, para você confirmar quem não veio.</span>
         <div class="alm-fa"><button class="btn" data-act="alm-fimp">Importar o CSV agora</button><button class="btn sec" data-act="alm-fsem">Emitir sem conferir pelo Face ID</button></div></div>`;
     else { const prog=LV.filter(x=>x.prog||x.fora), nao=LV.filter(x=>x.fid&&!x.passou&&!x.ferias&&!x.prog&&!x.fora), fer=LV.filter(x=>x.ferias&&!x.prog&&!x.fora), tir=L.filter(x=>F.tirar[x.nome]);
       corpo=(prog.length?`<div class="alm-fg"><b>Não almoçam hoje (${prog.length})</b><span>Ausência programada e quem não almoça na empresa: já vêm marcados. Desmarque se a pessoa for almoçar hoje.</span><div class="alm-fks">${prog.map(ckp).join('')}</div></div>`:'')
@@ -777,7 +800,7 @@
         +(F.emit?`<div class="alm-fe ${F.emit.mudou?'mud':''}">${F.emit.mudou?'<b>Marcação alterada depois de emitida</b> — imprima de novo para a folha ficar certa. ':''}Emitida em ${esc(new Date(F.emit.em).toLocaleDateString('pt-BR'))} às ${esc(new Date(F.emit.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'}))}${F.emit.por?' por '+esc(F.emit.por):''}${F.emit.n>1?' ('+F.emit.n+' vezes)':''}. Pode mudar as marcações e imprimir de novo.</div>`:'')
         +`<div class="alm-fz"><span><b>${LV.length}</b> na folha · <b>${n}</b> marcado${n===1?'':'s'} · <b>${LV.length-n}</b> para assinar${tir.length?' · '+tir.length+' tirado'+(tir.length>1?'s':'')+' da folha':''}</span><button class="btn" data-act="alm-folha">${F.emit?'Imprimir de novo':'Imprimir folha'}</button></div>`; }
     return `<section class="card alm-folha"><div class="alm-fh"><div><b>Folha de assinatura do ${FW()} · ${esc(brD)}</b><span>A folha sai normal, para todos assinarem; só quem estiver marcado sai em cinza.</span></div>
-      <div class="alm-fa">${!F.carregando&&F.resp==='sem'&&!temDia?'<button class="lnk" data-act="alm-fvolta">Voltar à pergunta do Face ID</button>':''}<button class="btn sec" data-act="alm-flista">${(A.folha||{}).ed?'Fechar a lista fixa':'Lista fixa ('+listaFolha().length+')'}</button></div></div>
+      <div class="alm-fa">${!F.carregando&&F.resp==='sem'&&!temDia&&!fFut(d)?'<button class="lnk" data-act="alm-fvolta">Voltar à pergunta do Face ID</button>':''}<button class="btn sec" data-act="alm-flista">${(A.folha||{}).ed?'Fechar a lista fixa':'Lista fixa ('+listaFolha().length+')'}</button></div></div>
       ${(A.folha||{}).ed?listaEditor(c,d):''}
       ${corpo}</section>`; }
   /* 03/11: as marcas pretas e o código só servem para "Conferir pela foto"; dá para imprimir sem (lembrado no aparelho) */
@@ -789,7 +812,7 @@
       <label class="ck alm-fmk"><input type="checkbox" id="alm-fmk" ${almMarcas()?'checked':''}> Imprimir com as marcas pretas nos cantos <small>(só servem para "Conferir pela foto")</small></label>
       <button class="btn alm-pvb" data-act="alm-folha">${F.emit?'Imprimir de novo':'Imprimir folha'}</button>`; }
   function folhaPainel(c,d){ const esc=c.esc, F=folhaEst(c,d), {L,temDia}=folhaPessoas(c,d), LV=L.filter(x=>!(F.tirar||{})[x.nome]), n=LV.filter(x=>fMarca(F,x)).length;
-    const st=F.carregando?'carregando…':!temDia&&F.resp!=='sem'?'falta conferir o Face ID do dia':F.emit?(F.emit.mudou?'alterada depois de emitida — imprima de novo':'emitida às '+new Date(F.emit.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})):'ainda não emitida';
+    const st=F.carregando?'carregando…':!temDia&&F.resp!=='sem'&&!fFut(d)?'falta conferir o Face ID do dia':F.emit?(F.emit.mudou?'alterada depois de emitida — imprima de novo':'emitida às '+new Date(F.emit.em).toLocaleTimeString('pt-BR',{hour:'2-digit',minute:'2-digit'})):'ainda não emitida';
     const K=FK, bar=`<section class="card alm-fbar${fkCafe()?' cf-bar':''}"><div><b>Folha de assinatura do ${FW()} · ${esc(c.br(d))}</b><span>${LV.length} na folha · ${n} marcado${n===1?'':'s'} · <b>${LV.length-n}</b> para assinar · <em class="${F.emit&&F.emit.mudou?'mud':''}">${esc(st)}</em>${F.foto&&F.foto.n?` · <em>conferida pela foto: ${F.foto.n.sim} assinaram</em>`:''}</span></div><div class="alm-fa">${F.emit&&F.emit.vs?`<label class="btn sec">Conferir pela foto<input type="file" accept="image/*" multiple hidden data-alm-ffoto="1" data-k="${K}"></label>`:''}<button class="btn" data-act="alm-fabre" data-k="${K}">Abrir a folha ${fkCafe()?'do café':'de assinatura'}</button></div></section>`;
     if(!A.folhaAb) return bar;
     return bar+`<div class="alm-fm" role="dialog" aria-modal="true" aria-label="Folha de assinatura do ${FW()}"><div class="alm-fmb"><div class="alm-fmh"><div><div class="eyebrow">RH · ${FWU()}</div><h2>Folha de assinatura${fkCafe()?' do café':''} · ${esc(c.br(d))}</h2></div><button class="btn sec" data-act="alm-ffecha" data-k="${K}">Fechar</button></div>

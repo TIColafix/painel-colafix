@@ -3,6 +3,7 @@
 const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push(!!c); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,400):'')); };
 const ymd=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String(x.getDate()).padStart(2,'0');
 (async()=>{ const {d}=H.seed(); const D=d.docs, now=new Date(), t=now.toISOString(), HJ=ymd(now), cp=HJ.slice(0,7);
+ D['config/geral']=D['config/geral']||{}; D['config/geral'].analise=Object.assign({},D['config/geral'].analise||{},{dem:'cart'}); /* 22/12: este teste é do modo carteira + venda média */
  const ut=[HJ]; let x=new Date(now); while(ut.length<12){ x=new Date(x.getTime()+864e5); if(![0,6].includes(x.getDay())) ut.push(ymd(x)); }
  const ant=ymd(new Date(now.getTime()-2*864e5));
  Object.keys(D).filter(k=>k.startsWith('ordens/')||k.startsWith('agendamentos/')).forEach(k=>delete D[k]);

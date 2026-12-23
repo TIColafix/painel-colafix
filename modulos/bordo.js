@@ -1918,9 +1918,11 @@
   P.bordoSup={ iniciar:()=>{ try{ iniciar(); }catch(e){} }, pronto:()=>!!(B.lido&&B.lido.dia),
     patio:()=>{ const h=B.diaLive||hoje(); const xs=vivos(B.ent||[]).filter(e=>!e.des&&!ehDesc(e)&&e.cheg&&(e.dia===h||diaDe(e.cheg)===h)&&!(e.et||{}).fim&&!emPern(e)); /* 22/12 14h10: o de pedido de fora do Focco (Nop Cimento) também aparece, com a origem */
       return xs.map(e=>{ let cg=null, its=[]; try{ cg=cargaDaEnt(e); its=cg&&typeof cg.it==='function'?(cg.it()||[]).filter(i=>+i.q>0):[]; }catch(er){}
+        /* 23/12 08h05 ("estava aparecendo o produto por pedido mas tem que ser uma somatória"): a carga traz uma linha por pedido; soma por código */
+        { const g={}; its.forEach(i=>{ const k=String(i.c||i.d||'').toUpperCase(); if(!g[k]) g[k]=Object.assign({},i,{q:0,fatd:true,_n:0}); g[k].q+=+i.q||0; g[k].fatd=g[k].fatd&&!!i.fatd; g[k]._n++; }); its=Object.values(g); }
         const emp=cg&&cg.emp||'', S1=P.agSomaItens?P.agSomaItens(its.map(i=>({c:i.c,d:i.d,un:i.un,q:+i.q}))):null;
         const it=its.map(i=>{ const em=empCurta(i.emp||emp), es=estDe(em,i.c), pl=S1&&S1.porCod[String(i.c).toUpperCase()], q=+i.q||0; /* porCod = paletes do código na carga */
-          return {c:i.c||'',d:i.d||'',un:i.un||'',q,pal:pl>0?pl:null,em,est:es,falta:es==null?null:Math.max(0,q-Math.max(0,es)),fat:!!i.fatd}; });
+          return {c:i.c||'',d:i.d||'',un:i.un||'',q,pal:pl>0?pl:null,peds:i._n||1,em,est:es,falta:es==null?null:Math.max(0,q-Math.max(0,es)),fat:!!i.fatd}; });
         const et=e.et||{}, A=(()=>{ try{ return agEf(e); }catch(er){ return null; } })();
         return {id:e._id,ord:e.ord,mot:e.mot||'',placa:e.placa||'',cli:(cg&&cg.cli)||e.cli||'',carga:String((cg&&cg.num)||e.carga||'').replace(/^0+(?=\d)/,''),emp:empCurta(emp),cheg:e.cheg,veic:e.veic||'',
           et:{sep:!!(cg&&cg.num&&(()=>{ try{ return sepDe(cg.num); }catch(er){ return null; } })()),fat:!!et.fat,carr:!!et.carr,mix:!!et.mix},ag:A&&A.k||'',agData:A&&A.d||'',pal:S1&&S1.pal||0,itens:it,semItens:!it.length,fora:e.fora||'',foraPeds:(e.peds||[]).slice(),fj:fjTxt(e)}; })

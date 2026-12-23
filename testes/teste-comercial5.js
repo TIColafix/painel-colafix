@@ -11,7 +11,7 @@ const H=require('./harness'); const fs=require('fs'); const res=[]; const ok=(n,
   D['pcpbase/vendas']={mensal:{AC0001:{[bm]:[17284,17744],[m2]:[16000,17000]},AC0002:{[bm]:[9030,9689],[m2]:[9100,9000]},RF0001:{[bm]:[800,200],[m2]:[300,210]},XX9999:{[bm]:[0,400]}},ate:bm+'-28'};
   D['pcpbase/prev']={mes:{[m2]:{AC0001:8000,AC0002:18000,RF0001:210},[bm]:{AC0001:8000,AC0002:18000,RF0001:210}}};
   /* 23/12: o mês logo antes da previsão (o atual), até hoje */
-  D['pcpbase/vendas'].mensal.AC0001[cur]=[1200,674]; D['pcpbase/vendas'].ate=cur+'-22'; D['pcpbase/prev'].mes[cur]={AC0001:2000,AC0002:5000};
+  D['pcpbase/vendas'].mensal.AC0001[cur]=[1200,674]; D['pcpbase/vendas'].ate=cur+'-22'; D['pcpbase/prev'].mes[cur]={AC0001:2000,AC0002:5000}; D['pcpbase/prev'].est={[cur]:{AC0001:1057}};
   const B=await H.abrir({viewport:{width:1440,height:950}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message)); p.on('dialog',x=>x.accept('ok'));
   await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'ana','ana123'); await H.dorme(3000);
   await p.evaluate(()=>{ window.__comercial.O.cp=null; __T.go('comprev'); }); await H.dorme(2500);
@@ -23,9 +23,9 @@ const H=require('./harness'); const fs=require('fs'); const res=[]; const ok=(n,
   const g0=await p.evaluate(()=>(document.querySelector('.cm5-t thead tr.g')||{}).innerText||'');
   ok('O bloco do meio é o mês logo antes da previsão, "até" a última importação', /\(at[ée] 22\//i.test(g0), g0.replace(/\s+/g,' '));
   const cab=await p.evaluate(()=>[...document.querySelectorAll('.cm5-t thead tr:nth-child(2) th')].map(x=>x.innerText.replace(/\s+/g,' ')).join('|'));
-  ok('Colunas como a planilha', /^COD\|TIPO\|PRODUTO\|PREVISTO\|REALIZADO\|% REALIZ FATURADO\|PRODUÇÃO\|ESTOQUE\|% REALIZ PRODUÇÃO\|PREVISÃO [A-ZÇ]+$/.test(cab), cab);
+  ok('Colunas como a planilha', /^COD\|TIPO\|PRODUTO\|PREVISTO\|REALIZADO\|% REALIZ FATURADO\|PRODUÇÃO\|ESTOQUE 1º DIA\|% REALIZ PRODUÇÃO\|PREVISÃO [A-ZÇ]+$/.test(cab), cab);
   const r1=await p.evaluate(()=>{ const r=[...document.querySelectorAll('.cm5-t tbody tr[data-b]')].find(t=>t.dataset.b.startsWith('ac0001')); return r?{t:r.innerText.replace(/\s+/g,' '),c:r.querySelectorAll('td.pc')[0].className}:null; });
-  ok('Linha do AC0001 com o mês logo antes da previsão (o atual, até hoje): previsto 2.000, realizado 674, 34% em vermelho, produção 1.200', r1&&/AC0001 ARG CINZA/.test(r1.t)&&/2\.000 674 34% 1\.200/.test(r1.t)&&/\bvm\b/.test(r1.c)&&/sug\. [\d.]+/.test(r1.t), JSON.stringify(r1));
+  ok('Linha do AC0001 com o mês logo antes da previsão (o atual, até hoje): previsto 2.000, realizado 674, 34% em vermelho, produção 1.200, estoque do 1º dia 1.057 e % produção (1.057+1.200)÷2.000 = 113%', r1&&/AC0001 ARG CINZA/.test(r1.t)&&/2\.000 674 34% 1\.200 1\.057 113%/.test(r1.t)&&/\bvm\b/.test(r1.c)&&/sug\. [\d.]+/.test(r1.t), JSON.stringify(r1));
   await p.fill('.cm5-t input.cm2-in[data-c="AC0001"]','18000'); await p.keyboard.press('Tab'); await H.dorme(1500);
   const sv=await p.evaluate(m=>{ const x=JSON.parse(localStorage.getItem('__srv')).docs['comercial/prev-'+m]; return x&&x.itens&&x.itens.AC0001; },add(1));
   ok('Digitar a previsão grava (comercial/prev-mês)', sv&&sv.v===18000, JSON.stringify(sv));

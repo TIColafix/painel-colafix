@@ -1438,6 +1438,13 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v539 — Previsão comercial: estoque do primeiro dia (23/12)
+- O pedido: "tem que ser que nem o meu, contar o estoque do primeiro dia".
+- vPlan:
+  - a coluna ESTOQUE virou "ESTOQUE 1º DIA". O valor vem de estIni(c,mês), que lê pcpbase/prev.est[mês] (o mesmo estoque inicial da Análise); se o mês não tiver, usa o último antes dele;
+  - % REALIZ PRODUÇÃO = (estoque do 1º dia + produção) ÷ previsto.
+- teste-comercial5: 10.
+
 ## v538 — Previsão comercial: o bloco do meio é o mês logo antes da previsão (23/12)
 - O pedido: "de onde ele está tirando a informação? o faturado e o produzido se pegam de dezembro".
 - vPlan:

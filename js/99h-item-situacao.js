@@ -35,7 +35,7 @@ function isTopo(c){ try{ const R=typeof anlDados==='function'?anlDados():null, x
     const ac=(x.acoes||[]).slice(0,4).map(a=>`<li><b>${a.t==='antecipar'?'Antecipar OP '+esc(String(a.o.num)):a.t==='programar'?'Programar OP '+esc(String(a.o.num)):'Nova ordem'}</b> ${isN(a.q)} ${esc(u)}${a.ate?(anlQuando(a.ate)==='hoje'?' · para hoje':' · até '+esc(anlQuando(a.ate))):''}${a.o&&a.o.linha?' · '+esc(a.o.linha):''}</li>`).join('');
     return `<div class="isx"><div class="isx-v ${V.c}">${foto}<div><b>${esc(V.t)}</b><span>${esc(V.s)}</span>${x.linhas&&x.linhas.length?`<small>Produz em: ${esc(x.linhas.join(', '))}</small>`:''}</div></div>
       <div class="isx-ks">${ks}</div>
-      ${pj.length?`<h4 class="cgw-h">Próximos ${pj.length} dias úteis <small>barra = saldo no fim do dia · +entra = ordens programadas · −sai = ${R.soAg?'cargas agendadas':'pedidos em carteira no Focco'+(pj.some(p=>p.m>0)?' e venda média':'')}</small></h4><div class="isx-ds">${dd}</div>${isConta(x,pj,u,R.soAg)}`:''}
+      ${pj.length?`<h4 class="cgw-h">Próximos ${pj.length} dias úteis <small>barra = saldo no fim do dia · +entra = ordens programadas · −sai = ${R.soAg?'cargas agendadas':'pedidos em carteira no Focco'+(pj.some(p=>p.m>0)?' e venda média':'')}</small></h4><div class="isx-ds">${dd}</div>${isConta(x,pj,u,R.soAg)}`:''}${isCargasSem(c,u)}
       ${ac?`<h4 class="cgw-h">O que fazer <small>sugestão da Análise</small></h4><ul class="isx-ac">${ac}</ul>`:''}</div>`; }catch(e){ console.warn('[item]',e); return ''; } }
 
 /* 22/12 15h58 ("não está fazendo muito sentido como ele chega nesses números"): a conta escrita, com os números do próprio item */
@@ -49,6 +49,25 @@ function isConta(x,pj,u,soAg){ try{ const p0=pj[0]; if(!p0) return ''; const sg=
     if(pm&&pm.s<0) L.push(`<li><b>Pior dia:</b> ${esc(dt(pm.d))}, com ${sg(Math.round(pm.s))}${x.seg>0?` (e o estoque de segurança é ${isN(x.seg)})`:''}. Para não faltar até lá, precisa entrar ${isN(Math.ceil(x.need||(-pm.s)))} ${esc(u)}${a&&a.q?`; a sugestão arredonda para ${isN(a.q)} (palete ou lote do item)`:''}.</li>`);
     L.push(soAg?`<li>Só entram as <b>cargas agendadas</b> e o <b>estoque de segurança</b>; pedido em carteira e venda média estão desligados (Análise › Ajustes › O que sai).</li>`:`<li><b>Embaixo, “Cargas”</b> conta só o que já está agendado como carga. Por isso pode dar 0 mesmo com pedido em carteira.</li>`);
     return `<div class="isx-ct"><b>Como chega nesses números</b><ul>${L.join('')}</ul></div>`; }catch(e){ return ''; } }
+
+/* 23/12 09h13 ("o que mais me interessa aqui é saber qual o total do autonivelante nos dias das próximas semanas e de quais cargas"):
+   as cargas agendadas com o item nas próximas 4 semanas, dia a dia — total do dia (e paletes) e cada carga (nº, cliente, empresa, quantidade).
+   Agendamento aberto de dia que já passou entra em hoje, como atrasado. Mesma quantidade das Cargas do dia (a da carga do Focco). */
+function isCargasSem(c,u){ try{ const A=window.__agend; if(!(A&&A.lido&&A.lido.a)) return '<p class="isx-mut">Carregando os agendamentos…</p>';
+    const h=hojeStr(), fim=addDias(h,28), C=String(c).toUpperCase(), usado={}, dias={};
+    (A.abertos||[]).slice().sort((a,b)=>String(a.data||'').localeCompare(String(b.data||''))).forEach(x=>{ if(x.status!=='agendado'||x.aberto===false||!x.data||x.data>fim) return;
+      anlAgItens(x,usado).forEach(i=>{ if(i.c!==C) return; const d=x.data<h?h:x.data, o=dias[d]||(dias[d]={d,q:0,cs:[]}), cg=x.carga?String(x.carga).replace(/^0+(?=\d)/,''):'';
+        const ja=o.cs.find(z=>cg&&z.cg===cg); if(ja){ ja.q+=i.q; return; } o.q+=i.q; o.cs.push({cg,cli:x.cliente||'',emp:(x.empresa&&x.empresa.nome)||'',q:i.q,hr:x.hora||'',atr:x.data<h?x.data:''}); });
+      Object.values(dias).forEach(o=>{ o.q=o.cs.reduce((t,z)=>t+z.q,0); }); });
+    const L=Object.values(dias).sort((a,b)=>a.d.localeCompare(b.d)), tot=L.reduce((t,o)=>t+o.q,0);
+    const pal=q=>{ try{ const r=window.Painel&&window.Painel.agSomaItens?window.Painel.agSomaItens([{c:C,q}]):null; const p=r&&r.porCod&&r.porCod[C]; return p>0?` · ${isN(Math.round(p*10)/10)} pal.`:''; }catch(e){ return ''; } };
+    const sem=d=>{ const t=new Date(d+'T12:00:00'); return ['dom','seg','ter','qua','qui','sex','sáb'][t.getDay()]+' '+d.slice(8,10)+'/'+d.slice(5,7); };
+    const emp=e=>/fixcol/i.test(e)?'Fixcol':/colafix/i.test(e)?'Colafix':e;
+    const semanas={}; L.forEach(o=>{ const t=new Date(o.d+'T12:00:00'); t.setDate(t.getDate()-((t.getDay()+6)%7)); const k=t.toISOString().slice(0,10); (semanas[k]=semanas[k]||{k,q:0}).q+=o.q; });
+    const sk=Object.values(semanas);
+    return `<h4 class="cgw-h">Cargas agendadas com este item <small>próximas 4 semanas · ${isN(tot)} ${esc(u)}${pal(tot)} em ${L.reduce((t,o)=>t+o.cs.length,0)} carga${L.reduce((t,o)=>t+o.cs.length,0)===1?'':'s'}</small></h4>
+      ${L.length?`<div class="isx-sems">${sk.map(w=>`<span><small>semana de ${esc(w.k.slice(8,10)+'/'+w.k.slice(5,7))}</small><b class="num">${isN(w.q)}</b></span>`).join('')}</div>
+      <div class="isx-cgs">${L.map(o=>`<div class="isx-cgd"><div class="isx-cgdh"><b>${esc(o.d===h?'Hoje · '+sem(o.d):sem(o.d))}</b><span class="num"><b>${isN(o.q)}</b> ${esc(u)}${pal(o.q)}</span></div>${o.cs.map(z=>`<div class="isx-cgl"><span class="num">${z.cg?'Carga '+esc(z.cg):'Sem nº de carga'}</span><span>${esc(z.cli)}${z.emp?` <i class="isx-emp">${esc(emp(z.emp))}</i>`:''}${z.atr?` <em class="isx-atr">atrasada de ${esc(z.atr.slice(8,10)+'/'+z.atr.slice(5,7))}</em>`:''}</span><b class="num">${isN(z.q)}</b></div>`).join('')}</div>`).join('')}</div>`:'<p class="isx-mut">Nenhuma carga agendada com este item nas próximas 4 semanas.</p>'}`; }catch(e){ console.warn('[item] cargas',e); return ''; } }
 { const _cc=cgdCorpo; cgdCorpo=function(c,ext){ const h=_cc.apply(this,arguments); const t=isTopo(String(c||'').toUpperCase()); return t?h.replace('<div class="cgw">','<div class="cgw">'+t):h; }; }
 /* ---------- Buscar item ---------- */
 let isJan=null; S.isq='';
@@ -90,5 +109,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 .isx-r em.crit{background:#e24b4a;color:#fff}.isx-r em.warn{background:#faeeda;color:#633806}.isx-r em.ok{background:#e1f5ee;color:#085041}.isx-r em.neu{background:#eef2f5;color:#5e6e7a}
 @media (max-width:900px){.isx-ds{grid-template-columns:repeat(5,minmax(0,1fr))}.isx-r{grid-template-columns:90px minmax(0,1fr) auto}.isx-r small{display:none}}
 .isx-ct{background:var(--cq-card,#f7f9fa);border:1px solid #e3e8ec;border-radius:14px;padding:12px 16px;font-size:14.5px;line-height:1.45}.isx-ct>b{display:block;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#5e6e7a;margin-bottom:4px}.isx-ct ul{margin:0;padding-left:18px}.isx-ct li{margin:3px 0}.isx-ct .neg{color:#c0392b}
+.isx-mut{color:#5e6e7a;margin:4px 0 0}.isx-sems{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.isx-sems span{background:#f3f6f8;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column}.isx-sems small{font-size:12.5px;color:#5e6e7a}.isx-sems b{font-size:22px}
+.isx-cgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}.isx-cgd{border:1px solid #e3e8ec;border-radius:14px;padding:10px 14px}.isx-cgdh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid #edf1f4;padding-bottom:6px;margin-bottom:4px}.isx-cgdh b{font-size:16px}.isx-cgl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}.isx-cgl>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#33424e}.isx-emp{font-style:normal;font-size:11.5px;font-weight:700;background:#eef2f5;border-radius:6px;padding:1px 6px;margin-left:4px}.isx-atr{font-style:normal;font-size:11.5px;font-weight:700;color:#8a3b12;background:#fdeee0;border-radius:6px;padding:1px 6px;margin-left:4px}
 </style>`);
 /* ===FIM ITEM=== */

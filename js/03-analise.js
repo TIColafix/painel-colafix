@@ -466,10 +466,16 @@ function anlDados(){ const A=S.anl; if(A._c) return A._c; A._c=anlCalc(); Promis
 /* 07/12/2026 ("tratar o agendado como a coluna pedidos DC… estou trabalhando de um dia para o outro"; "8.536 é de amanhã", "não importa a empresa,
    aponto tudo na Colafix"). Agendado = agendamentos abertos com dia (status agendado), só o PENDENTE do Focco, por código e por dia do horizonte;
    dia já passado e ainda aberto conta em hoje. Lê window.__agend (o módulo Agendamentos já escuta: nenhuma leitura nova); sem ele, nada muda. */
-function anlAgDem(dias){ const A=window.__agend; if(!(A&&A.lido&&A.lido.a)) return null; const n=dias.length, m={}, fim=dias[n-1];
+function anlAgDem(dias){ const A=window.__agend; if(!(A&&A.lido&&A.lido.a)) return null; const n=dias.length, m={}, fim=dias[n-1], usado={};
   (A.abertos||[]).forEach(x=>{ if(x.status!=='agendado'||x.aberto===false||!x.data||x.data>fim) return; const i=x.data<=dias[0]?0:dias.findIndex(d=>d>=x.data); if(i<0) return;
-    (x.itens||[]).forEach(it=>{ const q=Math.max(0,+it.pend||0), c=String(it.cod||'').toUpperCase().trim(); if(!q||!c) return; const o=m[c]||(m[c]={q:new Array(n).fill(0),tot:0}); o.q[i]+=q; o.tot+=q; }); });
+    anlAgItens(x,usado).forEach(({c,q})=>{ const o=m[c]||(m[c]={q:new Array(n).fill(0),tot:0}); o.q[i]+=q; o.tot+=q; }); });
   return m; }
+/* 23/12 ("ainda não está considerando os materiais em carga"): igual às Cargas do dia — com a carga lida do Focco vale a quantidade DA CARGA
+   (faturar antes baixa o pendente do pedido, mas o material continua na carga), uma vez por carga+item; sem a carga, o pendente do pedido. */
+function anlAgItens(x,usado){ const P_=window.Painel, cg=x.carga?String(x.carga).replace(/^0+(?=\d)/,''):'', fr=x.carga&&P_&&P_.agFocResto?P_.agFocResto(x.carga,x):null, out=[];
+  (x.itens||[]).forEach(it=>{ const c=String(it.cod||'').toUpperCase().trim(); if(!c) return; let q=Math.max(0,+it.pend||0);
+    if(fr){ const uk=(cg||x._id)+'|'+c; q=Math.max(0,(fr[c]||0)-(usado[uk]||0)); usado[uk]=(usado[uk]||0)+q; } if(q) out.push({c,q,d:it.desc||'',un:it.un||''}); });
+  return out; }
 function anlCalc(){
   const B=S.anl.base, I=B.itens; if(!I||!I.l) return null;
   const C=anlCfg(), h=hojeStr();

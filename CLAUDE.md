@@ -1438,6 +1438,16 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v533 — Situação do item: cargas agendadas nas próximas 4 semanas (23/12)
+- js/99h-item-situacao.js: isCargasSem(c) entra logo depois dos dias. Mostra:
+  - o total das cargas agendadas com o item nas próximas 4 semanas, com paletes;
+  - o total por semana;
+  - cada dia, com as cargas daquele dia (nº, cliente, Colafix/Fixcol e quantidade). Agendamento atrasado entra em hoje, com o selo "atrasada de dd/mm".
+- js/03-analise.js:
+  - anlAgItens(x,usado) é o helper comum. Quando a carga já foi lida do Focco, usa a quantidade da carga (agFocResto) e conta cada carga+item uma vez só, igual às Cargas do dia. Assim, o que foi faturado antes de carregar continua contando, porque o material ainda está na carga. Sem a carga lida, usa o pendente do pedido.
+  - anlAgDem também passou a usar anlAgItens, então a Análise considera o material que está em carga.
+- teste-itemsit: 11. O seed ganhou a3, uma carga Fixcol daqui a 15 dias.
+
 ## v532 — Almoço/café: folha de dias futuros e conta da folha sem depender do Face ID (23/12)
 - modulos/rh-almoco.js:
   - A tira de dias ganhou os próximos 5 dias úteis (futDias; pula fim de semana e os feriados nacionais fixos). São botões .alm-fut, tracejados, com a palavra "folha".

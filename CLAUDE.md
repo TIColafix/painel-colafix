@@ -1438,6 +1438,19 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v534 — Situação do item: também as cargas montadas no Focco e os pedidos esperando data (23/12)
+- js/99h-item-situacao.js, isCargasSem (o título passou a ser "Cargas com este item"). Tem 3 fontes:
+  1. Agendamentos com status agendado e data.
+  2. Cargas de cargasfocco/gerenciar (__agend.ger: cargas montadas no Focco e ainda não faturadas totalmente), incluindo as "outras" de outra empresa, quando não têm agendamento no painel:
+     - a chave é nº da carga + empresa;
+     - a quantidade é q − ca;
+     - vale a data da carga no Focco; se a data já passou, entra em hoje com "carga de dd/mm";
+     - levam o selo "Focco, sem agendamento".
+  3. Pedidos com status aguardando, que não têm data nem carga lida: ficam num grupo "Esperando data" e não entram nas semanas.
+- Cada carga conta uma vez.
+- A Análise (anlAgDem) continua usando só os agendados.
+- teste-itemsit: 11. O seed ganhou o gerenciar com 1 carga só do Focco e o a4, que está esperando data.
+
 ## v533 — Situação do item: cargas agendadas nas próximas 4 semanas (23/12)
 - js/99h-item-situacao.js: isCargasSem(c) entra logo depois dos dias. Mostra:
   - o total das cargas agendadas com o item nas próximas 4 semanas, com paletes;

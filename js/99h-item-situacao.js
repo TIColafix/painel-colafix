@@ -54,20 +54,33 @@ function isConta(x,pj,u,soAg){ try{ const p0=pj[0]; if(!p0) return ''; const sg=
    as cargas agendadas com o item nas próximas 4 semanas, dia a dia — total do dia (e paletes) e cada carga (nº, cliente, empresa, quantidade).
    Agendamento aberto de dia que já passou entra em hoje, como atrasado. Mesma quantidade das Cargas do dia (a da carga do Focco). */
 function isCargasSem(c,u){ try{ const A=window.__agend; if(!(A&&A.lido&&A.lido.a)) return '<p class="isx-mut">Carregando os agendamentos…</p>';
-    const h=hojeStr(), fim=addDias(h,28), C=String(c).toUpperCase(), usado={}, dias={};
-    (A.abertos||[]).slice().sort((a,b)=>String(a.data||'').localeCompare(String(b.data||''))).forEach(x=>{ if(x.status!=='agendado'||x.aberto===false||!x.data||x.data>fim) return;
-      anlAgItens(x,usado).forEach(i=>{ if(i.c!==C) return; const d=x.data<h?h:x.data, o=dias[d]||(dias[d]={d,q:0,cs:[]}), cg=x.carga?String(x.carga).replace(/^0+(?=\d)/,''):'';
-        const ja=o.cs.find(z=>cg&&z.cg===cg); if(ja){ ja.q+=i.q; return; } o.q+=i.q; o.cs.push({cg,cli:x.cliente||'',emp:(x.empresa&&x.empresa.nome)||'',q:i.q,hr:x.hora||'',atr:x.data<h?x.data:''}); });
-      Object.values(dias).forEach(o=>{ o.q=o.cs.reduce((t,z)=>t+z.q,0); }); });
-    const L=Object.values(dias).sort((a,b)=>a.d.localeCompare(b.d)), tot=L.reduce((t,o)=>t+o.q,0);
+    /* 23/12 10h10 ("não é só isso de carga, ele está considerando só os caminhões que estão aqui"): além dos agendamentos com data,
+       entram (2) as cargas montadas no Focco (Gerenciar cargas = ainda não faturadas totalmente) que não têm agendamento no painel,
+       na data da carga no Focco; e (3) os pedidos esperando data (sem carga montada), à parte. Cada carga conta uma vez. */
+    const h=hojeStr(), fim=addDias(h,28), C=String(c).toUpperCase(), usado={}, dias={}, vistos=new Set(), espera=[];
+    const nk=v=>String(v||'').replace(/\D/g,'').replace(/^0+(?=\d)/,''), ek=e=>{ const m=String(e||'').match(/\d+/); return m?m[0]:''; };
+    const poe=(d,z)=>{ const o=dias[d]||(dias[d]={d,q:0,cs:[]}); const ja=z.cg&&o.cs.find(y=>y.cg===z.cg&&y.emp===z.emp); if(ja) ja.q+=z.q; else o.cs.push(z); o.q+=z.q; };
+    (A.abertos||[]).slice().sort((a,b)=>String(a.data||'').localeCompare(String(b.data||''))).forEach(x=>{ if(x.aberto===false) return; const cg=nk(x.carga), em=(x.empresa&&x.empresa.nome)||'';
+      if(x.status==='agendado'&&x.data){ if(cg){ vistos.add(cg+'|'+ek(x.empresa&&x.empresa.cod)); vistos.add(cg+'|'); } if(x.data>fim) return;
+        anlAgItens(x,usado).forEach(i=>{ if(i.c===C) poe(x.data<h?h:x.data,{cg,cli:x.cliente||'',emp:em,q:i.q,atr:x.data<h?x.data:'',src:'ag'}); }); return; }
+      if(x.status==='aguardando'){ const q=(x.itens||[]).filter(i=>String(i.cod||'').toUpperCase().trim()===C).reduce((t,i)=>t+Math.max(0,+i.pend||0),0); if(q) espera.push({x,cg,q}); } });
+    const G=(A.ger&&A.ger.cargas)||{};
+    Object.keys(G).forEach(k=>{ [G[k]].concat(G[k].outras||[]).forEach(cr=>{ const cg=nk(k), e=ek(cr.emp); if(vistos.has(cg+'|'+e)||(vistos.has(cg+'|')&&!(G[k].outras||[]).length)) return;
+      let q=0; (cr.peds||[]).forEach(p=>(p.it||[]).forEach(i=>{ if(String(i.c||'').toUpperCase().trim()===C) q+=Math.max(0,(+i.q||0)-(+i.ca||0)); })); if(!q) return;
+      const dd=String(cr.dia||'').slice(0,10), d=!dd||dd<h?h:dd; if(d>fim) return; vistos.add(cg+'|'+e);
+      poe(d,{cg,cli:((cr.peds||[])[0]||{}).cli||cr.cli||'',emp:cr.emp||'',q,atr:dd&&dd<h?dd:'',src:'foc',semData:!dd}); }); });
+    const esp=espera.filter(z=>!(z.cg&&[...vistos].some(v=>v.startsWith(z.cg+'|'))));
+    const L=Object.values(dias).sort((a,b)=>a.d.localeCompare(b.d)), tot=L.reduce((t,o)=>t+o.q,0), nC=L.reduce((t,o)=>t+o.cs.length,0), tE=esp.reduce((t,z)=>t+z.q,0);
     const pal=q=>{ try{ const r=window.Painel&&window.Painel.agSomaItens?window.Painel.agSomaItens([{c:C,q}]):null; const p=r&&r.porCod&&r.porCod[C]; return p>0?` · ${isN(Math.round(p*10)/10)} pal.`:''; }catch(e){ return ''; } };
     const sem=d=>{ const t=new Date(d+'T12:00:00'); return ['dom','seg','ter','qua','qui','sex','sáb'][t.getDay()]+' '+d.slice(8,10)+'/'+d.slice(5,7); };
-    const emp=e=>/fixcol/i.test(e)?'Fixcol':/colafix/i.test(e)?'Colafix':e;
-    const semanas={}; L.forEach(o=>{ const t=new Date(o.d+'T12:00:00'); t.setDate(t.getDate()-((t.getDay()+6)%7)); const k=t.toISOString().slice(0,10); (semanas[k]=semanas[k]||{k,q:0}).q+=o.q; });
-    const sk=Object.values(semanas);
-    return `<h4 class="cgw-h">Cargas agendadas com este item <small>próximas 4 semanas · ${isN(tot)} ${esc(u)}${pal(tot)} em ${L.reduce((t,o)=>t+o.cs.length,0)} carga${L.reduce((t,o)=>t+o.cs.length,0)===1?'':'s'}</small></h4>
-      ${L.length?`<div class="isx-sems">${sk.map(w=>`<span><small>semana de ${esc(w.k.slice(8,10)+'/'+w.k.slice(5,7))}</small><b class="num">${isN(w.q)}</b></span>`).join('')}</div>
-      <div class="isx-cgs">${L.map(o=>`<div class="isx-cgd"><div class="isx-cgdh"><b>${esc(o.d===h?'Hoje · '+sem(o.d):sem(o.d))}</b><span class="num"><b>${isN(o.q)}</b> ${esc(u)}${pal(o.q)}</span></div>${o.cs.map(z=>`<div class="isx-cgl"><span class="num">${z.cg?'Carga '+esc(z.cg):'Sem nº de carga'}</span><span>${esc(z.cli)}${z.emp?` <i class="isx-emp">${esc(emp(z.emp))}</i>`:''}${z.atr?` <em class="isx-atr">atrasada de ${esc(z.atr.slice(8,10)+'/'+z.atr.slice(5,7))}</em>`:''}</span><b class="num">${isN(z.q)}</b></div>`).join('')}</div>`).join('')}</div>`:'<p class="isx-mut">Nenhuma carga agendada com este item nas próximas 4 semanas.</p>'}`; }catch(e){ console.warn('[item] cargas',e); return ''; } }
+    const emp=e=>/fixcol/i.test(e)?'Fixcol':/colafix/i.test(e)?'Colafix':e, dmc=d=>d.slice(8,10)+'/'+d.slice(5,7);
+    const semanas={}; L.forEach(o=>{ const t=new Date(o.d+'T12:00:00'); t.setDate(t.getDate()-((t.getDay()+6)%7)); const k=t.getFullYear()+'-'+String(t.getMonth()+1).padStart(2,'0')+'-'+String(t.getDate()).padStart(2,'0'); (semanas[k]=semanas[k]||{k,q:0}).q+=o.q; });
+    const nF=L.reduce((t,o)=>t+o.cs.filter(z=>z.src==='foc').length,0);
+    const lin=z=>`<div class="isx-cgl"><span class="num">${z.cg?'Carga '+esc(z.cg):'Sem nº de carga'}</span><span>${esc(z.cli)}${z.emp?` <i class="isx-emp">${esc(emp(z.emp))}</i>`:''}${z.src==='foc'?` <i class="isx-foc">${z.semData?'Focco, sem data':'Focco, sem agendamento'}</i>`:''}${z.atr?` <em class="isx-atr">${z.src==='foc'?'carga de':'atrasada de'} ${esc(dmc(z.atr))}</em>`:''}</span><b class="num">${isN(z.q)}</b></div>`;
+    return `<h4 class="cgw-h">Cargas com este item <small>próximas 4 semanas · ${isN(tot)} ${esc(u)}${pal(tot)} em ${nC} carga${nC===1?'':'s'}${nF?` (${nF} montada${nF===1?'':'s'} no Focco sem agendamento: vale a data da carga no Focco)`:''}</small></h4>
+      ${L.length||esp.length?`<div class="isx-sems">${Object.values(semanas).map(w=>`<span><small>semana de ${esc(dmc(w.k))}</small><b class="num">${isN(w.q)}</b></span>`).join('')}${tE?`<span class="isx-semE"><small>esperando data</small><b class="num">${isN(tE)}</b></span>`:''}</div>
+      <div class="isx-cgs">${L.map(o=>`<div class="isx-cgd"><div class="isx-cgdh"><b>${esc(o.d===h?'Hoje · '+sem(o.d):sem(o.d))}</b><span class="num"><b>${isN(o.q)}</b> ${esc(u)}${pal(o.q)}</span></div>${o.cs.map(lin).join('')}</div>`).join('')}
+      ${esp.length?`<div class="isx-cgd isx-cgdE"><div class="isx-cgdh"><b>Esperando data</b><span class="num"><b>${isN(tE)}</b> ${esc(u)}${pal(tE)}</span></div>${esp.map(z=>`<div class="isx-cgl"><span class="num">Pedido ${esc(String((z.x.pedidos||[z.x.pedido]).filter(Boolean).join(', ')))}</span><span>${esc(z.x.cliente||'')}${z.x.empresa&&z.x.empresa.nome?` <i class="isx-emp">${esc(emp(z.x.empresa.nome))}</i>`:''}</span><b class="num">${isN(z.q)}</b></div>`).join('')}</div>`:''}</div>`:'<p class="isx-mut">Nenhuma carga com este item nas próximas 4 semanas (nem agendada, nem montada no Focco, nem pedido esperando data).</p>'}`; }catch(e){ console.warn('[item] cargas',e); return ''; } }
 { const _cc=cgdCorpo; cgdCorpo=function(c,ext){ const h=_cc.apply(this,arguments); const t=isTopo(String(c||'').toUpperCase()); return t?h.replace('<div class="cgw">','<div class="cgw">'+t):h; }; }
 /* ---------- Buscar item ---------- */
 let isJan=null; S.isq='';
@@ -110,6 +123,7 @@ document.head.insertAdjacentHTML('beforeend',`<style>
 @media (max-width:900px){.isx-ds{grid-template-columns:repeat(5,minmax(0,1fr))}.isx-r{grid-template-columns:90px minmax(0,1fr) auto}.isx-r small{display:none}}
 .isx-ct{background:var(--cq-card,#f7f9fa);border:1px solid #e3e8ec;border-radius:14px;padding:12px 16px;font-size:14.5px;line-height:1.45}.isx-ct>b{display:block;font-size:13px;letter-spacing:.05em;text-transform:uppercase;color:#5e6e7a;margin-bottom:4px}.isx-ct ul{margin:0;padding-left:18px}.isx-ct li{margin:3px 0}.isx-ct .neg{color:#c0392b}
 .isx-mut{color:#5e6e7a;margin:4px 0 0}.isx-sems{display:flex;gap:10px;flex-wrap:wrap;margin:0 0 10px}.isx-sems span{background:#f3f6f8;border-radius:12px;padding:8px 14px;display:flex;flex-direction:column}.isx-sems small{font-size:12.5px;color:#5e6e7a}.isx-sems b{font-size:22px}
-.isx-cgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}.isx-cgd{border:1px solid #e3e8ec;border-radius:14px;padding:10px 14px}.isx-cgdh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid #edf1f4;padding-bottom:6px;margin-bottom:4px}.isx-cgdh b{font-size:16px}.isx-cgl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}.isx-cgl>span:nth-child(2){overflow:hidden;text-overflow:ellipsis;white-space:nowrap;color:#33424e}.isx-emp{font-style:normal;font-size:11.5px;font-weight:700;background:#eef2f5;border-radius:6px;padding:1px 6px;margin-left:4px}.isx-atr{font-style:normal;font-size:11.5px;font-weight:700;color:#8a3b12;background:#fdeee0;border-radius:6px;padding:1px 6px;margin-left:4px}
+.isx-cgs{display:grid;grid-template-columns:repeat(auto-fill,minmax(320px,1fr));gap:10px}.isx-cgd{border:1px solid #e3e8ec;border-radius:14px;padding:10px 14px}.isx-cgdh{display:flex;justify-content:space-between;align-items:baseline;gap:10px;border-bottom:1px solid #edf1f4;padding-bottom:6px;margin-bottom:4px}.isx-cgdh b{font-size:16px}.isx-cgl{display:grid;grid-template-columns:auto minmax(0,1fr) auto;gap:10px;align-items:center;padding:5px 0;font-size:14px}.isx-cgl>span:nth-child(2){color:#33424e;line-height:1.5}.isx-emp{font-style:normal;font-size:11.5px;font-weight:700;background:#eef2f5;border-radius:6px;padding:1px 6px;margin-left:4px}.isx-atr{font-style:normal;font-size:11.5px;font-weight:700;color:#8a3b12;background:#fdeee0;border-radius:6px;padding:1px 6px;margin-left:4px}
+.isx-foc{font-style:normal;font-size:11.5px;font-weight:700;background:#e8f0fb;color:#1f4f8a;border-radius:6px;padding:1px 6px;margin-left:4px}.isx-semE{background:#fdf3e2!important}.isx-cgdE{border-style:dashed}
 </style>`);
 /* ===FIM ITEM=== */

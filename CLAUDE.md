@@ -1438,6 +1438,14 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v536 — TV do Diário: "Carregado X t" no cabeçalho (23/12)
+- modulos/bordo.js:
+  - kgCarregado(es) soma o peso dos caminhões de hoje com et.carr ou et.fim, sem contar os desistentes;
+  - cada caminhão é pesado pelos agendamentos ligados (pesoTvDe, a mesma conta da TV de Agendados). Sem agendamento, usa a carga do caminhão: primeiro o peso do robô (pesoGer1); se não tiver, os itens (kgItem);
+  - cada carga conta uma vez. Caminhão sem peso no sistema aparece como "+N s/ peso";
+  - o cabeçalho do tvDiario mostra o resultado logo depois de Finalizados.
+- teste-tvagpeso: 8. O seed ganhou o e10, finalizado, com a carga 2312202650 (só no Focco, pl 8,4 t).
+
 ## v535 — Pagamento dos PJ: aba "Presença × Face ID", com Excel e PDF (23/12)
 - modulos/rh-pjpag.js, aba nova 'pres' (presHtml):
   - é uma grade com uma linha por PJ (nome, empresa, R$/hora e falhas) e uma coluna por dia do período até hoje: os dias úteis e, se houver passagem ou marcação, o fim de semana;

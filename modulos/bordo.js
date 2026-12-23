@@ -516,6 +516,15 @@
         const kg=its.reduce((t,i)=>t+(+i.q||0)*kgItem({desc:i.d||'',c:i.c}),0); let pal=0; try{ const r=P.agSomaItens?P.agSomaItens(its.map(i=>({c:i.c,d:i.d||'',un:i.un||'',q:+i.q||0}))):null; pal=r&&r.pal>0?r.pal:0; }catch(e){}
         if(kg>0||pal>0) return {kg,pal,k:'c'+(x.carga?String(x.carga):String(cg.num||x._id)).replace(/^0+(?=\d)/,'')}; } } }catch(e){}
     return {kg:pesoAg(x),pal:null,k:'a'+(x&&x._id)}; }
+  /* 23/12 14h21 ("consegue colocar aqui o peso total do que foi carregado?"): peso dos caminhões de hoje já carregados (carregado ou finalizado).
+     Por caminhão: pelos agendamentos ligados (mesmo peso da TV de Agendados); sem agendamento, pela carga do caminhão (peso do robô; senão, pelos itens).
+     Cada carga conta uma vez. */
+  function kgCarregado(es){ const vz=new Set(); let kg=0, sem=0;
+    es.forEach(e=>{ let k0=kg; try{ const ags=agsVivosEnt(e); if(ags.length) ags.forEach(a=>{ const p=pesoTvDe(a); if(!vz.has(p.k)){ vz.add(p.k); kg+=p.kg||0; } });
+      else { const cg=cargaDaEnt(e); if(cg){ const ns=String(cg.num||e.carga||'').split(/\s*\+\s*/).filter(Boolean), key='c'+ns.map(n=>n.replace(/^0+(?=\d)/,'')).join('+');
+        if(!vz.has(key)){ vz.add(key); const g=ns.reduce((t,n)=>t+pesoGer1({},n),0); kg+=g>0?g:(cg.it()||[]).reduce((t,i)=>t+(+i.q||0)*kgItem({desc:i.d||'',c:i.c}),0); } else k0=-1; } } }catch(er){}
+      if(k0>=0&&kg===k0) sem++; });
+    return {kg,sem}; }
   const kgTvSoma=xs=>{ const vz=new Set(); return xs.reduce((t,x)=>{ const p=pesoTvDe(x); if(vz.has(p.k)) return t; vz.add(p.k); return t+p.kg; },0); };
   const fT=kg=>kg>=1000?(kg/1000).toLocaleString('pt-BR',{maximumFractionDigits:1})+' t':Math.round(kg).toLocaleString('pt-BR')+' kg';
   function faltaAg(x){ try{ if(!P.agendResumo||!P.agendResumo.lido||!P.agendResumo.lido()) return null; const r=P.agendResumo.pedido(pedsDe(x)[0])||[]; const y=r.find(o=>o.id===x._id)||r[0]; return y?(y.falta||[]):null; }catch(e){ return null; } }
@@ -1208,7 +1217,7 @@
   function tvDiario(){ if(!B.lido.dia) return {k:'',h:'<p class="bd-tvvz">Carregando…</p>',f:''};
     const K=kpis(B.ent), vs=ordena(vivos(B.ent)), MAX=999; let rows=vs, esc_=0;
     if(vs.length>MAX){ const pat=vs.filter(e=>estado(e).k==='pend'), out=vs.filter(e=>estado(e).k!=='pend'); const cabe=Math.max(0,MAX-pat.length); rows=ordena(pat.concat(out.slice(-cabe))); esc_=vs.length-rows.length; }
-    const k=`<span>No pátio <b>${K.pat.length}</b></span><span>Finalizados <b>${K.fim.length}</b></span><span>Desistentes <b>${K.des.length}</b></span><span>Média no pátio <b>${esc(dur(K.med))}</b></span>`;
+    const k=`<span>No pátio <b>${K.pat.length}</b></span><span>Finalizados <b>${K.fim.length}</b></span>${(()=>{ const C=kgCarregado(vivos(B.ent).filter(e=>!e.des&&((e.et||{}).fim||(e.et||{}).carr))); return C.kg>0?`<span title="Peso dos caminhões já carregados hoje${C.sem?` · ${C.sem} sem peso no sistema`:''}">Carregado <b>${esc((C.kg/1000).toLocaleString('pt-BR',{minimumFractionDigits:1,maximumFractionDigits:1}))} t</b>${C.sem?`<small class="bd-tvks"> +${C.sem} s/ peso</small>`:''}</span>`:''; })()}<span>Desistentes <b>${K.des.length}</b></span><span>Média no pátio <b>${esc(dur(K.med))}</b></span>`;
     if(!vs.length) return {k,h:'<p class="bd-tvvz">Nenhum caminhão chegou ainda hoje.</p>',f:''};
     /* 02/12/2026: quem pode marcar (faturamento) marca as etapas tocando na própria TV; login só da TV continua só vendo */
     const mk=(e,kk,h,tt)=>pode()&&!e.des?`<button type="button" class="bd-tvet" data-act="bd-et" data-v="${esc(e._id)}|${kk}" title="${esc(tt)}">${h}</button>`:h;

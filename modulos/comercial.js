@@ -379,7 +379,9 @@
   const pctTx=(v,p)=>p>0?Math.round(v/p*100)+'%':v>0?'—':'0%';
   function vPlan(cp){ const D=O.prev[cp]; if(D===null||D===undefined) return '<section class="card"><div class="empty">Carregando…</div></section>';
     if(cp<hojeM()) return vFechada(cp,D);
-    const C=calc(cp), st=D.st||'', ed=podeEd(D), [stT,stC]=ST[st]||ST[''], bm=C.bm, duA=duM(cp), sem=Math.ceil(duA/5), q=O.q.trim().toLowerCase();
+    /* 23/12 15h54 ("de onde ele está tirando? o faturado e o produzido se pega de dezembro"): o bloco do mês anterior é o mês logo antes
+       da previsão (dezembro para janeiro), até hoje, como na planilha — não o último mês fechado (esse continua só na conta da sugestão). */
+    const C=calc(cp), st=D.st||'', ed=podeEd(D), [stT,stC]=ST[st]||ST[''], bm=addM(cp,-1), MP=c=>({pb:N(prevF(c,bm)),vb:N(vend(c,bm)),pr:N(prodM(c,bm))}), duA=duM(cp), sem=Math.ceil(duA/5), q=O.q.trim().toLowerCase();
     const xs0=C.xs.map(r=>({r,v:val(D,r)})), nV0=xs0.filter(z=>z.v!=null).length, xs=xs0.map(z=>Object.assign(z,{vv:z.v!=null?z.v:nV0?0:z.r.s})).sort((a,b)=>a.r.c.localeCompare(b.r.c));
     const tipos=[...new Set(xs.map(z=>z.r.famN))].sort((a,b)=>a.localeCompare(b,'pt-BR'));
     const nV=xs.filter(z=>z.v!=null).length, MB=MESL[+bm.slice(5,7)-1].toUpperCase(), MA=MESL[+cp.slice(5,7)-1].toUpperCase();
@@ -395,17 +397,17 @@
     const barra=`<div class="cm2-bar cm5-bar"><input id="cm2-q" class="txt" placeholder="Procurar código ou produto…" value="${esc(O.q)}" autocomplete="off"><select id="cm2-fam"><option value="">Todos os tipos</option>${tipos.map(f=>`<option ${O.fam===f?'selected':''}>${esc(f)}</option>`).join('')}</select>
       <select id="cm2-so"><option value="">Todos os itens</option><option value="vaz" ${O.so==='vaz'?'selected':''}>Só sem previsão</option><option value="alt" ${O.so==='alt'?'selected':''}>Só os diferentes da sugestão</option></select>
       <span class="cm2-sp"></span>${ed?`<button class="btn sec" data-act="cm2-usavaz" title="Põe a sugestão do painel nos itens que ainda estão em branco">Preencher em branco com a sugestão</button>`:''}<button class="btn sec" data-act="cm2-xls">Excel</button><button class="btn sec" data-act="cm2-pdf">PDF</button><button class="lnk" data-act="cm2-vdet">ver detalhes da sugestão</button></div>`;
-    const lin=xs.filter(z=>(!O.fam||z.r.famN===O.fam)&&(O.so!=='vaz'||z.v==null)&&(O.so!=='alt'||(z.v!=null&&z.v!==z.r.s))).map(z=>{ const r=z.r, pb=N(r.pb), vb=N(r.vb), pr=N(r.prodB);
+    const lin=xs.filter(z=>(!O.fam||z.r.famN===O.fam)&&(O.so!=='vaz'||z.v==null)&&(O.so!=='alt'||(z.v!=null&&z.v!==z.r.s))).map(z=>{ const r=z.r, {pb,vb,pr}=MP(r.c);
       return `<tr data-b="${esc((r.c+' '+r.d+' '+r.famN).toLowerCase())}" ${q&&!(r.c+' '+r.d+' '+r.famN).toLowerCase().includes(q)?'hidden':''}><td class="c">${esc(r.c)}</td><td class="t">${esc(r.famN)}</td><td class="p">${esc(r.d)}</td>
         <td class="n">${fN(pb)}</td><td class="n">${fN(vb)}</td><td class="n pc ${corPct(vb,pb)}">${pctTx(vb,pb)}</td><td class="n">${fN(pr)}</td><td class="n">${fN(r.est)}</td><td class="n pc ${pr||pb?corPct(pr,pb):''}">${pr||pb?pctTx(pr,pb):''}</td>
         <td class="n pv">${ed?`<input class="cm2-in" data-c="${esc(r.c)}" inputmode="numeric" value="${z.v==null?'':z.v}" placeholder="${fN(r.s)}" aria-label="Previsão de ${esc(mL(cp))} para ${esc(r.c)}">`:`<b>${z.v==null?'—':fN(z.v)}</b>`}
           <small>sug. ${ed&&r.s!==z.v?`<button class="lnk" data-act="cm2-usa" data-v="${esc(r.c)}" title="${esc(r.como||'')}">${fN(r.s)}</button>`:`<span title="${esc(r.como||'')}">${fN(r.s)}</span>`}</small></td></tr>`; }).join('');
-    const tot=f=>xs.reduce((a,z)=>a+N(f(z)),0), tPb=tot(z=>z.r.pb), tVb=tot(z=>z.r.vb), tPr=tot(z=>z.r.prodB);
-    const tab=`<div class="cm2-tw cm5-tw"><table class="cm2-t cm5-t"><thead><tr class="g"><th colspan="3"></th><th colspan="6">${esc(MB)}${bm===hojeM()?' <small>(até hoje)</small>':''}</th><th>${esc(MA)}</th></tr>
+    const tot=f=>xs.reduce((a,z)=>a+N(f(z)),0), tPb=tot(z=>MP(z.r.c).pb), tVb=tot(z=>MP(z.r.c).vb), tPr=tot(z=>MP(z.r.c).pr), Vt=(O.b.vendas||{}).ate||'';
+    const tab=`<div class="cm2-tw cm5-tw"><table class="cm2-t cm5-t"><thead><tr class="g"><th colspan="3"></th><th colspan="6">${esc(MB)}${bm>=hojeM()?` <small>(até ${Vt&&Vt.slice(0,7)===bm?esc(Vt.slice(8,10)+'/'+Vt.slice(5,7)):'agora'})</small>`:''}</th><th>${esc(MA)}</th></tr>
       <tr><th>COD</th><th>TIPO</th><th>PRODUTO</th><th>PREVISTO</th><th>REALIZADO</th><th>% REALIZ FATURADO</th><th>PRODUÇÃO</th><th>ESTOQUE</th><th>% REALIZ PRODUÇÃO</th><th class="pv">PREVISÃO ${esc(MA)}</th></tr></thead>
       <tbody>${lin||'<tr><td colspan="10" class="empty">Nenhum item.</td></tr>'}</tbody>
       <tfoot><tr><td colspan="3">TOTAL</td><td class="n">${fN(tPb)}</td><td class="n">${fN(tVb)}</td><td class="n pc ${corPct(tVb,tPb)}">${pctTx(tVb,tPb)}</td><td class="n">${fN(tPr)}</td><td class="n">${fN(tot(z=>z.r.est))}</td><td class="n pc ${corPct(tPr,tPb)}">${pctTx(tPr,tPb)}</td><td class="n pv"><b>${nV?fN(tU):'—'}</b></td></tr></tfoot></table></div>`;
-    return `<div class="cm2 cm5p">${topo}${barra}${tab}<p class="cm2-mu cm5-nt">A sugestão do painel aparece em cinza embaixo de cada previsão: toque nela para usar. Item em branco conta como zero ao enviar. Realizado = faturamento (NFS) do Focco; estoque = saldo de hoje.</p></div>`; }
+    return `<div class="cm2 cm5p">${topo}${barra}${tab}<p class="cm2-mu cm5-nt">A sugestão do painel aparece em cinza embaixo de cada previsão: toque nela para usar. Item em branco conta como zero ao enviar. Previsto, realizado e produção são do mês logo antes da previsão (até a última importação do Extrato); realizado = faturamento (NFS) do Focco; estoque = saldo de hoje. A sugestão usa o último mês fechado.</p></div>`; }
   function vPrev3(cp){ const D=O.prev[cp]; if(D===null||D===undefined) return '<section class="card"><div class="empty">Carregando…</div></section>';
     if(cp<hojeM()) return vFechada(cp,D);
     const C=calc(cp), st=D.st||'', ed=podeEd(D), [stT,stC]=ST[st]||ST[''], bm=C.bm, duA=duM(cp), duB=duM(bm), gest=vGestor();

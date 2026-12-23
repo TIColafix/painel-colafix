@@ -1438,6 +1438,14 @@ Pedido: "um botão pra mim colocar uma cor aqui? vermelha e amarelo pastel pra m
 ## 16/12/2026 — E-mails automáticos em espera
 - A dona decidiu "por enquanto não vamos fazer isso de responder". GitHub estava na v463; orientado a subir a v465 (sem e-mail). O código dos e-mails (v466/v467) continua no repositório local, desligado por padrão (config/bordo.email.ativo ausente = nada é lido nem enviado). Não ligar sem ela pedir.
 
+## v538 — Previsão comercial: o bloco do meio é o mês logo antes da previsão (23/12)
+- O pedido: "de onde ele está tirando a informação? o faturado e o produzido se pegam de dezembro".
+- vPlan:
+  - mostra o mês logo antes da previsão, addM(cp,-1) (dezembro para janeiro), e não mais o último mês fechado (C.bm);
+  - previsto vem de prevF, realizado de vend e produção de prodM. O cabeçalho mostra "(até dd/mm)", com a data da última importação do Extrato;
+  - a sugestão continua usando o último mês fechado.
+- teste-comercial5: 10. O seed ganhou dados do mês atual.
+
 ## v537 — Comercial: a previsão de venda ficou igual à planilha (23/12)
 - O pedido: "a aba comercial está com muita informação e difícil de entender; tem que ser fácil, de preferência com o mesmo layout ou baseado na planilha" (TABELA PREVISÃO DE VENDAS).
 - modulos/comercial.js, vPlan(cp), que agora é a tela padrão de vTela. A antiga, vPrev3, fica em O.det, no botão "ver detalhes da sugestão" (data-act cm2-vdet).

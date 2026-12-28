@@ -52,7 +52,7 @@ const iso=x=>x.toISOString().slice(0,10), hj=iso(new Date()), m=hj.slice(0,7), l
  ok('Reabrindo a tela, as marcações do dia continuam', await p.evaluate(()=>!!document.querySelector('[data-alm-fnv="Augusto Teles"]:checked')));
  { const el=await p.$('.alm-folha'); if(el) await el.screenshot({path:'/tmp/folha-quadro.png'}); }
  const sem=addD(outro,1)===hj?addD(hj,1):addD(outro,1); await dia(sem); c=await card();
- ok('Dia sem o CSV importado: pergunta se o Face ID já foi importado', /já foi importado\?/.test(c)&&/Importar o CSV agora/.test(c)&&/Emitir sem conferir/.test(c));
+ ok('Dia sem o CSV importado: pergunta se o Face ID já foi importado', /já foi importado\?/.test(c)&&/Importar o CSV agora/.test(c)&&/Marcar à mão quem não veio/.test(c));
  await p.click('[data-act="alm-fsem"]'); await H.dorme(600); c=await card();
  ok('"Emitir sem conferir": busca de pessoa e imprimir', /Procurar pessoa na lista/.test(c)&&/Imprimir folha/.test(c));
  /* editor da lista fixa */

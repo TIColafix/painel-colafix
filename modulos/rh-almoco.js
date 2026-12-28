@@ -789,7 +789,7 @@
     let corpo='';
     if(F.carregando) corpo='<div class="sub">Carregando…</div>';
     else if(!temDia&&F.resp!=='sem'&&!fFut(d)) corpo=`<div class="alm-fq"><b>O CSV do Face ID de ${esc(brD)} já foi importado?</b><span>Ainda não aparece nenhum registro do Face ID neste dia. Com ele, o painel mostra quem está na lista e não passou na catraca, para você confirmar quem não veio.</span>
-        <div class="alm-fa"><button class="btn" data-act="alm-fimp">Importar o CSV agora</button><button class="btn sec" data-act="alm-fsem">Emitir sem conferir pelo Face ID</button></div></div>`;
+        <div class="alm-fa"><button class="btn" data-act="alm-fimp">Importar o CSV agora</button><button class="btn sec" data-act="alm-fsem">Marcar à mão quem não veio</button></div><span>Sem o Face ID (por exemplo, com a catraca fora do ar), clique em <b>Marcar à mão quem não veio</b>: aparece a busca para marcar cada pessoa.</span></div>`;
     else { const prog=LV.filter(x=>x.prog||x.fora), nao=LV.filter(x=>x.fid&&!x.passou&&!x.ferias&&!x.prog&&!x.fora), fer=LV.filter(x=>x.ferias&&!x.prog&&!x.fora), tir=L.filter(x=>F.tirar[x.nome]);
       corpo=(prog.length?`<div class="alm-fg"><b>Não almoçam hoje (${prog.length})</b><span>Ausência programada e quem não almoça na empresa: já vêm marcados. Desmarque se a pessoa for almoçar hoje.</span><div class="alm-fks">${prog.map(ckp).join('')}</div></div>`:'')
         +(temDia?`<div class="alm-fg"><b>Na lista, mas não passaram no Face ID em ${esc(brD)} (${nao.length})</b><span>Marque quem realmente não veio. Quem você não marcar fica normal na folha, para assinar.</span>

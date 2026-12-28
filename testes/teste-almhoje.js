@@ -11,6 +11,10 @@ const f=x=>x.getFullYear()+'-'+String(x.getMonth()+1).padStart(2,'0')+'-'+String
     ok('Clicar num dia com passagens continua funcionando (1 almoçou)', await p.evaluate(a=>document.querySelector('.alm-dias [data-v="'+a+'"]').getAttribute('aria-pressed')==='true'&&/1 almoçaram/.test(document.getElementById('view').innerText),ant));
     await p.click('.alm-dias [data-act="alm-dia"][data-v="'+hj+'"]'); await H.dorme(800); }
   ok('A faixa da folha de hoje continua lá (dá para preparar e imprimir)', await p.evaluate(()=>!!document.querySelector('.alm-fbar [data-act="alm-fabre"]')));
+  await p.click('.alm-fbar:not(.cf-bar) [data-act="alm-fabre"]'); await H.dorme(800);
+  ok('Folha de hoje sem Face ID: o botão "Marcar à mão quem não veio"', await p.evaluate(()=>/Marcar à mão quem não veio/.test((document.querySelector('.alm-fm')||{}).innerText||'')));
+  await p.click('.alm-fm [data-act="alm-fsem"]'); await H.dorme(700);
+  ok('Clicando, aparece a busca para marcar quem não veio', await p.evaluate(()=>!!document.querySelector('.alm-fm #alm-fbusca')));
   ok('Sem erros na página', !erros.length, erros.join(' | '));
   await p.screenshot({path:'/home/claude/hoje.png',clip:{x:230,y:60,width:1210,height:620}});
   await B.browser.close(); process.exit(0); })().catch(e=>{ console.error('ERRO',e); process.exit(1); });

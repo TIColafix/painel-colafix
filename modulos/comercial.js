@@ -80,8 +80,43 @@
       const feita=['aprovada','lancada'].includes(Dc.st)||!!((((O.b.prev||{}).mes)||{})[cur]); O.cp=!feita&&+P.hojeStr().slice(8,10)<=20?cur:addM(cur,1); }
     const cp=alvo(); ligaPrev(cp);
     const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL · PREVISÃO DE VENDA</div><h1>Previsão de venda</h1></div>${mesNav(cp,'cm2-mesv',addM(cur,-12),addM(cur,3))}</div>`;
+    if(vGestorPerfil()&&P.cgTopo&&cp>=cur&&!O.gPl) return vGestPrev(cp);
     if(!(baseOk()&&O.histOk)) return topo+'<section class="card"><div class="empty">Carregando…</div></section>';
-    return topo+(perfil()==='comgestor'?'':avisoDados())+(detAgora()?(vGestor()?'<div class="cm2-bar cmg-pl"><button class="lnk" data-act="cm2-vdet">Ver como a planilha ›</button></div>':'')+vPrev3(cp):vPlan(cp)); }
+    return topo+(perfil()==='comgestor'?'':avisoDados())+(detAgora()?(vGestor()?'<div class="cm2-bar cmg-pl"><button class="lnk" data-act="cm2-vdet">Ver como a planilha ›</button></div>':'')+vPrev3(cp):(O.gPl&&vGestorPerfil()?'<div class="cm2-bar cmg-pl"><button class="lnk" data-act="cmg-cards">‹ Voltar para os tipos</button></div>':'')+vPlan(cp)); }
+
+  /* 29/12 14h07 ("a aba Previsão ainda não foi ajustada"): a Previsão do gestor no mesmo jeito de app do Hoje — cabeçalho petróleo com o mês
+     (‹ ›), o total em toneladas, a diferença para o mês base por dia útil e quantos itens a analista ajustou; o que é com ele (Aprovar /
+     Devolver grandes, no corpo e não numa barra presa que cobria a barra de baixo); um cartão por tipo com a foto do item que mais pesa,
+     as toneladas, ▲▼ contra a referência e as duas barras; tocar abre a folha de baixo com os itens. "Ver como a planilha" continua (O.gPl). */
+  function vGestPrev(cp){ const cur=hojeM(), D=O.prev[cp], ml=MESL[+cp.slice(5,7)-1], Ml=ml.replace(/^./,x=>x.toUpperCase());
+    const nav=`<div class="cgp-mn"><button data-act="cm2-mesv" data-v="${addM(cp,-1)}" ${addM(cp,-1)<cur?'disabled':''} aria-label="Mês anterior">‹</button><b>${esc(Ml)} de ${cp.slice(0,4)}</b><button data-act="cm2-mesv" data-v="${addM(cp,1)}" ${addM(cp,1)>addM(cur,3)?'disabled':''} aria-label="Próximo mês">›</button></div>`;
+    if(D===null||D===undefined||!(baseOk()&&O.histOk)) return `<div class="cmg">${P.cgTopo('Previsão de venda',{sub:'Comercial',live:false,extra:nav})}<section class="cmg-vez"><h2>Carregando…</h2></section></div>`;
+    const C=calc(cp), st=D.st||'', a1=C.anos[0], duA=duM(cp), duB=duM(C.bm), ref=a1||C.bm, rl=mC(ref);
+    const xs=C.xs.map(r=>{ const v=val(D,r); return {r,v,vv:v!=null?v:r.s,mud:v!=null&&v!==r.s,o:((D.itens||{})[r.c]||{}).o||''}; });
+    const tK=xs.reduce((a,z)=>a+z.vv*kgIt(z.r),0), tB=xs.reduce((a,z)=>a+N(z.r.vb)*kgIt(z.r),0), nAj=xs.filter(z=>z.mud).length;
+    const dv=tB>0&&duA&&duB?Math.round(((tK/duA)/(tB/duB)-1)*100):null;
+    const hero=nav+`<div class="cgx-nums"><div><b>${tFmt(tK)} t</b><span>previsto</span></div><div><b>${dv==null?'—':(dv>0?'+':'')+dv+'%'}</b><span>vs ${esc(mC(C.bm))} por dia útil</span></div><div><b>${nAj}</b><span>ajustado${nAj===1?'':'s'} pela analista</span></div></div>`;
+    let vez;
+    if(st==='enviada'&&gestor()) vez=`<section class="cgp-ap"><div class="cgp-apt"><span class="cmg-fxi" aria-hidden="true">${P.ic('calendario',22)}</span><div><b>Esperando sua aprovação</b><small>A analista enviou${D.enviada&&D.enviada.em?' '+esc(String(P.dia(D.enviada.em)).toLowerCase()):''}. Confira os tipos abaixo.</small></div></div>
+      <div class="cmg-bts"><button class="cmg-bt ok" data-act="cm2-apr" data-cmg-cp="${cp}">✓ Aprovar</button><button class="cmg-bt no" data-act="cm2-dev" data-cmg-cp="${cp}">Devolver</button></div></section>`;
+    else { const [t,sb,c]=st==='devolvida'?['Devolvida para a analista',D.devolvida&&D.devolvida.mot?'Motivo: '+D.devolvida.mot:'Esperando ela corrigir e mandar de novo.','w']:st==='aprovada'?['Aprovada','Falta a analista lançar no Focco.','ok']:st==='lancada'?['Lançada no Focco','Tudo certo para '+ml+'.','ok']:['A analista está montando','Quando ela enviar, aparece aqui para você aprovar.',''];
+      vez=`<div class="cmg-fx ${c==='ok'?'ok':''} ${c==='w'?'cgp-w':''}" role="status"><span class="cmg-fxi" aria-hidden="true">${c==='ok'?'✓':c==='w'?'↺':'…'}</span><span class="cmg-fxt"><b>${esc(t)}</b><small>${esc(sb)}</small></span></div>`; }
+    const tipos=[...new Set(xs.map(z=>z.r.famN))].map(t=>{ const g=xs.filter(z=>z.r.famN===t), kg=g.reduce((a,z)=>a+z.vv*kgIt(z.r),0), kr=g.reduce((a,z)=>a+N(a1?vend(z.r.c,a1):z.r.vb)*kgIt(z.r),0), top=g.slice().sort((a,b)=>b.vv*kgIt(b.r)-a.vv*kgIt(a.r))[0];
+      return {t,g,kg,kr,na:g.filter(z=>z.mud).length,top,d:kr>0&&kg/kr>=1/3&&kg/kr<=3?Math.round((kg/kr-1)*100):null}; }).sort((a,b)=>b.kg-a.kg);
+    const fot=z=>P.cgFoto?P.cgFoto(z.r.c,z.r.d,'cgx-itf'):'';
+    const cards=`<div class="cgx-h"><h2>Por tipo de produto</h2></div><div class="cgp-ts">${tipos.map(x=>{ const m=Math.max(x.kg,x.kr,1);
+      return `<button class="cgp-t" data-act="cm3-gt" data-v="${esc(x.t)}" aria-label="Ver os itens de ${esc(x.t)}">${fot(x.top)}<span class="cgp-tm"><span class="cgp-th"><b>${esc(P.cgTit?P.cgTit(x.t):x.t)}</b><strong>${tFmt(x.kg)} t</strong></span>
+        <span class="cgp-tc">${x.d!=null?`<em class="${x.d>0?'up':x.d<0?'dn':''}">${x.d>0?'▲':x.d<0?'▼':'='} ${Math.abs(x.d)}% vs ${esc(rl)}</em>`:''}${x.na?`<em class="aj">${x.na} ajustado${x.na>1?'s':''}</em>`:''}<small>${x.g.length} ${x.g.length===1?'item':'itens'}</small></span>
+        <span class="cgp-bs"><i class="r" style="width:${x.kr/m*100}%"></i><i class="p" style="width:${x.kg/m*100}%"></i></span></span><span class="cgp-ch" aria-hidden="true">›</span></button>`; }).join('')}</div>
+      <p class="cgp-lg"><i class="r"></i> ${esc(rl)} (vendido) <i class="p"></i> ${esc(mC(cp))} (previsto)</p>`;
+    let folha='';
+    if(O.gf){ const sel=xs.filter(z=>(O.gf==='tipo'&&z.r.famN===O.gt)||(O.gf==='aj'&&z.mud)), tit=O.gf==='tipo'?(P.cgTit?P.cgTit(O.gt):O.gt):'Ajustados pela analista';
+      folha=`<div class="cgx-sh" role="dialog" aria-modal="true" aria-label="${esc(tit)}"><button class="cgx-shb" data-act="cm3-gf" data-v="" aria-label="Fechar"></button><div class="cgx-shc"><span class="cgx-gr" aria-hidden="true"></span>
+        <div class="cgx-shh"><div><small>Previsão de ${esc(ml)} · ${sel.length} ${sel.length===1?'item':'itens'}</small><h2>${esc(tit)}</h2></div><button class="cgx-x" data-act="cm3-gf" data-v="">Fechar</button></div>
+        <div class="cgx-its">${sel.sort((a,b)=>b.vv*kgIt(b.r)-a.vv*kgIt(a.r)).map(z=>{ const r=a1?vend(z.r.c,a1):N(z.r.vb);
+          return `<div class="cgx-it cgp-it">${fot(z)}<span class="cgx-itn"><b>${esc(P.cgTit?P.cgTit(z.r.d):z.r.d)}</b><small>${esc(rl)}: ${r==null?'—':fN(r)} vendidos</small>${z.mud?`<small class="cgp-mot">Ajustado pela analista${z.o?': '+esc(z.o):''} (sugestão ${fN(z.r.s)})</small>`:''}</span><span class="cgx-itq"><b>${fN(z.vv)}</b><small>previsto</small></span></div>`; }).join('')||'<p class="cgx-vz">Nenhum item.</p>'}</div></div></div>`; }
+    const pl=`<button class="cgx-mais" data-act="cmg-pl">Ver como a planilha ›</button>`;
+    return `<div class="cmg">${P.cgTopo('Previsão de venda',{sub:'Comercial',live:false,extra:hero})}${vez}${cards}${pl}${folha}</div>`; }
   /* 29/12: o gestor comercial no celular e no tablet abre a previsão nos cartões por tipo; "ver a planilha" troca */
   function detAgora(){ if(O.det!=null) return !!O.det; try{ return perfil()==='comgestor'&&!P.dono()&&matchMedia('(max-width:1100px)').matches; }catch(e){ return false; } }
 
@@ -898,7 +933,7 @@ body.com-lat .head:has(.cm2-mn) h1{display:none}body.com-lat .head:has(.cm2-mn) 
           return `<div class="cmg">${topo}<button class="cmg-volta" data-act="cmg-apv" data-v="0">‹ Voltar</button><section class="cmg-vez ag" role="status"><small>PRECISA DE VOCÊ</small><h2>Aprovar a previsão de ${esc(ml)}</h2><p class="cmg-q"><b>${fN(tS)}</b> sacos</p>
             <div class="cmg-bts"><button class="cmg-bt ok" data-act="cm2-apr" data-cmg-cp="${tm}">✓ Aprovar</button><button class="cmg-bt no" data-act="cm2-dev" data-cmg-cp="${tm}">Devolver</button></div>
             <button class="cmg-bt sec" data-act="cmg-ver" data-v="${tm}">Ver os produtos antes</button></section></div>`; }
-        vez=`<button class="cmg-fx" data-act="cmg-apv" data-v="1"><span class="cmg-fxi" aria-hidden="true">${P.ic('calendario',22)}</span><span class="cmg-fxt"><b>Previsão de ${esc(ml)}</b><small>esperando você aprovar</small></span><span class="cmg-fxa">Abrir ›</span></button>`; }
+        vez=`<button class="cmg-fx" data-act="cmg-ver" data-v="${tm}"><span class="cmg-fxi" aria-hidden="true">${P.ic('calendario',22)}</span><span class="cmg-fxt"><b>Previsão de ${esc(ml)}</b><small>esperando você aprovar</small></span><span class="cmg-fxa">Abrir ›</span></button>`; }
       else if(D&&O.gApOk===tm){ vez=`<div class="cmg-fx ok" role="status"><span class="cmg-fxi" aria-hidden="true">✓</span><span class="cmg-fxt"><b>Previsão de ${esc(MESL[+tm.slice(5,7)-1])} aprovada</b><small>a analista lança no Focco</small></span></div>`; } }
     return `<div class="cmg">${topoN}${vez}${P.cgHoje?P.cgHoje():''}</div>`; }
   /* 29/12 ("pode ver os meses anteriores"): aba Meses — os 6 últimos meses fechados, vendido × previsto, em barras; tocar abre Como foi o mês */
@@ -915,8 +950,10 @@ body.com-lat .head:has(.cm2-mn) h1{display:none}body.com-lat .head:has(.cm2-mn) 
   document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-cmg-cp]'); if(b){ O.cp=b.dataset.cmgCp; O.ed={}; } },true);
   document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="cmg-"]'); if(!b) return; const a=b.dataset.act;
     if(a==='cmg-fam'){ O.acp=hojeM(); O.afam=b.dataset.v; O.af=''; O.aq=''; O.acPcp=false; P.go('compxf'); try{ window.scrollTo(0,0); }catch(e){} }
+    if(a==='cmg-cards'){ O.gPl=false; O.det=null; P.render(); try{ window.scrollTo(0,0); }catch(e){} }
+    if(a==='cmg-pl'){ O.gPl=true; O.det=false; P.render(); try{ window.scrollTo(0,0); }catch(e){} }
     if(a==='cmg-apv'){ O.gAp=b.dataset.v==='1'; P.render(); try{ window.scrollTo(0,0); }catch(e){} }
-    if(a==='cmg-ver'){ O.gAp=false; O.cp=b.dataset.v; O.ed={}; O.det=true; O.gf=''; P.go('comprev'); try{ window.scrollTo(0,0); }catch(e){} } });
+    if(a==='cmg-ver'){ O.gAp=false; O.gPl=false; O.cp=b.dataset.v; O.ed={}; O.det=null; O.gf=''; P.go('comprev'); try{ window.scrollTo(0,0); }catch(e){} } });
   /* o login dela abre aqui; a barra de baixo do celular fica Início · Previsão · Mês · Fechamento · Mais */
   /* a primeira tela e a barra de baixo do celular do gestor ficam em js/101-comgestor.js (as funções do painel não são globais) */
   { let n=0; const t=setInterval(()=>{ n++; try{ const A=P.S.acs; if(A&&A.doc){ clearInterval(t); if(vGestorPerfil()&&P.viewOk('comgest')&&(P.S.view==='modulos'||P.S.view==='comprev'||!P.viewOk(P.S.view))) P.go('comgest'); } }catch(e){} if(n>60) clearInterval(t); },500); }

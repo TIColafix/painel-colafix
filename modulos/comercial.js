@@ -75,6 +75,12 @@
 
   /* ---------- tela ---------- */
   function vTela(){ liga(); const cur=hojeM();
+    /* 29/12 15h01 ("tem que aparecer a previsão do mês vigente pra aprovar; ele vai até janeiro"): o gestor abre no mês que é com ele —
+       o que a analista enviou (o seguinte ou o atual); se nada foi enviado, o seguinte só se a analista já começou; senão o mês vigente
+       (que, com a previsão importada do Focco, mostra o previsto do sistema contra o vendido). Nunca pula para um mês que ninguém montou. */
+    if(!O.cp&&vGestorPerfil()){ const prox=addM(cur,1); ligaPrev(cur); ligaPrev(prox); const Dc=O.prev[cur], Dp=O.prev[prox];
+      if(Dc===undefined||Dp===undefined||!baseOk()) return '<div class="cmg"><section class="cmg-vez"><h2>Carregando…</h2></section></div>';
+      O.cp=Dp&&Dp.st==='enviada'?prox:Dc&&Dc.st==='enviada'?cur:Dp&&['rascunho','devolvida','aprovada'].includes(Dp.st)?prox:cur; }
     if(!O.cp){ ligaPrev(cur); const Dc=O.prev[cur]; if(Dc===null||Dc===undefined||!baseOk()) return '<div class="head"><div><div class="eyebrow">COMERCIAL</div><h1>Previsão de venda</h1></div></div><section class="card"><div class="empty">Carregando…</div></section>';
       /* 02/12: abre no mês que ainda falta montar (o atual, se ainda não foi aprovado nem importado do Focco até o dia 20; senão o próximo) */
       const feita=['aprovada','lancada'].includes(Dc.st)||!!((((O.b.prev||{}).mes)||{})[cur]); O.cp=!feita&&+P.hojeStr().slice(8,10)<=20?cur:addM(cur,1); }
@@ -90,6 +96,7 @@
      as toneladas, ▲▼ contra a referência e as duas barras; tocar abre a folha de baixo com os itens. "Ver como a planilha" continua (O.gPl). */
   function vGestPrev(cp){ const cur=hojeM(), D=O.prev[cp], ml=MESL[+cp.slice(5,7)-1], Ml=ml.replace(/^./,x=>x.toUpperCase());
     const nav=`<div class="cgp-mn"><button data-act="cm2-mesv" data-v="${addM(cp,-1)}" ${addM(cp,-1)<cur?'disabled':''} aria-label="Mês anterior">‹</button><b>${esc(Ml)} de ${cp.slice(0,4)}</b><button data-act="cm2-mesv" data-v="${addM(cp,1)}" ${addM(cp,1)>addM(cur,3)?'disabled':''} aria-label="Próximo mês">›</button></div>`;
+    if(baseOk()&&O.histOk&&cp<=cur&&prevImp(cp)) return vGestMesF(cp,nav);
     if(D===null||D===undefined||!(baseOk()&&O.histOk)) return `<div class="cmg">${P.cgTopo('Previsão de venda',{sub:'Comercial',live:false,extra:nav})}<section class="cmg-vez"><h2>Carregando…</h2></section></div>`;
     const C=calc(cp), st=D.st||'', a1=C.anos[0], duA=duM(cp), duB=duM(C.bm), ref=a1||C.bm, rl=mC(ref);
     /* 29/12 14h24 ("não explica que o número é sugestão"): previsto = o que a analista pôs (em branco conta ZERO, como no envio); a sugestão do painel aparece à parte */
@@ -112,7 +119,7 @@
     /* como está o mês corrente (vendas do Extrato importado: mostra até quando) */
     let mes=''; try{ const A=acomp(cur), R=A.R, tv=A.L.reduce((a,o)=>a+N(o.v),0), tp=A.L.reduce((a,o)=>a+N(o.p),0);
       if(tp||tv){ const pc=tp?Math.round(tv/tp*100):null, esp=Math.round((R.fr||0)*100), rt=tp&&R.fr?tv/(tp*R.fr):null, tom=rt==null?'':rt>=1.15?'info':rt<=.85?'warn':'ok', ate=R.ate||'', vel=ate?Math.round((new Date(P.hojeStr()+'T12:00:00')-new Date(ate+'T12:00:00'))/864e5):99, Mc=MESL[+cur.slice(5,7)-1];
-        mes=`<div class="cgx-h"><h2>Como está ${esc(Mc)}</h2></div><button class="cgp-mes ${vel>2?'vel':tom}" data-go="compxf"><span class="cgp-mt"><b>${pc==null?'—':pc+'%'}</b><span>${fN(tv)} de ${tp?fN(tp)+' sacos previstos':'— (sem previsão)'}</span></span>
+        mes=`<div class="cgx-h"><h2>Como está ${esc(Mc)}</h2></div><button class="cgp-mes ${vel>2?'vel':tom}" ${prevImp(cur)?`data-act="cm2-mesv" data-v="${cur}"`:'data-go="compxf"'}><span class="cgp-mt"><b>${pc==null?'—':pc+'%'}</b><span>${fN(tv)} de ${tp?fN(tp)+' sacos previstos':'— (sem previsão)'}</span></span>
           ${tp?`<span class="cgp-pg"><i style="width:${Math.min(100,pc)}%"></i><u style="left:${Math.min(100,esp)}%" aria-hidden="true"></u></span><span class="cgp-pgl"><span>${esc(rt==null?'':rt>=1.15?'Vendendo mais que o esperado':rt<=.85?'Vendendo menos que o esperado':'Vendendo o esperado')}</span><span>hoje deveria estar em ${esp}%</span></span>`:''}
           <small class="cgp-ate">${vel>2?`⚠ Vendas só até ${esc(P.dm(ate)||'—')}: falta importar o Extrato do Focco, o número está atrasado.`:`Vendas até ${esc(P.dm(ate))} · ${R.pas} de ${R.tot} dias úteis`}</small></button>`; } }catch(e){ console.warn('[cgp] mês',e); }
     const tipos=[...new Set(xs.map(z=>z.r.famN))].map(t=>{ const g=xs.filter(z=>z.r.famN===t), kg=g.reduce((a,z)=>a+kgP(z),0), ks=g.reduce((a,z)=>a+kgS(z),0), kr=g.reduce((a,z)=>a+N(a1?vend(z.r.c,a1):z.r.vb)*kgIt(z.r),0), top=g.slice().sort((a,b)=>kgS(b)-kgS(a))[0];
@@ -131,6 +138,36 @@
           return `<div class="cgx-it cgp-it">${fot(z)}<span class="cgx-itn"><b>${esc(P.cgTit?P.cgTit(z.r.d):z.r.d)}</b><small>${esc(rl)}: ${r==null?'—':fN(r)} vendidos · sugestão ${fN(z.r.s)}</small><em class="cgp-lb ${lab[1]}">${lab[0]}</em>${z.mud&&z.o?`<small class="cgp-mot">Motivo: ${esc(z.o)}</small>`:''}</span><span class="cgx-itq"><b>${z.vz?'0':fN(z.pv)}</b><small>previsto</small></span></div>`; }).join('')||'<p class="cgx-vz">Nenhum item.</p>'}</div></div></div>`; }
     const pl=`<button class="cgx-mais" data-act="cmg-pl">Ver como a planilha ›</button>`;
     return `<div class="cmg">${P.cgTopo('Previsão de venda',{sub:'Comercial',live:false,extra:hero})}${vez}${exp}${mes}${cards}${pl}${folha}</div>`; }
+
+  /* 29/12 14h51 ("em dezembro deveria puxar a previsão que importamos do sistema, pois ela é que é válida; a sugestão não é tão importante
+     como o real"): no mês corrente (e em mês já passado) com a previsão importada do Focco (RPRE0301, O.b.prev.mes), a Previsão do gestor
+     mostra essa previsão contra o vendido de verdade (Extrato), sem sugestão: placas previsto do sistema · vendido · % do previsto; o ritmo;
+     um cartão por tipo com vendido de previsto e a frase com cor; a folha com os itens. */
+  const prevImp=m=>{ const pm=((((O.b||{}).prev||{}).mes)||{})[m]; return !!(pm&&Object.keys(pm).length); };
+  function vGestMesF(cp,nav){ const cur=hojeM(), A=acomp(cp), R=A.R, L=A.L, ml=MESL[+cp.slice(5,7)-1], fech=cp<cur||R.fech;
+    const tp=L.reduce((a,o)=>a+N(o.p),0), tv=L.reduce((a,o)=>a+N(o.v),0), pc=tp?Math.round(tv/tp*100):null, esp=Math.round((R.fr||0)*100);
+    const ate=R.ate||'', vel=!fech&&ate?Math.round((new Date(P.hojeStr()+'T12:00:00')-new Date(ate+'T12:00:00'))/864e5):0;
+    const rt=tp&&R.fr&&!fech&&R.pas>=3?tv/(tp*R.fr):fech&&tp?tv/tp:null, tom=rt==null?'':rt>=1.15?'info':rt<=.85?'warn':'ok';
+    const frase=rt==null?(R.pas?'O mês está começando':'O mês ainda não começou'):fech?(rt>=1.15?'Vendeu mais que o previsto':rt<=.85?'Vendeu menos que o previsto':'Vendeu o previsto'):(rt>=1.15?'Vendendo mais que o esperado':rt<=.85?'Vendendo menos que o esperado':'Vendendo o esperado');
+    const hero=nav+`<div class="cgx-nums"><div><b>${fN(tp)}</b><span>previsto no sistema (sacos)</span></div><div><b>${fN(tv)}</b><span>vendido${ate?' até '+esc(P.dm(ate)):''}</span></div><div><b>${pc==null?'—':pc+'%'}</b><span>do previsto</span></div></div>`;
+    const info=`<div class="cmg-fx cgp-f" role="note"><span class="cmg-fxi" aria-hidden="true">✓</span><span class="cmg-fxt"><b>Previsão do sistema (Focco)</b><small>É a previsão que vale para ${esc(ml)}: a que foi importada do Focco. Aqui ela é comparada com o que foi vendido de verdade.</small></span></div>`;
+    const mes=`<button class="cgp-mes ${vel>2?'vel':tom}" data-go="compxf"><span class="cgp-mt"><b>${pc==null?'—':pc+'%'}</b><span>${fN(tv)} de ${fN(tp)} sacos previstos</span></span>
+      ${tp?`<span class="cgp-pg"><i style="width:${Math.min(100,pc||0)}%"></i>${!fech?`<u style="left:${Math.min(100,esp)}%" aria-hidden="true"></u>`:''}</span><span class="cgp-pgl"><span>${esc(frase)}</span><span>${fech?'mês fechado':'hoje deveria estar em '+esp+'%'}</span></span>`:''}
+      <small class="cgp-ate">${vel>2?`⚠ Vendas só até ${esc(P.dm(ate)||'—')}: falta importar o Extrato do Focco, o número está atrasado.`:ate?`Vendas até ${esc(P.dm(ate))}${fech?'':' · '+R.pas+' de '+R.tot+' dias úteis'}`:''}</small></button>`;
+    const fams=[...new Set(L.map(o=>o.x.famN))].map(f=>{ const g=L.filter(o=>o.x.famN===f), p=g.reduce((a,o)=>a+N(o.p),0), v=g.reduce((a,o)=>a+N(o.v),0), e=g.reduce((a,o)=>a+N(o.esp),0); return {f,g,p,v,e,top:g.slice().sort((a,b)=>N(b.p)-N(a.p))[0]}; }).sort((a,b)=>b.p-a.p||b.v-a.v);
+    const jz=x=>{ if(!x.p) return ['Sem previsão','']; const r=fech?x.v/x.p:(R.pas>=3&&x.e?x.v/x.e:null); if(r==null) return ['Mês começando','']; return r>=1.15?[fech?'Vendeu mais':'Acima do esperado','up']:r<=.85?[fech?'Vendeu menos':'Abaixo do esperado','dn']:[fech?'Vendeu o previsto':'No esperado','ok']; };
+    const fot=o=>P.cgFoto&&o?P.cgFoto(o.x.c,o.x.d,'cgx-itf'):'';
+    const cards=`<div class="cgx-h"><h2>Por tipo de produto</h2></div><div class="cgp-ts">${fams.map(x=>{ const [t,c]=jz(x), pcx=x.p?Math.round(x.v/x.p*100):null;
+      return `<button class="cgp-t" data-act="cm3-gt" data-v="${esc(x.f)}" aria-label="Ver os itens de ${esc(x.f)}">${fot(x.top)}<span class="cgp-tm"><span class="cgp-th"><b>${esc(P.cgTit?P.cgTit(x.f):x.f)}</b><strong>${pcx==null?'—':pcx+'%'}</strong></span>
+        <span class="cgp-tc"><em class="${c}">${esc(t)}</em><small>${fN(x.v)} de ${x.p?fN(x.p):'—'} sacos</small></span>
+        <span class="cgp-pg cgp-pgt"><i style="width:${x.p?Math.min(100,x.v/x.p*100):0}%"></i>${!fech&&x.p?`<u style="left:${Math.min(100,esp)}%" aria-hidden="true"></u>`:''}</span></span><span class="cgp-ch" aria-hidden="true">›</span></button>`; }).join('')||'<p class="cgx-vz">Sem previsão nem venda neste mês.</p>'}</div>`;
+    let folha='';
+    if(O.gf==='tipo'){ const sel=L.filter(o=>o.x.famN===O.gt).sort((a,b)=>N(b.p)-N(a.p)), tit=P.cgTit?P.cgTit(O.gt):O.gt;
+      folha=`<div class="cgx-sh" role="dialog" aria-modal="true" aria-label="${esc(tit)}"><button class="cgx-shb" data-act="cm3-gf" data-v="" aria-label="Fechar"></button><div class="cgx-shc"><span class="cgx-gr" aria-hidden="true"></span>
+        <div class="cgx-shh"><div><small>${esc(ml.replace(/^./,x=>x.toUpperCase()))} · previsão do sistema</small><h2>${esc(tit)}</h2></div><button class="cgx-x" data-act="cm3-gf" data-v="">Fechar</button></div>
+        <div class="cgx-its">${sel.map(o=>{ const pcx=N(o.p)?Math.round(N(o.v)/N(o.p)*100):null;
+          return `<div class="cgx-it cgp-it">${fot(o)}<span class="cgx-itn"><b>${esc(P.cgTit?P.cgTit(o.x.d):o.x.d)}</b><small>previsto ${o.p==null?'—':fN(o.p)} · vendido ${fN(N(o.v))}</small><em class="cgp-lb ${o.sit==='acima'?'ok':o.sit==='abaixo'?'vz':''}">${esc(o.st)}</em></span><span class="cgx-itq"><b>${pcx==null?'—':pcx+'%'}</b><small>do previsto</small></span></div>`; }).join('')||'<p class="cgx-vz">Nenhum item.</p>'}</div></div></div>`; }
+    return `<div class="cmg">${P.cgTopo('Previsão de venda',{sub:'Comercial',live:false,extra:hero})}${info}${mes}${cards}${folha}</div>`; }
   /* 29/12: o gestor comercial no celular e no tablet abre a previsão nos cartões por tipo; "ver a planilha" troca */
   function detAgora(){ if(O.det!=null) return !!O.det; try{ return perfil()==='comgestor'&&!P.dono()&&matchMedia('(max-width:1100px)').matches; }catch(e){ return false; } }
 

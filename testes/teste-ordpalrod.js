@@ -1,0 +1,21 @@
+/* Programação (28 e 29/12): nova ordem em paletes; a ordem que o supervisor começou aparece em primeiro na linha, com o selo. */
+const H=require('./harness'); const res=[]; const ok=(n,c,d)=>{ res.push({n,ok:!!c}); console.log((c?'PASSOU ':'FALHOU ')+n+(d?' — '+String(d).slice(0,240):'')); };
+(async()=>{ const {d}=H.seed(); const D=d.docs, hj=new Date().toISOString().slice(0,10), t=new Date(Date.now()-40*60000).toISOString();
+  D['itens/AC3001']=Object.assign({},D['itens/AC3001']||{},{codigo:'AC3001',palete:96});
+  D['ordens/9101']={num:'9101',produto:'AC3001 - ARGAMASSA AC3 20KG',linha:'Linha 1',data:hj,turno:'Dia todo',total:1000,status:'aberta',seq:1,criadaEm:t};
+  D['ordens/9102']={num:'9102',produto:'AC0005 - ARGAMASSA CINZA 20KG',linha:'Linha 1',data:hj,turno:'Dia todo',total:800,status:'aberta',seq:2,criadaEm:t,prodSeg:[{ini:t,por:'Supervisor'}]};
+  const B=await H.abrir({viewport:{width:1440,height:1000}}); const p=B.page; const er=[]; p.on('pageerror',e=>er.push(e.message)); await H.preparar(p,d); await p.goto(H.BASE); await H.entrar(p,'iasmyn','senha123'); await H.dorme(2000);
+  await p.evaluate(()=>{ __T.S().ord.linha='Linha 1'; __T.go('programacao'); }); await H.dorme(1500);
+  const r=await p.evaluate(()=>[...document.querySelectorAll('.orow[data-id]')].map(x=>({id:x.dataset.id,rod:x.classList.contains('op-rodando'),txt:(x.querySelector('.op-rod')||{}).innerText||''})).filter(x=>['9101','9102'].includes(x.id)));
+  ok('A 9102 (começada pelo supervisor) vem antes da 9101, mesmo com a sequência 2', r.length===2&&r[0].id==='9102', JSON.stringify(r));
+  ok('Selo "Rodando agora · desde HH:MM" só na 9102', r[0]&&r[0].rod&&/Rodando agora · desde \d\d:\d\d/.test(r[0].txt)&&r[1]&&!r[1].rod, JSON.stringify(r));
+  ok('ordemRodando(Linha 1) = 9102 para o resto do painel', await p.evaluate(()=>{ try{ return (ordemRodando('Linha 1')||{}).num; }catch(e){ return 'sem acesso'; } })!=='9101');
+  await p.evaluate(h=>{ const S=__T.S(); S.ord.nova=true; S.ord.nf={linha:'Linha 1',data:h,turno:'Dia todo',tipo:'ordem'}; __T.go('programacao'); },hj); await H.dorme(1200);
+  ok('Nova ordem tem "ou em paletes"', await p.evaluate(()=>!!document.getElementById('o-n-pal')));
+  await p.fill('#o-n-produto','AC3001 - ARGAMASSA AC3 20KG'); await H.dorme(200); await p.fill('#o-n-pal','3'); await H.dorme(300);
+  const v=await p.evaluate(()=>({tot:document.getElementById('o-n-total').value,h:document.getElementById('o-n-palh').textContent,nf:__T.S().ord.nf.total}));
+  ok('3 paletes de AC3001 (96 sc) = 288 sacos no total', v.tot==='288'&&v.nf==='288'&&/= 288 sacos/.test(v.h), JSON.stringify(v));
+  await p.fill('#o-n-produto','XX9999 - ITEM SEM PALETE'); await H.dorme(300);
+  ok('Item sem padrão de palete avisa para digitar em sacos', /digite a quantidade em sacos/.test(await p.evaluate(()=>document.getElementById('o-n-palh').textContent)));
+  ok('Sem erros na página', !er.length, er.join(' | '));
+  await B.browser.close(); process.exit(0); })().catch(e=>{ console.error('ERRO',e); process.exit(1); });

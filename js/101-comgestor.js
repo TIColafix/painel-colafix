@@ -1,0 +1,115 @@
+/* Painel Colafix · 101-comgestor.js — 29/12/2026: o gestor comercial (perfil comgestor) abre na tela dele, "Início do gestor"
+   (tela comgest, feita em modulos/comercial.js, no jeito do tablet do supervisor), e a barra de baixo do celular fica
+   Início · Previsão · Mês · Fechamento (sem o Mais), e o topo fica sem busca, ajuste e sino (body.cmg-on), como no login do Fernando. Fica aqui porque primeiraView e mTabs só existem dentro do painel. */
+"use strict";
+const cgOn=()=>{ try{ const A=S.acs; if(!A) return false; if(A.doc&&A.doc.perfil==='comgestor'&&!A.dono) return true; return !!(A.dono&&window.__comercial&&window.__comercial.O&&window.__comercial.O.vg); }catch(e){ return false; } };
+{ const _pv=primeiraView; primeiraView=function(){ try{ if(cgOn()&&!S.acs.dono&&VIEWS.comgest&&viewOk('comgest')) return 'comgest'; }catch(e){} return _pv.apply(this,arguments); }; }
+{ const _mt=mTabs; mTabs=function(m){ let r=_mt.apply(this,arguments); try{ if(m&&(m.id||m)==='comercial'&&Array.isArray(r)){ r=r.filter(v=>v!=='comgest'); r=r.filter(v=>!['comcarg','commeses'].includes(v)); if(cgOn()&&VIEWS.comgest){ r=['comgest','comcarg','comprev','commeses'].filter(v=>v==='comgest'||v==='comcarg'||v==='commeses'||r.includes(v)); } /* 29/12 ("é para um senhor de idade, como o Fernando"): só 4 botões, sem o Mais */ } }catch(e){} return r; }; }
+{ const _rn=renderNav; renderNav=function(){ const r=_rn.apply(this,arguments); try{ document.body.classList.toggle('cmg-on',!!(cgOn()&&S.acs&&!S.acs.dono)); }catch(e){} return r; }; }
+/* foto do cadastro de itens para os módulos (itemfotos/<código>; lida uma vez por código, S.itFoto) */
+try{ window.Painel.itFoto=c=>{ const k=String(c||'').toUpperCase(); try{ itFotoLe(k); }catch(e){} return S.itFoto?S.itFoto[k]:undefined; }; }catch(e){}
+
+/* 29/12 11h29-11h37 ("o ranking e as cargas são interessantes para ele"; "pode ver nome de clientes"; "o robô já está funcionando"; "layout
+   para não parecer que foi só a versão do desktop copiada" → "pode fazer"): o Início do gestor no jeito de app de celular, só com o que entra
+   sozinho (Agendamentos + Diário de bordo, Painel.bordoSup, o mesmo do tablet do supervisor):
+   cabeçalho próprio (dia, saudação, hora e "atualizado HH:MM" pela leitura do robô) · 3 números (cargas hoje, no pátio, sacos que saíram) ·
+   caminhões do pátio em cartões que deslizam para o lado, com a linha Separado → Faturado → Carregado; tocar abre a folha de baixo com os
+   produtos da carga · ranking em grade de fotos (foto do cadastro), Hoje/Amanhã. Aba Cargas = pátio em lista + todos os produtos (Hoje,
+   Amanhã, Próximos 5 dias). Barra de baixo com ícones próprios: Hoje · Cargas · Previsão · Meses. */
+Object.assign(P,{ cgCasa:'<path d="M4 11l8-6.5 8 6.5"/><path d="M6 9.8V19.5h12V9.8"/><path d="M10 19.5v-5h4v5"/>',
+  cgCam:'<path d="M2.5 6.5h11v9h-11z"/><path d="M13.5 9.5h4l3 3.2v2.8h-7"/><circle cx="6.5" cy="17" r="1.8"/><circle cx="17" cy="17" r="1.8"/>',
+  cgHist:'<path d="M4 12a8 8 0 1 0 2.4-5.7"/><path d="M4 4.5v3.8h3.8"/><path d="M12 8v4.2l2.8 1.8"/>' });
+const CGH={per:'hoje',cper:'hoje',cam:''};
+const cgN=x=>Number(x||0).toLocaleString('pt-BR',{maximumFractionDigits:0});
+const cgNome=d=>String(d||'').replace(/^\S+\s+-\s+/,'');
+const cgMin=ms=>{ const m=Math.max(0,Math.round(ms/60000)); return m<60?m+' min':Math.floor(m/60)+'h'+String(m%60).padStart(2,'0'); };
+const cgHm=iso=>{ const d=new Date(iso); return isNaN(d)?'':String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+function cgFoto(c,d,cls){ const k=String(c||'').toUpperCase(); try{ itFotoLe(k); }catch(e){} const f=S.itFoto&&S.itFoto[k];
+  return typeof f==='string'&&f?`<span class="${cls}"><img src="${esc(f)}" alt=""></span>`:`<span class="${cls} cgx-sem" aria-hidden="true">${esc(cgNome(d).replace(/^(ARGAMASSA|REJUNTE|ARG|REJ)\s+/i,'').slice(0,2).toUpperCase()||k.slice(0,2))}</span>`; }
+function cgB(){ const B=window.Painel&&Painel.bordoSup; if(!B) return null; B.iniciar(); return B.pronto()?B:null; }
+function cgTopo(oi){ const B=cgB(), ag=new Date(), li=B&&B.lido?B.lido():'', ms=li?Date.now()-new Date(li).getTime():null, ok=ms!=null&&ms<20*60000;
+  const dia=ag.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
+  return `<header class="cgx-top"><div><small>${esc(dia.replace(/^./,x=>x.toUpperCase()))}</small><h1>${esc(oi)}</h1></div><div class="cgx-hr"><b data-cgx-hr>${cgHm(ag.toISOString())}</b>${li?`<small class="${ok?'ok':'w'}">${ok?'● atualizado '+cgHm(li):'● robô parado desde '+cgHm(li)}</small>`:''}</div></header>`; }
+setInterval(()=>{ document.querySelectorAll('[data-cgx-hr]').forEach(e=>{ e.textContent=cgHm(new Date().toISOString()); }); },20000);
+function cgDados(){ const B=cgB(); if(!B) return null; try{ return {B,R:B.sai('hoje'),Pt:B.patio()}; }catch(e){ return null; } }
+function cgResumo(){ const D=cgDados(); if(!D) return '<div class="cgx-nums"><div><b>…</b><span>carregando as cargas</span></div></div>';
+  const q=D.R.ls.reduce((a,o)=>a+(+o.q||0),0), ja=D.R.ls.reduce((a,o)=>a+(+o.ja||0),0);
+  return `<div class="cgx-nums"><button data-go="comcarg"><b>${cgN(D.R.nC)}</b><span>carga${D.R.nC===1?'':'s'} hoje</span></button><button data-go="comcarg"><b>${cgN(D.Pt.length)}</b><span>no pátio</span></button><button data-go="comcarg" class="${q&&ja>=q?'ok':ja?'ok':''}"><b>${cgN(ja)}</b><span>de ${cgN(q)} sc saíram</span></button></div>`; }
+const cgEt=c=>{ const e=c.et||{}; return [['Separado',!!e.sep],['Faturado',!!e.fat],['Carregado',!!e.carr]]; };
+function cgLinhaT(c){ const ets=cgEt(c); return `<div class="cgx-tl" aria-label="${esc(ets.map(([t,v])=>t+(v?' sim':' não')).join(', '))}">${ets.map(([t,v],i)=>`${i?`<i class="${v?'on':''}"></i>`:''}<span class="${v?'on':''}">${v?'✓':''}</span>`).join('')}</div><div class="cgx-tll">${ets.map(([t,v])=>`<small class="${v?'on':''}">${t}</small>`).join('')}</div>`; }
+function cgCartao(c,larg){ const ms=Date.now()-new Date(c.cheg).getTime(), dem=ms>2*36e5, sc=(c.itens||[]).reduce((a,i)=>a+(+i.q||0),0);
+  return `<button class="cgx-cam${larg?' larg':''}${dem?' dem':''}" data-act="cgh-cam" data-v="${esc(c.id)}" aria-label="Ver os produtos da carga de ${esc(c.cli||'cliente')}"><span class="cgx-ch"><small>nº ${esc(String(c.ord||'–'))} · há ${cgMin(ms)}</small>${dem?'<em>demorando</em>':c.et&&c.et.carr?'<em class="ok">pronto para sair</em>':''}</span>
+    <b class="cgx-cli">${esc(c.cli||'Cliente não informado')}</b><small class="cgx-mot">${esc(c.mot||'Motorista')}${c.veic?' · '+esc(String(c.veic).toLowerCase()):''}${sc?' · '+cgN(sc)+' sc':''}</small>${cgLinhaT(c)}</button>`; }
+function cgFolha(Pt){ const c=Pt.find(x=>x.id===CGH.cam); if(!c) return '';
+  const its=(c.itens||[]).slice().sort((a,b)=>(+b.q||0)-(+a.q||0));
+  return `<div class="cgx-sh" role="dialog" aria-modal="true" aria-label="Produtos da carga de ${esc(c.cli||'')}"><button class="cgx-shb" data-act="cgh-cam" data-v="" aria-label="Fechar"></button><div class="cgx-shc"><span class="cgx-gr" aria-hidden="true"></span>
+    <div class="cgx-shh"><div><small>nº ${esc(String(c.ord||''))} · ${esc(c.mot||'')}${c.placa?' · '+esc(c.placa):''}</small><h2>${esc(c.cli||'Cliente não informado')}</h2>${c.carga?`<small>Carga ${esc(c.carga)}${c.emp?' · '+esc(c.emp):''}</small>`:''}</div><button class="cgx-x" data-act="cgh-cam" data-v="">Fechar</button></div>
+    ${cgLinhaT(c)}
+    ${its.length?`<div class="cgx-its">${its.map(i=>`<div class="cgx-it">${cgFoto(i.c,i.d,'cgx-itf')}<span class="cgx-itn"><b>${esc(cgNome(i.d)||i.c)}</b><small>${esc(i.c)}</small></span><span class="cgx-itq"><b>${cgN(i.q)}</b><small>${esc(String(i.un||'sc').toLowerCase())}${i.pal?' · '+cgN(i.pal)+' pal.':''}</small></span></div>`).join('')}</div>`
+      :`<p class="cgx-vz">${c.fora?'Pedido de '+esc(c.fora)+': é de fora do Focco, o sistema não tem os produtos.':'O robô ainda não leu os produtos desta carga.'}</p>`}</div></div>`; }
+function cgSeg(k,ops){ return `<div class="cgx-seg" role="group">${ops.map(([v,t])=>`<button data-act="cgh-${k}" data-v="${v}" aria-pressed="${CGH[k]===v}">${t}</button>`).join('')}</div>`; }
+function cgGrade(ls,n){ return `<div class="cgx-gd">${ls.slice(0,n).map((o,i)=>`<div class="cgx-gc">${cgFoto(o.c,o.d,'cgx-gf')}<span class="cgx-gp">${i+1}º</span><b class="cgx-gn">${esc(cgNome(o.d)||o.c)}</b><span class="cgx-gq"><b>${cgN(o.q)}</b> ${esc(String(o.un||'sc').toLowerCase())}</span></div>`).join('')}</div>`; }
+function cgHoje(){ const D=cgDados(); if(!D) return '<section class="cmg-vez"><h2>Carregando as cargas de hoje…</h2></section>';
+  const Pt=D.Pt.slice().sort((a,b)=>String(a.cheg).localeCompare(String(b.cheg)));
+  const pat=`<div class="cgx-h"><h2>No pátio agora</h2>${Pt.length>1?'<small>deslize ⟷</small>':''}</div>${Pt.length?`<div class="cgx-car">${Pt.map(c=>cgCartao(c)).join('')}</div>`:'<p class="cgx-vz">Nenhum caminhão no pátio agora.</p>'}`;
+  const R=CGH.per==='hoje'?D.R:D.B.sai(CGH.per);
+  const rk=`<div class="cgx-h"><h2>O que mais sai</h2>${cgSeg('per',[['hoje','Hoje'],['amanha','Amanhã']])}</div>${R.ls.length?cgGrade(R.ls,6)+(R.ls.length>6?`<button class="cgx-mais" data-go="comcarg">Ver todos os ${R.ls.length} produtos ›</button>`:''):`<p class="cgx-vz">Nenhuma carga agendada para ${CGH.per==='hoje'?'hoje':'amanhã'}.</p>`}`;
+  return pat+rk+cgFolha(Pt); }
+function cgCargas(){ const nm=String((S.nomes&&S.nomes[S.uid])||'').split(' ')[0], h=new Date().getHours();
+  const topo=cgTopo('Cargas'); const D=cgDados(); if(!D) return `<div class="cmg">${topo}<section class="cmg-vez"><h2>Carregando as cargas…</h2></section></div>`;
+  const Pt=D.Pt.slice().sort((a,b)=>String(a.cheg).localeCompare(String(b.cheg))), R=D.B.sai(CGH.cper), mx=Math.max(1,...R.ls.map(o=>+o.q||0));
+  const pat=`<div class="cgx-h"><h2>No pátio agora · ${Pt.length}</h2></div>${Pt.length?`<div class="cgx-lst">${Pt.map(c=>cgCartao(c,true)).join('')}</div>`:'<p class="cgx-vz">Nenhum caminhão no pátio agora.</p>'}`;
+  const lst=`<div class="cgx-h"><h2>Produtos que saem</h2></div>${cgSeg('cper',[['hoje','Hoje'],['amanha','Amanhã'],['prox','5 dias']])}<p class="cgx-sub">${cgN(R.nC)} carga${R.nC===1?'':'s'}${R.semIt?' · '+R.semIt+' ainda sem os produtos lidos':''}</p>
+    ${R.ls.length?`<div class="cmg-fams cgx-rk">${R.ls.map((o,i)=>`<div class="cgx-rr"><span class="cgx-pos">${i+1}</span>${cgFoto(o.c,o.d,'cgx-itf')}<span class="cgx-itn"><b>${esc(cgNome(o.d)||o.c)}</b><i class="cgx-bar"><i style="width:${Math.max(3,Math.round((+o.q||0)/mx*100))}%"></i></i>${CGH.cper==='hoje'?`<small>${o.ja?cgN(o.ja)+' já saíram':'ainda não saiu'}</small>`:''}</span><span class="cgx-itq"><b>${cgN(o.q)}</b><small>${esc(String(o.un||'sc').toLowerCase())}</small></span></div>`).join('')}</div>`:'<p class="cgx-vz">Nenhuma carga agendada neste período.</p>'}`;
+  return `<div class="cmg">${topo}${pat}${lst}${cgFolha(Pt)}</div>`; }
+try{ Object.assign(window.Painel,{cgTopo,cgResumo,cgHoje,cgCargas}); }catch(e){}
+document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="cgh-"]'); if(!b) return; const a=b.dataset.act;
+  if(a==='cgh-per'){ CGH.per=b.dataset.v; render(); } if(a==='cgh-cper'){ CGH.cper=b.dataset.v; render(); }
+  if(a==='cgh-cam'){ const v=b.dataset.v||''; if(v&&!CGH.cam) try{ history.pushState({cgx:1},''); }catch(e){} if(!v&&CGH.cam&&history.state&&history.state.cgx){ CGH.cam=''; history.back(); return; } CGH.cam=v; render(); } });
+window.addEventListener('popstate',()=>{ if(CGH.cam){ CGH.cam=''; render(); } });
+/* ícones e nomes da barra de baixo só para ele (a analista continua igual) */
+{ const _mt2=mTabs; mTabs=function(m){ const r=_mt2.apply(this,arguments); try{ if(m&&(m.id||m)==='comercial'){ const on=cgOn()&&S.acs&&!S.acs.dono;
+  if(VIEWS.comgest){ VIEWS.comgest.ic='cgCasa'; VIEWS.comcarg&&(VIEWS.comcarg.ic='cgCam'); VIEWS.commeses&&(VIEWS.commeses.ic='cgHist'); }
+  if(VIEWS.comprev){ VIEWS.comprev.ic=on?'calendario':'grafico'; } } }catch(e){} return r; }; }
+{ const st=document.createElement('style'); st.textContent=`
+body.cmg-on #mob-brand .mob-mod,body.cmg-on #tp-tema{display:none!important}
+.cgx-top{display:flex;justify-content:space-between;align-items:flex-end;gap:12px;padding:2px 2px 0}.cgx-top small{font-size:15px;color:#8A9099}.cgx-top h1{margin:2px 0 0;font-size:27px;line-height:1.15;font-weight:600;letter-spacing:-.015em;color:var(--cg-ink)}
+.cgx-hr{display:flex;flex-direction:column;align-items:flex-end}.cgx-hr b{font-size:26px;font-weight:600;font-variant-numeric:tabular-nums;color:var(--cg-ink)}.cgx-hr small{font-size:13px;font-weight:600;white-space:nowrap}.cgx-hr small.ok{color:#2E8B62}.cgx-hr small.w{color:#B3373A}
+.cgx-nums{display:grid;grid-template-columns:repeat(3,minmax(0,1fr));gap:10px}.cgx-nums>*{display:flex;flex-direction:column;gap:2px;text-align:left;background:#fff;border:1px solid var(--cg-ln);border-radius:18px;padding:14px;font:inherit;color:inherit;cursor:pointer;box-shadow:0 6px 18px rgba(44,45,51,.05)}
+.cgx-nums b{font-size:32px;line-height:1.05;font-weight:700;letter-spacing:-.02em;color:var(--cg-ink);font-variant-numeric:tabular-nums}.cgx-nums span{font-size:14px;color:var(--cg-mu);font-weight:500;line-height:1.25}.cgx-nums .ok{background:#E9F5EE;border-color:#CFE8DA}.cgx-nums .ok b,.cgx-nums .ok span{color:#21704D}
+.cmg-fx{display:flex;align-items:center;gap:12px;width:100%;text-align:left;background:#FFF4DA;border:1px solid #F3DDA5;border-radius:18px;padding:12px 16px;font:inherit;color:#7A5200;cursor:pointer;min-height:68px}.cmg-fx.ok{background:#E9F5EE;border-color:#CFE8DA;color:#21704D;cursor:default}
+.cmg-fxi{flex:0 0 40px;height:40px;border-radius:12px;display:grid;place-items:center;background:rgba(255,255,255,.7);font-size:20px;font-weight:700}.cmg-fxt{flex:1;display:flex;flex-direction:column}.cmg-fxt b{font-size:18px}.cmg-fxt small{font-size:15px}.cmg-fxa{font-size:17px;font-weight:700;white-space:nowrap}
+.cmg-volta{align-self:flex-start;border:0;background:transparent;font:inherit;font-size:18px;font-weight:600;color:var(--cg-ink);padding:8px 4px;cursor:pointer}
+.cgx-h{display:flex;justify-content:space-between;align-items:center;gap:10px;margin:6px 2px -4px}.cgx-h h2{margin:0;font-size:20px;font-weight:600;letter-spacing:-.01em;color:var(--cg-ink)}.cgx-h small{font-size:14px;color:#8A9099}
+.cmg{min-width:0;max-width:min(720px,100%)!important;box-sizing:border-box}
+.cgx-car{display:flex;gap:12px;overflow-x:auto;scroll-snap-type:x mandatory;min-width:0;width:100%;margin:0;padding:4px 2px 10px;scroll-padding:0 2px;scrollbar-width:none;-webkit-overflow-scrolling:touch}.cgx-car::-webkit-scrollbar{display:none}
+.cgx-cam{flex:0 0 82%;max-width:360px;scroll-snap-align:start;display:flex;flex-direction:column;gap:4px;text-align:left;background:#fff;border:1px solid var(--cg-ln);border-radius:20px;padding:16px 18px;font:inherit;color:inherit;cursor:pointer;box-shadow:0 10px 26px rgba(44,45,51,.07)}
+.cgx-cam.larg{flex:none;max-width:none;width:100%}.cgx-cam.dem{border-color:#EBC3C4}.cgx-ch{display:flex;justify-content:space-between;align-items:center;gap:8px}.cgx-ch small{font-size:14px;color:#8A9099}.cgx-ch em{font-style:normal;font-size:13.5px;font-weight:700;color:#B3373A;background:#FBEAEA;border-radius:99px;padding:3px 10px}.cgx-ch em.ok{color:#21704D;background:#E9F5EE}
+.cgx-cli{font-size:20px;font-weight:600;line-height:1.25;letter-spacing:-.01em;margin-top:2px}.cgx-mot{font-size:15px;color:var(--cg-mu);margin-bottom:8px}
+.cgx-tl{display:flex;align-items:center;padding:0 22px}.cgx-tl span{flex:0 0 28px;height:28px;border-radius:50%;border:2px solid #C9CED4;display:grid;place-items:center;font-size:15px;font-weight:700;color:#fff;background:#fff}.cgx-tl span.on{background:#2E8B62;border-color:#2E8B62}.cgx-tl i{flex:1;height:3px;background:#DDE1E5}.cgx-tl i.on{background:#2E8B62}
+.cgx-tll{display:flex;justify-content:space-between;margin-top:4px}.cgx-tll small{width:80px;text-align:center;font-size:13.5px;color:#8A9099}.cgx-tll small:first-child{text-align:left}.cgx-tll small:last-child{text-align:right}.cgx-tll small.on{color:#21704D;font-weight:600}
+.cgx-lst{display:flex;flex-direction:column;gap:12px}
+.cgx-seg{display:inline-grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:4px;background:#E9EBEE;border-radius:14px;padding:4px}.cgx-seg button{min-height:44px;padding:0 16px;border:0;border-radius:11px;background:transparent;font:inherit;font-size:16px;font-weight:600;color:#4A4F57;cursor:pointer}.cgx-seg button[aria-pressed="true"]{background:#fff;color:#2C2D33;box-shadow:0 2px 8px rgba(44,45,51,.12)}
+.cgx-gd{display:grid;grid-template-columns:repeat(2,minmax(0,1fr));gap:12px}@media (min-width:700px){.cgx-gd{grid-template-columns:repeat(3,minmax(0,1fr))}}
+.cgx-gc{position:relative;display:flex;flex-direction:column;gap:4px;background:#fff;border:1px solid var(--cg-ln);border-radius:20px;padding:10px 12px 14px;box-shadow:0 6px 18px rgba(44,45,51,.05)}
+.cgx-gf{display:grid;place-items:center;height:128px;border-radius:14px;background:#F5F6F8;overflow:hidden;margin-bottom:4px}.cgx-gf img{width:88%;height:88%;object-fit:contain}.cgx-sem{font-size:30px;font-weight:700;color:#7A818B;background:linear-gradient(150deg,#F3F4F6,#E6E8EC)}
+.cgx-gp{position:absolute;top:16px;left:18px;font-size:14px;font-weight:700;color:#fff;background:#2C2D33;border-radius:99px;padding:2px 10px}
+.cgx-gn{font-size:15.5px;font-weight:600;line-height:1.25;display:-webkit-box;-webkit-line-clamp:2;-webkit-box-orient:vertical;overflow:hidden;min-height:2.5em}.cgx-gq{font-size:15px;color:var(--cg-mu)}.cgx-gq b{font-size:24px;font-weight:700;color:var(--cg-ink);font-variant-numeric:tabular-nums}
+.cgx-mais{min-height:56px;border-radius:16px;border:1.5px solid #D3D7DC;background:#fff;font:inherit;font-size:17px;font-weight:600;color:#2C2D33;cursor:pointer}
+.cgx-vz{margin:0;padding:18px;background:#fff;border:1px dashed #D3D7DC;border-radius:18px;color:var(--cg-mu);font-size:16px;text-align:center}.cgx-sub{margin:-6px 2px 0;font-size:14.5px;color:#8A9099}
+.cgx-rk{padding:4px 0}.cgx-rr{display:flex;align-items:center;gap:12px;padding:10px 16px}.cgx-rr+.cgx-rr{border-top:1px solid #EEF0F2}.cgx-pos{flex:0 0 22px;font-size:15px;font-weight:700;color:#8A9099;text-align:center}
+.cgx-itf{flex:0 0 56px;height:56px;border-radius:14px;background:#F5F6F8;display:grid;place-items:center;overflow:hidden}.cgx-itf img{width:52px;height:52px;object-fit:contain}.cgx-itf.cgx-sem{font-size:18px}
+.cgx-itn{flex:1;min-width:0;display:flex;flex-direction:column;gap:3px}.cgx-itn b{font-size:16.5px;font-weight:600;line-height:1.25}.cgx-itn small{font-size:13.5px;color:#8A9099}
+.cgx-itq{flex:none;display:flex;flex-direction:column;align-items:flex-end}.cgx-itq b{font-size:22px;font-weight:700;color:var(--cg-ink);font-variant-numeric:tabular-nums}.cgx-itq small{font-size:13px;color:#8A9099;white-space:nowrap}
+.cgx-bar{display:block;height:7px;border-radius:99px;background:#EDEFF2;overflow:hidden}.cgx-bar i{display:block;height:100%;border-radius:99px;background:#2C2D33}
+.cgx-sh{position:fixed;inset:0;z-index:3000;display:flex;flex-direction:column;justify-content:flex-end}.cgx-shb{position:absolute;inset:0;border:0;background:rgba(20,22,26,.42);cursor:pointer}
+.cgx-shc{position:relative;max-height:86vh;overflow:auto;background:#fff;border-radius:26px 26px 0 0;padding:10px 18px calc(22px + env(safe-area-inset-bottom));display:flex;flex-direction:column;gap:12px;box-shadow:0 -14px 40px rgba(0,0,0,.18);animation:cgxSobe .22s ease-out;max-width:760px;width:100%;margin:0 auto}
+@keyframes cgxSobe{from{transform:translateY(40px);opacity:.4}to{transform:none;opacity:1}}@media (prefers-reduced-motion:reduce){.cgx-shc{animation:none}}
+.cgx-gr{width:44px;height:5px;border-radius:99px;background:#D3D7DC;align-self:center}.cgx-shh{display:flex;justify-content:space-between;align-items:flex-start;gap:12px}.cgx-shh h2{margin:2px 0;font-size:22px;font-weight:600;color:var(--cg-ink)}.cgx-shh small{font-size:14.5px;color:#8A9099}
+.cgx-x{flex:none;min-height:44px;padding:0 16px;border-radius:12px;border:1.5px solid #D3D7DC;background:#fff;font:inherit;font-size:16px;font-weight:600;color:#2C2D33;cursor:pointer}
+.cgx-its{display:flex;flex-direction:column}.cgx-it{display:flex;align-items:center;gap:12px;padding:10px 0}.cgx-it+.cgx-it{border-top:1px solid #EEF0F2}
+.cmg-gr{background:#fff;border:1px solid var(--cg-ln);border-radius:22px;padding:18px 16px 12px;box-shadow:0 14px 34px rgba(44,45,51,.07)}.cmg-grb{position:relative;display:grid;grid-auto-flow:column;grid-auto-columns:1fr;gap:8px;align-items:end}
+.cmg-grc{display:grid;grid-template-rows:26px 150px 24px;align-items:end;justify-items:center;border:0;background:transparent;font:inherit;color:inherit;cursor:pointer;padding:0}.cmg-grc b{font-size:15px;font-weight:700;color:var(--cg-ink)}.cmg-grc span{display:flex;align-items:flex-end;justify-content:center;width:100%;height:150px}.cmg-grc span i{display:block;width:70%;max-width:44px;border-radius:10px 10px 4px 4px;background:#9AA0A8}
+.cmg-grc.ok span i{background:#2E8B62}.cmg-grc.warn span i{background:#B3373A}.cmg-grc.info span i{background:#3A6EA5}.cmg-grc small{font-size:15px;color:var(--cg-mu);font-weight:600}
+.cmg-grb>u{position:absolute;left:0;right:0;border-top:2px dashed #8A9099;pointer-events:none}.cmg-grl{margin:8px 0 0;font-size:14px;color:#8A9099;display:flex;align-items:center;gap:8px}.cmg-grl u{display:inline-block;width:22px;border-top:2px dashed #8A9099}
+@media (prefers-color-scheme:dark){.cgx-nums>*,.cgx-cam,.cgx-gc,.cgx-mais,.cgx-vz,.cgx-shc,.cmg-gr,.cgx-x{background:var(--surface,#1E2427)}.cgx-gf,.cgx-itf{background:#2A3236}.cgx-seg{background:#2A3236}.cgx-seg button[aria-pressed="true"]{background:#1E2427;color:#EEF1F2}.cgx-tl span{background:transparent}.cgx-bar{background:#333C41}.cgx-bar i{background:#CBD3D6}.cmg-fx{background:#3A2F14;color:#F2C46B;border-color:#5A4720}}`; document.head.appendChild(st); }

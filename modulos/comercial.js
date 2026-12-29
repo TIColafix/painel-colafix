@@ -81,7 +81,9 @@
     const cp=alvo(); ligaPrev(cp);
     const topo=`<div class="head"><div><div class="eyebrow">COMERCIAL · PREVISÃO DE VENDA</div><h1>Previsão de venda</h1></div>${mesNav(cp,'cm2-mesv',addM(cur,-12),addM(cur,3))}</div>`;
     if(!(baseOk()&&O.histOk)) return topo+'<section class="card"><div class="empty">Carregando…</div></section>';
-    return topo+(perfil()==='comgestor'?'':avisoDados())+(O.det?vPrev3(cp):vPlan(cp)); }
+    return topo+(perfil()==='comgestor'?'':avisoDados())+(detAgora()?(vGestor()?'<div class="cm2-bar cmg-pl"><button class="lnk" data-act="cm2-vdet">Ver como a planilha ›</button></div>':'')+vPrev3(cp):vPlan(cp)); }
+  /* 29/12: o gestor comercial no celular e no tablet abre a previsão nos cartões por tipo; "ver a planilha" troca */
+  function detAgora(){ if(O.det!=null) return !!O.det; try{ return perfil()==='comgestor'&&!P.dono()&&matchMedia('(max-width:1100px)').matches; }catch(e){ return false; } }
 
   function vPrev(cp){ const D=O.prev[cp]; if(D===null||D===undefined) return '<section class="card"><div class="empty">Carregando…</div></section>';
     const C=calc(cp), st=D.st||'', ed=podeEd(D), [stT,stC]=ST[st]||ST[''], q=O.q.trim().toLowerCase();
@@ -600,13 +602,13 @@
       if(a==='cm2-rel'){ P.go(b.dataset.v); return; }
       if(a==='cm2-cc'){ O.cc=b.dataset.v; if(b.dataset.ir){ O.cs='prod'; } O.cq=''; P.render(); try{ window.scrollTo(0,0); }catch(e){} return; }
       if(a==='cm2-cxls'){ await consXls(); return; } if(a==='cm2-mxls'){ await mesXls(); return; }
-      if(a==='cm2-vdet'){ O.det=!O.det; P.render(); return; }
+      if(a==='cm2-vdet'){ O.det=!detAgora(); P.render(); return; }
       if(a==='cm2-usa'){ O.ed[cp+'|'+b.dataset.v]=(C.xs.find(r=>r.c===b.dataset.v)||{}).s||0; salvaEd(cp); P.render(); return; }
       if(a==='cm2-usavaz'){ let n=0; C.xs.forEach(r=>{ if(val(D,r)==null){ O.ed[cp+'|'+r.c]=r.s; n++; } }); salvaEd(cp); P.toast(n?n+' item(ns) preenchidos com a sugestão.':'Nenhum item vazio.'); P.render(); return; }
       if(a==='cm2-env'){ const vz=C.xs.filter(r=>val(D,r)==null).length; if(vz&&!confirm(vz+' item(ns) estão sem previsão (contam como zero). Enviar assim mesmo?')) return;
         clearTimeout(tGr); await flush(cp); await grava(cp,{st:'enviada',enviada:{em:new Date().toISOString(),por:eu()},devolvida:null},'Enviada para aprovação'); P.toast('Enviada para o gestor comercial.'); return; }
-      if(a==='cm2-apr'){ if(!confirm('Aprovar a previsão de '+mL(cp)+'?')) return; await flush(cp); await grava(cp,{st:'aprovada',aprovada:{em:new Date().toISOString(),por:eu()}},'Aprovada'); P.toast('Previsão aprovada.'); return; }
-      if(a==='cm2-dev'){ const m=prompt('Por que está devolvendo? (a analista vê este motivo)'); if(!m) return; await flush(cp); await grava(cp,{st:'devolvida',devolvida:{em:new Date().toISOString(),por:eu(),mot:m}},'Devolvida: '+m); P.toast('Devolvida para a analista.'); return; }
+      if(a==='cm2-apr'){ if(!confirm('Aprovar a previsão de '+mL(cp)+'?')) return; await flush(cp); await grava(cp,{st:'aprovada',aprovada:{em:new Date().toISOString(),por:eu()}},'Aprovada'); O.gAp=false; O.gApOk=cp; P.toast('Previsão aprovada.'); return; }
+      if(a==='cm2-dev'){ const m=prompt('Por que está devolvendo? (a analista vê este motivo)'); if(!m) return; O.gAp=false; await flush(cp); await grava(cp,{st:'devolvida',devolvida:{em:new Date().toISOString(),por:eu(),mot:m}},'Devolvida: '+m); P.toast('Devolvida para a analista.'); return; }
       if(a==='cm2-lan'){ await grava(cp,{st:'lancada',lancada:{em:new Date().toISOString(),por:eu()}},'Lançada no Focco'); P.toast('Marcada como lançada no Focco.'); return; }
       if(a==='cm2-reab'){ if(!confirm('Reabrir a previsão de '+mL(cp)+' para a analista ajustar?')) return; await grava(cp,{st:'rascunho'},'Reaberta'); return; }
       if(a==='cm2-xls'){ await xls(cp); return; } if(a==='cm2-pdf'){ await pdf(cp); return; }
@@ -646,10 +648,10 @@
 
   /* ---------- 01/12: telas do Comercial na lateral, embaixo de "Comercial" (como o RH e o gestor) ---------- */
   const CNIC={cominicio:'grid',comprev:'grafico',comfech:'check',compxf:'lista',comcons:'lupa',comcom:'analise',comdia:'relogio',comimp:'baixar'};
-  function navCom(){ const nl=document.getElementById('navlist'); if(!nl) return; const TL=Object.keys(TELAS_C), aqui=TL.includes(P.S.view);
+  function navCom(){ const nl=document.getElementById('navlist'); if(!nl) return; const TL=(()=>{ const k=Object.keys(TELAS_C); if(!vGestor()) return k; const F=['comgest','comcarg','comprev','commeses']; return F.concat(k.filter(v=>!F.includes(v))); })(), aqui=TL.includes(P.S.view);
     const ms=P.modsVis?P.modsVis():[], solo=ms.length===1&&ms[0]==='comercial';
     document.body.classList.toggle('com-lat',aqui); if(!aqui){ nl.querySelectorAll('.com-sub').forEach(x=>x.remove()); return; }
-    const cv=P.S.view==='comdia'?'comcom':P.S.view, itens=TL.filter(v=>P.viewOk(v)&&TELAS_C[v].menu!==false).map(v=>v==='comtv'?`<a class="navbtn ${solo?'':'gxg-si'}" href="${esc(location.pathname+'?tv=comercial')}" target="_blank" rel="noopener" title="Abre numa aba nova, em tela inteira, para levar à TV">${solo?P.ic(CNIC[v]||'grid',18):''}<span>${esc(TELAS_C[v].nome)} ↗</span></a>`:`<button class="navbtn ${solo?'':'gxg-si'}" data-go="${v}" ${cv===v?'aria-current="page"':''}>${solo?P.ic(CNIC[v]||'grid',18):''}<span>${esc(TELAS_C[v].nome)}</span></button>`).join(''); /* 03/12: a TV Comercial abre numa aba nova (?tv=comercial), como a TV do diário */
+    const cv=P.S.view==='comdia'?'comcom':P.S.view, itens=TL.filter(v=>P.viewOk(v)&&TELAS_C[v].menu!==false&&(!['comgest','comcarg','commeses'].includes(v)||vGestor())).map(v=>v==='comtv'?`<a class="navbtn ${solo?'':'gxg-si'}" href="${esc(location.pathname+'?tv=comercial')}" target="_blank" rel="noopener" title="Abre numa aba nova, em tela inteira, para levar à TV">${solo?P.ic(CNIC[v]||'grid',18):''}<span>${esc(TELAS_C[v].nome)} ↗</span></a>`:`<button class="navbtn ${solo?'':'gxg-si'}" data-go="${v}" ${cv===v?'aria-current="page"':''}>${solo?P.ic(CNIC[v]||'grid',18):''}<span>${esc(TELAS_C[v].nome)}</span></button>`).join(''); /* 03/12: a TV Comercial abre numa aba nova (?tv=comercial), como a TV do diário */
     if(solo){ if(nl.dataset.com!==itens||!nl.querySelector('[data-go="comprev"]')){ nl.dataset.com=itens; nl.innerHTML=itens; } const lb=nl.previousElementSibling; if(lb&&lb.classList.contains('modulo')) lb.textContent='COMERCIAL'; return; }
     const bt=nl.querySelector('[data-mod="comercial"]'); if(!bt) return; let sub=bt.nextElementSibling;
     if(!(sub&&sub.classList.contains('com-sub'))){ sub=document.createElement('div'); sub.className='gxg-sub com-sub'; bt.after(sub); }
@@ -877,12 +879,88 @@ body.com-lat .head:has(.cm2-mn) h1{display:none}body.com-lat .head:has(.cm2-mn) 
 
   const relAbas=v=>`<div class="cm2-ab cm2-relab">${[['comcom','Produção × Comercial (mês)'],['comdia','Como foi o dia']].map(([k,t])=>`<button class="${v===k?'on':''}" data-act="cm2-rel" data-v="${k}">${t}</button>`).join('')}</div>`;
   /* 02/12: a Previsão de venda é a primeira tela; "Como foi o mês" (fechamento) é nova; o Início antigo saiu da lateral */
+
+  /* ---------- 29/12/2026 ("refazer o login do gestor comercial, mais fácil e bonito como o tablet do supervisor; ela vai usar mais no
+     celular e no tablet; precisa ser fácil de entender"): tela inicial própria do gestor comercial (perfil comgestor), no jeito do tablet
+     do supervisor (js/99f): números grandes no alto, uma faixa com o que é com ela (aprovar a previsão, com os botões grandes Aprovar /
+     Devolver), um cartão por tipo com a barra do mês e o traço de onde deveria estar, e atalhos grandes. Abre sozinha no login dela.
+     No celular e no tablet, a Previsão do gestor abre nos cartões por tipo (vPrev3) e não na planilha. ---------- */
+  const vGestorPerfil=()=>perfil()==='comgestor'&&!P.dono();
+  const gestMes=()=>{ const cur=hojeM(), prox=addM(cur,1); ligaPrev(cur); ligaPrev(prox); const Dc=O.prev[cur]; return Dc&&Dc.st==='enviada'?cur:prox; };
+  const hrAgora=()=>{ const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
+  function vGest(){ liga(); const nm=String(P.nomeDe(P.S.uid)||'').split(' ')[0], h=new Date().getHours(), oi=(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+(nm?', '+nm:'');
+    const topo=P.cgTopo?P.cgTopo(oi):`<div class="cmg-top"><h1>${esc(oi)}</h1></div>`;
+    /* a previsão: faixa fina quando a analista envia; tocar abre o cartão grande com Aprovar / Devolver */
+    let vez='';
+    if(baseOk()&&O.histOk){ const tm=gestMes(), D=O.prev[tm];
+      if(D&&(D.st||'')==='enviada'&&gestor()){ const ml=MESL[+tm.slice(5,7)-1];
+        if(O.gAp){ const C=calc(tm), tS=C.xs.reduce((a,r)=>{ const it=(D.itens||{})[r.c]; return a+(it&&it.v!=null?N(it.v):N(r.s)); },0);
+          return `<div class="cmg">${topo}<button class="cmg-volta" data-act="cmg-apv" data-v="0">‹ Voltar</button><section class="cmg-vez ag" role="status"><small>PRECISA DE VOCÊ</small><h2>Aprovar a previsão de ${esc(ml)}</h2><p class="cmg-q"><b>${fN(tS)}</b> sacos</p>
+            <div class="cmg-bts"><button class="cmg-bt ok" data-act="cm2-apr" data-cmg-cp="${tm}">✓ Aprovar</button><button class="cmg-bt no" data-act="cm2-dev" data-cmg-cp="${tm}">Devolver</button></div>
+            <button class="cmg-bt sec" data-act="cmg-ver" data-v="${tm}">Ver os produtos antes</button></section></div>`; }
+        vez=`<button class="cmg-fx" data-act="cmg-apv" data-v="1"><span class="cmg-fxi" aria-hidden="true">${P.ic('calendario',22)}</span><span class="cmg-fxt"><b>Previsão de ${esc(ml)}</b><small>esperando você aprovar</small></span><span class="cmg-fxa">Abrir ›</span></button>`; }
+      else if(D&&O.gApOk===tm){ vez=`<div class="cmg-fx ok" role="status"><span class="cmg-fxi" aria-hidden="true">✓</span><span class="cmg-fxt"><b>Previsão de ${esc(MESL[+tm.slice(5,7)-1])} aprovada</b><small>a analista lança no Focco</small></span></div>`; } }
+    return `<div class="cmg">${topo}${P.cgResumo?P.cgResumo():''}${vez}${P.cgHoje?P.cgHoje():''}</div>`; }
+  /* 29/12 ("pode ver os meses anteriores"): aba Meses — os 6 últimos meses fechados, vendido × previsto, em barras; tocar abre Como foi o mês */
+  function vMeses(){ liga(); const cur=hojeM();
+    const topo=`<div class="cmg"><div class="cmg-top"><h1>Meses anteriores</h1><span>Quanto foi vendido do que estava previsto</span></div>`;
+    if(!(baseOk()&&O.histOk)) return topo+'<section class="cmg-vez"><h2>Carregando…</h2></section></div>';
+    const ms=[6,5,4,3,2,1].map(k=>addM(cur,-k)).map(m=>{ let v=0,p=0; univ().its.forEach(x=>{ const a=vend(x.c,m), b=prevF(x.c,m); if(a!=null) v+=a; if(b!=null) p+=b; }); return {m,v,p,a:p?v/p:null}; }).filter(z=>z.v>0);
+    if(!ms.length) return topo+'<section class="cmg-vez"><h2>Ainda sem meses fechados no painel.</h2></section></div>';
+    const tom=a=>a==null?'':a>=1.15?'info':a<=.85?'warn':'ok', mx=Math.max(1.3,...ms.map(z=>z.a||0)), ml=m=>MES[+m.slice(5,7)-1];
+    const graf=`<section class="cmg-gr" aria-label="Vendido do previsto por mês"><div class="cmg-grb">${ms.map(z=>`<button class="cmg-grc ${tom(z.a)}" data-act="cm3-irf" data-v="${z.m}" aria-label="${esc(MESL[+z.m.slice(5,7)-1])}: ${z.a==null?'sem previsão':Math.round(z.a*100)+'% do previsto'}"><b>${z.a==null?'—':Math.round(z.a*100)+'%'}</b><span><i style="height:${z.a==null?2:Math.max(4,z.a/mx*100)}%"></i></span><small>${esc(ml(z.m))}</small></button>`).join('')}<u style="bottom:${Math.round(24+150/mx)}px" aria-hidden="true"></u></div><p class="cmg-grl"><u></u> 100% do previsto</p></section>`;
+    const lst=`<div class="cmg-fams" role="list">${ms.slice().reverse().map(z=>{ const c=tom(z.a), t=z.a==null?'Sem previsão':z.a>=1.15?'Vendeu mais que o previsto':z.a<=.85?'Vendeu menos que o previsto':'Vendeu o previsto';
+      return `<button class="cmg-fam ${c}" data-act="cm3-irf" data-v="${z.m}"><span class="cmg-fn"><b>${esc(MESL[+z.m.slice(5,7)-1].replace(/^./,x=>x.toUpperCase()))}${z.m.slice(0,4)!==cur.slice(0,4)?' de '+z.m.slice(0,4):''}</b><em>${esc(t)}</em><small class="cmg-ms">${fN(z.v)} de ${z.p?fN(z.p):'—'} sacos</small></span><b class="cmg-fp">${z.a==null?'—':Math.round(z.a*100)+'%'}</b></button>`; }).join('')}</div>`;
+    return topo+graf+lst+'</div>'; }
+  document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-cmg-cp]'); if(b){ O.cp=b.dataset.cmgCp; O.ed={}; } },true);
+  document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="cmg-"]'); if(!b) return; const a=b.dataset.act;
+    if(a==='cmg-fam'){ O.acp=hojeM(); O.afam=b.dataset.v; O.af=''; O.aq=''; O.acPcp=false; P.go('compxf'); try{ window.scrollTo(0,0); }catch(e){} }
+    if(a==='cmg-apv'){ O.gAp=b.dataset.v==='1'; P.render(); try{ window.scrollTo(0,0); }catch(e){} }
+    if(a==='cmg-ver'){ O.gAp=false; O.cp=b.dataset.v; O.ed={}; O.det=true; O.gf=''; P.go('comprev'); try{ window.scrollTo(0,0); }catch(e){} } });
+  /* o login dela abre aqui; a barra de baixo do celular fica Início · Previsão · Mês · Fechamento · Mais */
+  /* a primeira tela e a barra de baixo do celular do gestor ficam em js/101-comgestor.js (as funções do painel não são globais) */
+  { let n=0; const t=setInterval(()=>{ n++; try{ const A=P.S.acs; if(A&&A.doc){ clearInterval(t); if(vGestorPerfil()&&P.viewOk('comgest')&&(P.S.view==='modulos'||P.S.view==='comprev'||!P.viewOk(P.S.view))) P.go('comgest'); } }catch(e){} if(n>60) clearInterval(t); },500); }
+  { const st=document.createElement('style'); st.id='cmg-css'; st.textContent=`
+.cmg{--cg-ink:#2C2D33;--cg-mu:#6B727C;--cg-ln:#E4E7EB;--cg-ok:#2E8B62;--cg-no:#B3373A;--cg-in:#3A6EA5;display:flex;flex-direction:column;gap:18px;max-width:720px;margin:0 auto;font-size:17px;color:var(--cg-ink)}
+.cmg-top{padding:4px 2px 0}.cmg-top small{font-size:12.5px;font-weight:700;letter-spacing:.2em;color:#8A9099}.cmg-top h1{margin:6px 0 0;font-size:31px;line-height:1.15;font-weight:600;letter-spacing:-.015em;color:var(--cg-ink)}
+.cmg-mbar{display:block;width:48px;height:3px;border-radius:3px;background:#E3343A;margin:12px 0 10px}.cmg-top span{display:block;color:var(--cg-mu);font-size:17px}.cmg-top span::first-letter{text-transform:uppercase}
+.cmg-vez,.cmg-mes,.cmg-fams{background:#fff;border:1px solid var(--cg-ln);border-radius:22px;box-shadow:0 14px 34px rgba(44,45,51,.07),0 1px 2px rgba(44,45,51,.04)}
+.cmg-vez{padding:22px 24px;display:flex;flex-direction:column;gap:8px}.cmg-vez small{font-size:12.5px;font-weight:700;letter-spacing:.18em}.cmg-vez h2{margin:0;font-size:24px;line-height:1.25;font-weight:600;letter-spacing:-.01em}.cmg-vez p{margin:0;font-size:18px;color:var(--cg-mu)}
+.cmg-vez.ag{background:linear-gradient(150deg,#2C2D33 0%,#44474E 100%);border-color:transparent;color:#fff;box-shadow:0 20px 44px rgba(44,45,51,.28)}.cmg-vez.ag small{color:#F2C46B}.cmg-vez.ag h2{color:#fff}
+.cmg-q{font-size:20px!important;color:rgba(255,255,255,.78)!important;margin:4px 0 6px!important}.cmg-q b{font-size:46px;font-weight:700;color:#fff;letter-spacing:-.02em;font-variant-numeric:tabular-nums}
+.cmg-bts{display:grid;grid-template-columns:1fr 1fr;gap:12px}
+.cmg-bt{min-height:68px;border:0;border-radius:16px;font:inherit;font-size:21px;font-weight:700;cursor:pointer;color:#fff;touch-action:manipulation;letter-spacing:.005em;transition:transform .08s,filter .15s}.cmg-bt:active{transform:scale(.98)}.cmg-bt:hover{filter:brightness(1.06)}
+.cmg-bt.ok{background:var(--cg-ok);box-shadow:0 8px 20px rgba(46,139,98,.35)}.cmg-bt.no{background:var(--cg-no);box-shadow:0 8px 20px rgba(179,55,58,.3)}
+.cmg-bt.sec{min-height:56px;margin-top:4px;background:transparent;color:#fff;border:1.5px solid rgba(255,255,255,.34);font-size:18px;font-weight:600}
+.cmg-vez.ok{flex-direction:row;align-items:center;gap:16px}.cmg-ck{flex:0 0 52px;height:52px;border-radius:50%;display:grid;place-items:center;background:#E6F4EC;color:var(--cg-ok);font-size:26px;font-weight:700}.cmg-vez.ok h2{color:var(--cg-ok)}
+.cmg-mes{display:flex;flex-direction:column;align-items:flex-start;gap:10px;text-align:left;padding:22px 24px 24px;font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}
+.cmg-mes small{font-size:12.5px;font-weight:700;letter-spacing:.18em;color:#8A9099}.cmg-pc{font-size:66px;line-height:1;font-weight:700;letter-spacing:-.03em;color:var(--cg-ink);font-variant-numeric:tabular-nums}
+.cmg-l1{font-size:19px;color:var(--cg-mu)}.cmg-l1 b{color:var(--cg-ink);font-weight:700}.cmg-l2{font-size:15px;color:#8A9099}
+.cmg-bar{display:block;width:100%;height:10px;border-radius:99px;background:#EDEFF2;overflow:hidden;margin:2px 0}.cmg-bar i{display:block;height:100%;border-radius:99px;background:#9AA0A8}
+.cmg-j{display:inline-flex;align-items:center;gap:10px;font-size:19px;font-weight:700;border-radius:99px;padding:8px 16px 8px 12px;background:#F1F2F4;color:#4A4F57}.cmg-j::before{content:'';width:11px;height:11px;border-radius:50%;background:currentColor}
+.cmg-mes.ok .cmg-bar i{background:var(--cg-ok)}.cmg-mes.ok .cmg-j{background:#E6F4EC;color:#21704D}
+.cmg-mes.warn .cmg-bar i{background:var(--cg-no)}.cmg-mes.warn .cmg-j{background:#FBEAEA;color:#A42A2F}
+.cmg-mes.info .cmg-bar i{background:var(--cg-in)}.cmg-mes.info .cmg-j{background:#E7EFF8;color:#2F5D8F}
+.cmg-h2{margin:8px 2px -6px;font-size:13px;font-weight:700;letter-spacing:.18em;text-transform:uppercase;color:#8A9099}
+.cmg-fams{display:flex;flex-direction:column;overflow:hidden;padding:4px 0}
+.cmg-fam{display:flex;align-items:center;gap:16px;min-height:88px;text-align:left;background:transparent;border:0;padding:12px 22px;font:inherit;color:inherit;cursor:pointer;touch-action:manipulation}.cmg-fam+.cmg-fam{border-top:1px solid #EEF0F2}.cmg-fam:active{background:#F7F8FA}
+.cmg-ft{flex:0 0 64px;height:64px;border-radius:16px;background:#F5F6F8;display:grid;place-items:center;overflow:hidden}.cmg-ft img{width:60px;height:60px;object-fit:contain}
+.cmg-mono{font-size:20px;font-weight:700;color:#5A616B;letter-spacing:.02em;background:linear-gradient(150deg,#F3F4F6,#E6E8EC)}
+.cmg-fn{flex:1 1 auto;display:flex;flex-direction:column;gap:4px;min-width:0}.cmg-fn b{font-size:19px;font-weight:600;letter-spacing:-.005em}.cmg-fn em{font-style:normal;font-size:15.5px;font-weight:600;color:var(--cg-mu);display:flex;align-items:center;gap:8px}.cmg-fn em::before{content:'';flex:0 0 9px;height:9px;border-radius:50%;background:#B9BEC5}
+.cmg-ms{font-size:14.5px;color:#8A9099}
+.cmg-fp{font-size:28px;font-weight:700;letter-spacing:-.02em;color:var(--cg-ink);font-variant-numeric:tabular-nums}
+.cmg-fam.ok em{color:#21704D}.cmg-fam.ok em::before{background:var(--cg-ok)}.cmg-fam.warn em{color:#A42A2F}.cmg-fam.warn em::before{background:var(--cg-no)}.cmg-fam.info em{color:#2F5D8F}.cmg-fam.info em::before{background:var(--cg-in)}
+.cmg-pl{justify-content:flex-end;margin:-6px 0 8px}.cmg-pl .lnk{font-size:15px;font-weight:700}
+body.cmg-on #tp-busca,body.cmg-on #tp-ajuste,body.cmg-on #tp-sino{display:none!important}
+@media (max-width:520px){.cmg{gap:16px}.cmg-top h1{font-size:27px}.cmg-vez,.cmg-mes{padding:20px}.cmg-pc{font-size:58px}.cmg-bt{font-size:20px}.cmg-fam{padding:12px 16px;gap:14px}.cmg-ft{flex-basis:56px;height:56px}.cmg-ft img{width:52px;height:52px}.cmg-fn b{font-size:18px}.cmg-fp{font-size:25px}}
+@media (prefers-color-scheme:dark){.cmg{--cg-ink:#EEF1F2;--cg-mu:#A9B1B6;--cg-ln:#333C41}.cmg-vez:not(.ag),.cmg-mes,.cmg-fams{background:var(--surface,#1E2427)}.cmg-bar{background:#333C41}.cmg-ft{background:#2A3236}.cmg-fam+.cmg-fam{border-top-color:#2A3236}.cmg-j{background:#2A3236;color:#CBD3D6}}`; document.head.appendChild(st); }
+
   const TELAS_C={ comprev:{ nome:'Previsão de venda', mob:'Previsão', render:vTela }, comfech:{ nome:'Como foi o mês', mob:'Fechamento', render:vFech },
     compxf:{ nome:'Como está o mês', mob:'Mês', render:vAcomp }, comcons:{ nome:'Consultar vendas', mob:'Consulta', render:vCons },
     comcom:{ nome:'Relatórios', mob:'Relatórios', render:()=>vAnl('anlcom',relAbas('comcom')) }, comdia:{ nome:'Como foi o dia', mob:'Dia', menu:false, render:()=>vAnl('anlcomdia',relAbas('comdia')) },
     comtv:{ nome:'TV Comercial (teste)', mob:'TV', render:()=>window.ComTV?window.ComTV.render():'<div class="empty">Carregando…</div>' },
     commeta:{ nome:'Metas', mob:'Metas', render:()=>window.ComTV?window.ComTV.renderMetas():'<div class="empty">Carregando…</div>' },
-    comimp:{ nome:'Importar do Focco', mob:'Importar', render:vImp }, cominicio:{ nome:'Início', mob:'Início', menu:false, render:vInicio } };
+    comimp:{ nome:'Importar do Focco', mob:'Importar', render:vImp }, cominicio:{ nome:'Início', mob:'Início', menu:false, render:vInicio }, comgest:{ nome:'Hoje', mob:'Hoje', render:vGest }, comcarg:{ nome:'Cargas', mob:'Cargas', render:()=>P.cgCargas?P.cgCargas():'<div class="empty">Carregando…</div>' }, commeses:{ nome:'Meses anteriores', mob:'Meses', render:vMeses } };
   Object.values(TELAS_C).forEach(t=>{ const r=t.render; t.render=()=>{ queueMicrotask(navCom); return r(); }; });
   P.registrarModulo({ id:'comercial', nome:'Comercial', ic:'grafico', telas:TELAS_C, iniciar:()=>{} });
   window.__comercial={O,calc,lerArq,mesDe,alvo,frescor,univ,duM,tipoDe,sugNova,baseDe};

@@ -1943,6 +1943,8 @@
           const S2=o.ja&&P.agSomaItens?P.agSomaItens([{c:o.c,d:o.d,un:o.un,q:o.ja}]):null;
           return {c:o.c,d:o.d,un:o.un,q:o.q,pal:S1&&S1.pal||0,ja:o.ja||0,jaPal:S2&&S2.pal||0,cam:o.cam?o.cam.size:(o.cs?o.cs.size:0),pd:o.pd||{},est,produzir:est==null?null:Math.max(0,o.q-Math.max(0,est))}; }).sort((a,b)=>b.q-a.q)}; }
       catch(e){ console.warn('[bordo] sai',e); return {dias:[],nC:0,semIt:0,ls:[]}; } finally{ B.rk=sal; } } };
+  /* 29/12: hora da última leitura do robô das cargas (cargasfocco/gerenciar), para o Início do gestor comercial dizer se está em dia */
+  P.bordoSup.lido=()=>{ const g=B.ger||{}; return g.lido||g.em||''; };
   P.bordoSep={B,iniciar:()=>iniciar(),ouvir:(k,mk,cb)=>ouvir(k,mk,cb),cargaDe:e=>cargaDaEnt0(e),palSc:(q,pp,un)=>palSc(q,pp,un),vivos:xs=>vivos(xs),hm:x=>hm(x),eu:()=>eu(),pode:()=>pode()};
   /* 28/11/2026: o Agendamentos confirma a data e libera a solicitação do representante pelos mesmos passos do "Liberar" daqui */
   P.bordoSolDe=peds=>{ const ps=(peds||[]).map(String); return (B.sol||[]).filter(s=>s.aberto!==false&&s.st!=='cancelado'&&(s.peds||[]).some(p=>ps.includes(String(p)))); };

@@ -5,7 +5,7 @@
 const cgOn=()=>{ try{ const A=S.acs; if(!A) return false; if(A.doc&&A.doc.perfil==='comgestor'&&!A.dono) return true; return !!(A.dono&&window.__comercial&&window.__comercial.O&&window.__comercial.O.vg); }catch(e){ return false; } };
 { const _pv=primeiraView; primeiraView=function(){ try{ if(cgOn()&&!S.acs.dono&&VIEWS.comgest&&viewOk('comgest')) return 'comgest'; }catch(e){} return _pv.apply(this,arguments); }; }
 { const _mt=mTabs; mTabs=function(m){ let r=_mt.apply(this,arguments); try{ if(m&&(m.id||m)==='comercial'&&Array.isArray(r)){ r=r.filter(v=>v!=='comgest'); r=r.filter(v=>!['comcarg','commeses'].includes(v)); if(cgOn()&&VIEWS.comgest){ r=['comgest','comcarg','comprev','commeses'].filter(v=>v==='comgest'||v==='comcarg'||v==='commeses'||r.includes(v)); } /* 29/12 ("é para um senhor de idade, como o Fernando"): só 4 botões, sem o Mais */ } }catch(e){} return r; }; }
-{ const _rn=renderNav; renderNav=function(){ const r=_rn.apply(this,arguments); try{ document.body.classList.toggle('cmg-on',!!(cgOn()&&S.acs&&!S.acs.dono)); }catch(e){} return r; }; }
+{ const _rn=renderNav; renderNav=function(){ const r=_rn.apply(this,arguments); try{ const on=!!(cgOn()&&S.acs&&!S.acs.dono); document.body.classList.toggle('cmg-on',on); document.body.classList.toggle('cgx-full',on&&['comgest','comcarg','commeses'].includes(S.view)); }catch(e){} return r; }; }
 /* foto do cadastro de itens para os módulos (itemfotos/<código>; lida uma vez por código, S.itFoto) */
 try{ window.Painel.itFoto=c=>{ const k=String(c||'').toUpperCase(); try{ itFotoLe(k); }catch(e){} return S.itFoto?S.itFoto[k]:undefined; }; }catch(e){}
 
@@ -27,28 +27,36 @@ const cgHm=iso=>{ const d=new Date(iso); return isNaN(d)?'':String(d.getHours())
 function cgFoto(c,d,cls){ const k=String(c||'').toUpperCase(); try{ itFotoLe(k); }catch(e){} const f=S.itFoto&&S.itFoto[k];
   return typeof f==='string'&&f?`<span class="${cls}"><img src="${esc(f)}" alt=""></span>`:`<span class="${cls} cgx-sem" aria-hidden="true">${esc(cgNome(d).replace(/^(ARGAMASSA|REJUNTE|ARG|REJ)\s+/i,'').slice(0,2).toUpperCase()||k.slice(0,2))}</span>`; }
 function cgB(){ const B=window.Painel&&Painel.bordoSup; if(!B) return null; B.iniciar(); return B.pronto()?B:null; }
-function cgTopo(oi){ const B=cgB(), ag=new Date(), li=B&&B.lido?B.lido():'', ms=li?Date.now()-new Date(li).getTime():null, ok=ms!=null&&ms<20*60000;
+/* 29/12 13h21 ("o layout ainda incomoda; gostaria de um layout de app premium"): cabeçalho grafite de ponta a ponta (sem o topo do painel),
+   com a marca, o avatar (abre Ajustes/Sair), a saudação, "ao vivo" pela leitura do robô e, no Hoje, os 3 números em placas de vidro;
+   o conteúdo sobe por cima da curva; barra de baixo flutuante; nomes de cliente e produto em letra normal (não tudo maiúsculo). */
+const CG_MIN=new Set(['de','da','do','das','dos','e','em','para']), CG_UN={KG:'kg',G:'g',SC:'sc',UN:'un',L:'L',ML:'ml',MM:'mm',CM:'cm'};
+function cgTit(t){ return String(t||'').trim().split(/\s+/).map((w,i)=>{ const u=w.toUpperCase(), l=w.toLowerCase();
+  if(CG_UN[u]) return CG_UN[u]; if(/\d/.test(w)) return u; if(i&&CG_MIN.has(l)) return l; if(w.length<=2&&/^[A-ZÀ-Ú]+$/i.test(w)) return u; return l.charAt(0).toUpperCase()+l.slice(1); }).join(' '); }
+function cgIni(){ const n=String((S.nomes&&S.nomes[S.uid])||(S.perfil&&S.perfil.nome)||(window.Painel&&Painel.nomeDe?Painel.nomeDe(S.uid):'')||'').trim().split(/\s+/); return ((n[0]||'')[0]||'')+((n[1]||'')[0]||''); }
+function cgTopo(oi,o){ o=o||{}; const B=cgB(), ag=new Date(), li=B&&B.lido?B.lido():'', ms=li?Date.now()-new Date(li).getTime():null, ok=ms!=null&&ms<20*60000;
   const dia=ag.toLocaleDateString('pt-BR',{weekday:'long',day:'numeric',month:'long'});
-  return `<header class="cgx-top"><div><small>${esc(dia.replace(/^./,x=>x.toUpperCase()))}</small><h1>${esc(oi)}</h1></div><div class="cgx-hr"><b data-cgx-hr>${cgHm(ag.toISOString())}</b>${li?`<small class="${ok?'ok':'w'}">${ok?'● atualizado '+cgHm(li):'● robô parado desde '+cgHm(li)}</small>`:''}</div></header>`; }
+  return `<header class="cgx-hero"><div class="cgx-hb"><span class="cgx-mk"><i></i>COLAFIX</span><span class="cgx-hr"><b data-cgx-hr>${cgHm(ag.toISOString())}</b><button class="cgx-av" data-go="ajustes" aria-label="Meus ajustes e sair">${esc(cgIni().toUpperCase()||'•')}</button></span></div>
+    <small class="cgx-dia">${esc(o.sub||dia.replace(/^./,x=>x.toUpperCase()))}</small><h1>${esc(oi)}</h1>${li&&o.live!==false?`<span class="cgx-live ${ok?'ok':'w'}"><i></i>${ok?'Ao vivo · atualizado '+cgHm(li):'Robô parado desde '+cgHm(li)}</span>`:''}${o.stats?cgResumo():''}</header>`; }
 setInterval(()=>{ document.querySelectorAll('[data-cgx-hr]').forEach(e=>{ e.textContent=cgHm(new Date().toISOString()); }); },20000);
 function cgDados(){ const B=cgB(); if(!B) return null; try{ return {B,R:B.sai('hoje'),Pt:B.patio()}; }catch(e){ return null; } }
-function cgResumo(){ const D=cgDados(); if(!D) return '<div class="cgx-nums"><div><b>…</b><span>carregando as cargas</span></div></div>';
+function cgResumo(){ const D=cgDados(); if(!D) return '<div class="cgx-nums"><div><b>…</b><span>carregando</span></div></div>';
   const q=D.R.ls.reduce((a,o)=>a+(+o.q||0),0), ja=D.R.ls.reduce((a,o)=>a+(+o.ja||0),0);
-  return `<div class="cgx-nums"><button data-go="comcarg"><b>${cgN(D.R.nC)}</b><span>carga${D.R.nC===1?'':'s'} hoje</span></button><button data-go="comcarg"><b>${cgN(D.Pt.length)}</b><span>no pátio</span></button><button data-go="comcarg" class="${q&&ja>=q?'ok':ja?'ok':''}"><b>${cgN(ja)}</b><span>de ${cgN(q)} sc saíram</span></button></div>`; }
+  return `<div class="cgx-nums"><button data-go="comcarg"><b>${cgN(D.R.nC)}</b><span>carga${D.R.nC===1?'':'s'} hoje</span></button><button data-go="comcarg"><b>${cgN(D.Pt.length)}</b><span>no pátio</span></button><button data-go="comcarg"><b>${cgN(ja)}</b><span>de ${cgN(q)} sc saíram</span></button></div>`; }
 const cgEt=c=>{ const e=c.et||{}; return [['Separado',!!e.sep],['Faturado',!!e.fat],['Carregado',!!e.carr]]; };
 function cgLinhaT(c){ const ets=cgEt(c); return `<div class="cgx-tl" aria-label="${esc(ets.map(([t,v])=>t+(v?' sim':' não')).join(', '))}">${ets.map(([t,v],i)=>`${i?`<i class="${v?'on':''}"></i>`:''}<span class="${v?'on':''}">${v?'✓':''}</span>`).join('')}</div><div class="cgx-tll">${ets.map(([t,v])=>`<small class="${v?'on':''}">${t}</small>`).join('')}</div>`; }
 function cgCartao(c,larg){ const ms=Date.now()-new Date(c.cheg).getTime(), dem=ms>2*36e5, sc=(c.itens||[]).reduce((a,i)=>a+(+i.q||0),0);
   return `<button class="cgx-cam${larg?' larg':''}${dem?' dem':''}" data-act="cgh-cam" data-v="${esc(c.id)}" aria-label="Ver os produtos da carga de ${esc(c.cli||'cliente')}"><span class="cgx-ch"><small>nº ${esc(String(c.ord||'–'))} · há ${cgMin(ms)}</small>${dem?'<em>demorando</em>':c.et&&c.et.carr?'<em class="ok">pronto para sair</em>':''}</span>
-    <b class="cgx-cli">${esc(c.cli||'Cliente não informado')}</b><small class="cgx-mot">${esc(c.mot||'Motorista')}${c.veic?' · '+esc(String(c.veic).toLowerCase()):''}${sc?' · '+cgN(sc)+' sc':''}</small>${cgLinhaT(c)}</button>`; }
+    <b class="cgx-cli">${esc(cgTit(c.cli)||'Cliente não informado')}</b><small class="cgx-mot">${esc(cgTit(c.mot)||'Motorista')}${c.veic?' · '+esc(String(c.veic).toLowerCase()):''}${sc?' · '+cgN(sc)+' sc':''}</small>${cgLinhaT(c)}</button>`; }
 function cgFolha(Pt){ const c=Pt.find(x=>x.id===CGH.cam); if(!c) return '';
   const its=(c.itens||[]).slice().sort((a,b)=>(+b.q||0)-(+a.q||0));
   return `<div class="cgx-sh" role="dialog" aria-modal="true" aria-label="Produtos da carga de ${esc(c.cli||'')}"><button class="cgx-shb" data-act="cgh-cam" data-v="" aria-label="Fechar"></button><div class="cgx-shc"><span class="cgx-gr" aria-hidden="true"></span>
-    <div class="cgx-shh"><div><small>nº ${esc(String(c.ord||''))} · ${esc(c.mot||'')}${c.placa?' · '+esc(c.placa):''}</small><h2>${esc(c.cli||'Cliente não informado')}</h2>${c.carga?`<small>Carga ${esc(c.carga)}${c.emp?' · '+esc(c.emp):''}</small>`:''}</div><button class="cgx-x" data-act="cgh-cam" data-v="">Fechar</button></div>
+    <div class="cgx-shh"><div><small>nº ${esc(String(c.ord||''))} · ${esc(cgTit(c.mot)||'')}${c.placa?' · '+esc(c.placa):''}</small><h2>${esc(cgTit(c.cli)||'Cliente não informado')}</h2>${c.carga?`<small>Carga ${esc(c.carga)}${c.emp?' · '+esc(c.emp):''}</small>`:''}</div><button class="cgx-x" data-act="cgh-cam" data-v="">Fechar</button></div>
     ${cgLinhaT(c)}
-    ${its.length?`<div class="cgx-its">${its.map(i=>`<div class="cgx-it">${cgFoto(i.c,i.d,'cgx-itf')}<span class="cgx-itn"><b>${esc(cgNome(i.d)||i.c)}</b><small>${esc(i.c)}</small></span><span class="cgx-itq"><b>${cgN(i.q)}</b><small>${esc(String(i.un||'sc').toLowerCase())}${i.pal?' · '+cgN(i.pal)+' pal.':''}</small></span></div>`).join('')}</div>`
+    ${its.length?`<div class="cgx-its">${its.map(i=>`<div class="cgx-it">${cgFoto(i.c,i.d,'cgx-itf')}<span class="cgx-itn"><b>${esc(cgTit(cgNome(i.d))||i.c)}</b><small>${esc(i.c)}</small></span><span class="cgx-itq"><b>${cgN(i.q)}</b><small>${esc(String(i.un||'sc').toLowerCase())}${i.pal?' · '+cgN(i.pal)+' pal.':''}</small></span></div>`).join('')}</div>`
       :`<p class="cgx-vz">${c.fora?'Pedido de '+esc(c.fora)+': é de fora do Focco, o sistema não tem os produtos.':'O robô ainda não leu os produtos desta carga.'}</p>`}</div></div>`; }
 function cgSeg(k,ops){ return `<div class="cgx-seg" role="group">${ops.map(([v,t])=>`<button data-act="cgh-${k}" data-v="${v}" aria-pressed="${CGH[k]===v}">${t}</button>`).join('')}</div>`; }
-function cgGrade(ls,n){ return `<div class="cgx-gd">${ls.slice(0,n).map((o,i)=>`<div class="cgx-gc">${cgFoto(o.c,o.d,'cgx-gf')}<span class="cgx-gp">${i+1}º</span><b class="cgx-gn">${esc(cgNome(o.d)||o.c)}</b><span class="cgx-gq"><b>${cgN(o.q)}</b> ${esc(String(o.un||'sc').toLowerCase())}</span></div>`).join('')}</div>`; }
+function cgGrade(ls,n){ return `<div class="cgx-gd">${ls.slice(0,n).map((o,i)=>`<div class="cgx-gc">${cgFoto(o.c,o.d,'cgx-gf')}<span class="cgx-gp">${i+1}º</span><b class="cgx-gn">${esc(cgTit(cgNome(o.d))||o.c)}</b><span class="cgx-gq"><b>${cgN(o.q)}</b> ${esc(String(o.un||'sc').toLowerCase())}</span></div>`).join('')}</div>`; }
 function cgHoje(){ const D=cgDados(); if(!D) return '<section class="cmg-vez"><h2>Carregando as cargas de hoje…</h2></section>';
   const Pt=D.Pt.slice().sort((a,b)=>String(a.cheg).localeCompare(String(b.cheg)));
   const pat=`<div class="cgx-h"><h2>No pátio agora</h2>${Pt.length>1?'<small>deslize ⟷</small>':''}</div>${Pt.length?`<div class="cgx-car">${Pt.map(c=>cgCartao(c)).join('')}</div>`:'<p class="cgx-vz">Nenhum caminhão no pátio agora.</p>'}`;
@@ -60,7 +68,7 @@ function cgCargas(){ const nm=String((S.nomes&&S.nomes[S.uid])||'').split(' ')[0
   const Pt=D.Pt.slice().sort((a,b)=>String(a.cheg).localeCompare(String(b.cheg))), R=D.B.sai(CGH.cper), mx=Math.max(1,...R.ls.map(o=>+o.q||0));
   const pat=`<div class="cgx-h"><h2>No pátio agora · ${Pt.length}</h2></div>${Pt.length?`<div class="cgx-lst">${Pt.map(c=>cgCartao(c,true)).join('')}</div>`:'<p class="cgx-vz">Nenhum caminhão no pátio agora.</p>'}`;
   const lst=`<div class="cgx-h"><h2>Produtos que saem</h2></div>${cgSeg('cper',[['hoje','Hoje'],['amanha','Amanhã'],['prox','5 dias']])}<p class="cgx-sub">${cgN(R.nC)} carga${R.nC===1?'':'s'}${R.semIt?' · '+R.semIt+' ainda sem os produtos lidos':''}</p>
-    ${R.ls.length?`<div class="cmg-fams cgx-rk">${R.ls.map((o,i)=>`<div class="cgx-rr"><span class="cgx-pos">${i+1}</span>${cgFoto(o.c,o.d,'cgx-itf')}<span class="cgx-itn"><b>${esc(cgNome(o.d)||o.c)}</b><i class="cgx-bar"><i style="width:${Math.max(3,Math.round((+o.q||0)/mx*100))}%"></i></i>${CGH.cper==='hoje'?`<small>${o.ja?cgN(o.ja)+' já saíram':'ainda não saiu'}</small>`:''}</span><span class="cgx-itq"><b>${cgN(o.q)}</b><small>${esc(String(o.un||'sc').toLowerCase())}</small></span></div>`).join('')}</div>`:'<p class="cgx-vz">Nenhuma carga agendada neste período.</p>'}`;
+    ${R.ls.length?`<div class="cmg-fams cgx-rk">${R.ls.map((o,i)=>`<div class="cgx-rr"><span class="cgx-pos">${i+1}</span>${cgFoto(o.c,o.d,'cgx-itf')}<span class="cgx-itn"><b>${esc(cgTit(cgNome(o.d))||o.c)}</b><i class="cgx-bar"><i style="width:${Math.max(3,Math.round((+o.q||0)/mx*100))}%"></i></i>${CGH.cper==='hoje'?`<small>${o.ja?cgN(o.ja)+' já saíram':'ainda não saiu'}</small>`:''}</span><span class="cgx-itq"><b>${cgN(o.q)}</b><small>${esc(String(o.un||'sc').toLowerCase())}</small></span></div>`).join('')}</div>`:'<p class="cgx-vz">Nenhuma carga agendada neste período.</p>'}`;
   return `<div class="cmg">${topo}${pat}${lst}${cgFolha(Pt)}</div>`; }
 try{ Object.assign(window.Painel,{cgTopo,cgResumo,cgHoje,cgCargas}); }catch(e){}
 document.addEventListener('click',ev=>{ const b=ev.target.closest&&ev.target.closest('[data-act^="cgh-"]'); if(!b) return; const a=b.dataset.act;
@@ -113,3 +121,43 @@ body.cmg-on #mob-brand .mob-mod,body.cmg-on #tp-tema{display:none!important}
 .cmg-grc.ok span i{background:#2E8B62}.cmg-grc.warn span i{background:#B3373A}.cmg-grc.info span i{background:#3A6EA5}.cmg-grc small{font-size:15px;color:var(--cg-mu);font-weight:600}
 .cmg-grb>u{position:absolute;left:0;right:0;border-top:2px dashed #8A9099;pointer-events:none}.cmg-grl{margin:8px 0 0;font-size:14px;color:#8A9099;display:flex;align-items:center;gap:8px}.cmg-grl u{display:inline-block;width:22px;border-top:2px dashed #8A9099}
 @media (prefers-color-scheme:dark){.cgx-nums>*,.cgx-cam,.cgx-gc,.cgx-mais,.cgx-vz,.cgx-shc,.cmg-gr,.cgx-x{background:var(--surface,#1E2427)}.cgx-gf,.cgx-itf{background:#2A3236}.cgx-seg{background:#2A3236}.cgx-seg button[aria-pressed="true"]{background:#1E2427;color:#EEF1F2}.cgx-tl span{background:transparent}.cgx-bar{background:#333C41}.cgx-bar i{background:#CBD3D6}.cmg-fx{background:#3A2F14;color:#F2C46B;border-color:#5A4720}}`; document.head.appendChild(st); }
+/* visual premium (29/12 13h21): por cima dos estilos de cima */
+{ const st=document.createElement('style'); st.id='cgx-premium'; st.textContent=`
+body.cgx-full header.top{display:none!important}
+body.cgx-full,body.cgx-full .app,body.cgx-full main,body.cgx-full .content{background:#F4F5F7!important}.cgx-car{background:transparent!important;padding:8px 6px 30px!important;margin:-8px -6px -22px!important;width:calc(100% + 12px)!important}
+.cgx-hero{position:relative;color:#fff;background:radial-gradient(120% 90% at 100% 0%,#4A4D56 0%,rgba(74,77,86,0) 60%),linear-gradient(165deg,#24252A 0%,#2E3036 55%,#1C1D21 100%);border-radius:30px;padding:18px 20px 22px;display:flex;flex-direction:column;gap:4px;overflow:hidden;box-shadow:0 24px 48px rgba(28,29,33,.22)}
+.cgx-hero::after{content:'';position:absolute;right:-60px;top:-60px;width:200px;height:200px;border-radius:50%;border:1px solid rgba(255,255,255,.07);pointer-events:none}
+.cgx-hb{display:flex;justify-content:space-between;align-items:center;margin-bottom:14px}
+.cgx-mk{display:inline-flex;align-items:center;gap:8px;font-size:12.5px;font-weight:700;letter-spacing:.32em;color:rgba(255,255,255,.82)}.cgx-mk i{width:9px;height:9px;border-radius:3px;background:#E3343A;transform:rotate(45deg)}
+.cgx-hero .cgx-hr{flex-direction:row;align-items:center;gap:12px}.cgx-hero .cgx-hr b{font-size:17px;font-weight:600;color:rgba(255,255,255,.9)}
+.cgx-av{width:40px;height:40px;border-radius:50%;border:1px solid rgba(255,255,255,.22);background:rgba(255,255,255,.1);color:#fff;font:inherit;font-size:14px;font-weight:700;letter-spacing:.04em;cursor:pointer}
+.cgx-dia{font-size:15px;color:rgba(255,255,255,.62)}.cgx-hero h1{margin:0;font-size:30px;line-height:1.15;font-weight:600;letter-spacing:-.02em;color:#fff}
+.cgx-live{align-self:flex-start;display:inline-flex;align-items:center;gap:8px;margin-top:10px;font-size:13.5px;font-weight:600;border-radius:99px;padding:6px 12px 6px 10px;background:rgba(255,255,255,.08);border:1px solid rgba(255,255,255,.12)}
+.cgx-live i{width:8px;height:8px;border-radius:50%;background:#4ADE80;box-shadow:0 0 0 4px rgba(74,222,128,.18)}.cgx-live.ok{color:#C9F5D9}.cgx-live.w{color:#FFC9C9}.cgx-live.w i{background:#F87171;box-shadow:0 0 0 4px rgba(248,113,113,.2)}
+@media (prefers-reduced-motion:no-preference){.cgx-live.ok i{animation:cgxPulso 2.4s ease-in-out infinite}}@keyframes cgxPulso{50%{box-shadow:0 0 0 7px rgba(74,222,128,0)}}
+.cgx-hero .cgx-nums{margin-top:18px;gap:8px}.cgx-hero .cgx-nums>*{background:rgba(255,255,255,.07);border:1px solid rgba(255,255,255,.1);box-shadow:none;border-radius:18px;padding:14px 12px;color:#fff;-webkit-backdrop-filter:blur(8px);backdrop-filter:blur(8px)}
+.cgx-hero .cgx-nums b{color:#fff;font-size:30px;font-weight:600}.cgx-hero .cgx-nums span{color:rgba(255,255,255,.62);font-size:13.5px}
+@media (max-width:700px){body.cgx-full .content{padding-top:0!important}.cgx-hero{margin:0 calc(50% - 50vw);border-radius:0 0 32px 32px;padding:calc(16px + env(safe-area-inset-top)) 20px 26px}}
+body.cgx-full .cmg{gap:18px}
+.cmg-fx{border-radius:22px;background:#fff;border:1px solid #EDE3C9;color:#2C2D33;box-shadow:0 10px 28px rgba(44,45,51,.07)}.cmg-fx .cmg-fxi{background:#FFF1CF;color:#8A5A00}.cmg-fx .cmg-fxt small{color:#8A5A00;font-weight:600}.cmg-fx .cmg-fxa{color:#2C2D33}
+.cmg-fx.ok .cmg-fxi{background:#E3F4EA;color:#21704D}.cmg-fx.ok{border-color:#D3EBDD}.cmg-fx.ok .cmg-fxt small{color:#21704D}
+.cgx-h{margin:10px 4px -6px}.cgx-h h2{font-size:21px;font-weight:600;letter-spacing:-.015em;white-space:nowrap}.cgx-h .cgx-seg button{padding:0 14px;min-height:40px;font-size:15px}
+.cgx-cam{border:0;border-radius:24px;padding:18px 20px;box-shadow:0 1px 2px rgba(28,29,33,.04),0 12px 30px rgba(28,29,33,.07)}.cgx-cam.dem{box-shadow:inset 0 0 0 1.5px #F0C9CA,0 12px 30px rgba(28,29,33,.07)}
+.cgx-cli{font-size:20px;font-weight:600;letter-spacing:-.015em}.cgx-mot{color:#7A808A}
+.cgx-tl span{flex-basis:24px;height:24px;border-width:1.5px;font-size:13px}.cgx-tl i{height:2px}.cgx-tll small{font-size:13px}
+.cgx-seg{background:#E8EAED;border-radius:16px}.cgx-seg button{border-radius:12px;min-height:42px}
+.cgx-gc{border:0;border-radius:24px;padding:10px 10px 16px;box-shadow:0 1px 2px rgba(28,29,33,.04),0 12px 30px rgba(28,29,33,.07);gap:6px}
+.cgx-gf{border-radius:18px;background:radial-gradient(90% 80% at 50% 30%,#FFFFFF 0%,#EEF0F3 100%);height:132px}.cgx-gf img{width:80%;height:80%;filter:drop-shadow(0 10px 12px rgba(28,29,33,.16))}
+.cgx-gp{top:18px;left:18px;background:rgba(28,29,33,.78);-webkit-backdrop-filter:blur(6px);backdrop-filter:blur(6px);font-size:13px;padding:3px 10px}
+.cgx-gn{padding:0 6px;font-size:15.5px;font-weight:600;color:#2C2D33}.cgx-gq{padding:0 6px}.cgx-gq b{font-size:25px;font-weight:600;letter-spacing:-.02em}
+.cgx-mais,.cgx-x{border-radius:18px;border:0;background:#fff;box-shadow:0 1px 2px rgba(28,29,33,.05),0 8px 20px rgba(28,29,33,.06)}
+.cmg-fams,.cmg-gr,.cmg-vez{border:0;border-radius:24px;box-shadow:0 1px 2px rgba(28,29,33,.04),0 12px 30px rgba(28,29,33,.07)}
+.cgx-vz{border:0;background:#fff;border-radius:22px;box-shadow:0 1px 2px rgba(28,29,33,.04)}
+.cmg-vez.ag{border-radius:28px}
+.cgx-shc{border-radius:30px 30px 0 0}
+body.cmg-on .bottomnav{left:14px!important;right:14px!important;bottom:calc(12px + env(safe-area-inset-bottom))!important;border-radius:24px!important;border:1px solid rgba(255,255,255,.6)!important;background:rgba(255,255,255,.82)!important;-webkit-backdrop-filter:saturate(1.6) blur(18px);backdrop-filter:saturate(1.6) blur(18px);box-shadow:0 14px 34px rgba(28,29,33,.18)!important;padding:6px!important;gap:4px}
+body.cmg-on .bottomnav button{border-radius:18px!important;min-height:58px;color:#6B717B!important;background:transparent!important;font-weight:600}
+body.cmg-on .bottomnav button[aria-current="page"]{background:#2C2D33!important;color:#fff!important}
+body.cmg-on .content{padding-bottom:120px!important}
+@media (prefers-color-scheme:dark){body.cgx-full .content{background:transparent}.cmg-fx{background:var(--surface,#1E2427);border-color:#3A3420;color:#EEF1F2}.cmg-fx .cmg-fxa{color:#EEF1F2}.cgx-gf{background:#2A3236}.cgx-gn{color:#EEF1F2}.cgx-mais,.cgx-x,.cgx-vz{background:var(--surface,#1E2427)}
+  body.cmg-on .bottomnav{background:rgba(30,36,39,.86)!important;border-color:rgba(255,255,255,.08)!important}body.cmg-on .bottomnav button[aria-current="page"]{background:#EEF1F2!important;color:#1C1D21!important}}`; document.head.appendChild(st); }

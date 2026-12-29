@@ -889,7 +889,7 @@ body.com-lat .head:has(.cm2-mn) h1{display:none}body.com-lat .head:has(.cm2-mn) 
   const gestMes=()=>{ const cur=hojeM(), prox=addM(cur,1); ligaPrev(cur); ligaPrev(prox); const Dc=O.prev[cur]; return Dc&&Dc.st==='enviada'?cur:prox; };
   const hrAgora=()=>{ const d=new Date(); return String(d.getHours()).padStart(2,'0')+':'+String(d.getMinutes()).padStart(2,'0'); };
   function vGest(){ liga(); const nm=String(P.nomeDe(P.S.uid)||'').split(' ')[0], h=new Date().getHours(), oi=(h<12?'Bom dia':h<18?'Boa tarde':'Boa noite')+(nm?', '+nm:'');
-    const topo=P.cgTopo?P.cgTopo(oi):`<div class="cmg-top"><h1>${esc(oi)}</h1></div>`;
+    const topo=P.cgTopo?P.cgTopo(oi):`<div class="cmg-top"><h1>${esc(oi)}</h1></div>`, topoN=P.cgTopo?P.cgTopo(oi,{stats:true}):topo;
     /* a previsão: faixa fina quando a analista envia; tocar abre o cartão grande com Aprovar / Devolver */
     let vez='';
     if(baseOk()&&O.histOk){ const tm=gestMes(), D=O.prev[tm];
@@ -900,10 +900,10 @@ body.com-lat .head:has(.cm2-mn) h1{display:none}body.com-lat .head:has(.cm2-mn) 
             <button class="cmg-bt sec" data-act="cmg-ver" data-v="${tm}">Ver os produtos antes</button></section></div>`; }
         vez=`<button class="cmg-fx" data-act="cmg-apv" data-v="1"><span class="cmg-fxi" aria-hidden="true">${P.ic('calendario',22)}</span><span class="cmg-fxt"><b>Previsão de ${esc(ml)}</b><small>esperando você aprovar</small></span><span class="cmg-fxa">Abrir ›</span></button>`; }
       else if(D&&O.gApOk===tm){ vez=`<div class="cmg-fx ok" role="status"><span class="cmg-fxi" aria-hidden="true">✓</span><span class="cmg-fxt"><b>Previsão de ${esc(MESL[+tm.slice(5,7)-1])} aprovada</b><small>a analista lança no Focco</small></span></div>`; } }
-    return `<div class="cmg">${topo}${P.cgResumo?P.cgResumo():''}${vez}${P.cgHoje?P.cgHoje():''}</div>`; }
+    return `<div class="cmg">${topoN}${vez}${P.cgHoje?P.cgHoje():''}</div>`; }
   /* 29/12 ("pode ver os meses anteriores"): aba Meses — os 6 últimos meses fechados, vendido × previsto, em barras; tocar abre Como foi o mês */
   function vMeses(){ liga(); const cur=hojeM();
-    const topo=`<div class="cmg"><div class="cmg-top"><h1>Meses anteriores</h1><span>Quanto foi vendido do que estava previsto</span></div>`;
+    const topo=`<div class="cmg">${P.cgTopo?P.cgTopo('Meses anteriores',{sub:'Quanto foi vendido do que estava previsto',live:false}):'<div class="cmg-top"><h1>Meses anteriores</h1></div>'}`;
     if(!(baseOk()&&O.histOk)) return topo+'<section class="cmg-vez"><h2>Carregando…</h2></section></div>';
     const ms=[6,5,4,3,2,1].map(k=>addM(cur,-k)).map(m=>{ let v=0,p=0; univ().its.forEach(x=>{ const a=vend(x.c,m), b=prevF(x.c,m); if(a!=null) v+=a; if(b!=null) p+=b; }); return {m,v,p,a:p?v/p:null}; }).filter(z=>z.v>0);
     if(!ms.length) return topo+'<section class="cmg-vez"><h2>Ainda sem meses fechados no painel.</h2></section></div>';
